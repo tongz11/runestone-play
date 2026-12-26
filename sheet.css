@@ -1,0 +1,379 @@
+/* Character sheet panel, shared by the combat view and the builder.
+   Every class is prefixed `cs-`: this file is loaded alongside style.css on
+   both pages, and a generic name here would collide with the board exactly as
+   `.grid` already did once (D46). */
+
+.cs-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 24px 16px;
+  overflow-y: auto;
+}
+
+.cs-panel {
+  width: min(860px, 100%);
+  background: var(--shell-panel);
+  border: 1px solid var(--shell-rule);
+  border-radius: var(--radius);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+  color: var(--shell-ink);
+}
+
+.cs-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px 12px;
+  border-bottom: 1px solid var(--shell-rule);
+}
+.cs-name { font-size: 20px; font-weight: 700; color: var(--heading); line-height: 1.1; }
+.cs-sub { font-size: 12.5px; color: var(--shell-muted); margin-top: 2px; }
+
+.cs-close {
+  margin-left: auto;
+  font: inherit;
+  font-size: 20px;
+  line-height: 1;
+  padding: 2px 9px 5px;
+  border: 1px solid var(--shell-rule);
+  border-radius: 6px;
+  background: var(--shell-panel);
+  color: var(--shell-muted);
+  cursor: pointer;
+}
+.cs-close:hover { border-color: var(--accent); color: var(--accent); }
+
+.cs-body {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr);
+  gap: 16px;
+  padding: 14px 16px 18px;
+  align-items: start;
+}
+
+/* ------------------------------------------------------------- the token */
+
+.cs-token {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-top: 8px;
+}
+
+/* The same custom properties the board's sprites use, so the shared idle
+   driver writes to one kind of element and not two. */
+.cs-sprite {
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  transform:
+    translate(calc(var(--ix, 0) * 1%), calc(var(--iy, 0) * 1%))
+    rotate(calc(var(--ir, 0) * 1deg))
+    scale(var(--isx, 1), var(--isy, 1))
+    scaleX(var(--iflip, 1));
+  transform-origin: bottom center;
+}
+.cs-sprite.smooth { image-rendering: auto; }
+
+/* Somewhere to stand. Without it the idle rise reads as drifting. */
+.cs-plinth {
+  width: 76%;
+  height: 10px;
+  margin-top: -4px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center,
+    rgba(0, 0, 0, 0.30) 0%, rgba(0, 0, 0, 0.14) 55%, rgba(0, 0, 0, 0) 72%);
+}
+
+/* ----------------------------------------------------------- core stats */
+
+.cs-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.cs-stat {
+  border: 1px solid var(--shell-rule);
+  border-radius: 6px;
+  padding: 6px 4px;
+  text-align: center;
+  background: var(--shell-bg);
+}
+.cs-stat-v { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cs-stat-k {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--shell-muted);
+}
+.cs-stat-n { font-size: 9.5px; color: var(--shell-muted); margin-top: 1px; }
+
+.cs-conditions { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; }
+.cs-cond {
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 10px;
+  background: var(--enemy);
+  color: #fff;
+}
+
+/* --------------------------------------------------------------- panels */
+
+.cs-section { margin-bottom: 14px; }
+.cs-section:last-child { margin-bottom: 0; }
+.cs-section > h3 {
+  margin: 0 0 6px;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--shell-muted);
+}
+
+.cs-abilities { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.cs-ability {
+  border: 1px solid var(--shell-rule);
+  border-radius: 6px;
+  padding: 6px 2px 5px;
+  text-align: center;
+  background: var(--shell-bg);
+}
+.cs-ab-name {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--shell-muted);
+}
+.cs-ab-mod { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.cs-ab-score { font-size: 11px; color: var(--shell-muted); font-variant-numeric: tabular-nums; }
+.cs-ab-save {
+  font-size: 9.5px;
+  margin-top: 3px;
+  padding-top: 3px;
+  border-top: 1px solid var(--shell-rule);
+  color: var(--shell-muted);
+  font-variant-numeric: tabular-nums;
+}
+.cs-ab-save.proficient { color: var(--accent); font-weight: 700; }
+
+/* Two columns of skills, so all eighteen fit without scrolling. */
+.cs-skills { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.cs-skill {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  padding: 1.5px 0;
+  color: var(--shell-muted);
+}
+.cs-skill.proficient { color: var(--shell-ink); }
+.cs-skill-dot {
+  flex: none;
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  border: 1px solid var(--accent-soft);
+}
+.cs-skill.proficient .cs-skill-dot { background: var(--accent); border-color: var(--accent); }
+.cs-skill-name { flex: 1; }
+.cs-skill-ab { font-size: 9px; letter-spacing: 0.05em; opacity: 0.75; }
+.cs-skill-b { font-variant-numeric: tabular-nums; min-width: 22px; text-align: right; }
+.cs-skill.proficient .cs-skill-b { font-weight: 700; }
+
+.cs-list { display: grid; gap: 3px; }
+.cs-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; }
+.cs-row-name { font-weight: 600; min-width: 88px; }
+.cs-row-v { font-variant-numeric: tabular-nums; color: var(--heading); font-weight: 700; }
+.cs-row-d { color: var(--shell-muted); }
+
+.cs-spell-head { font-size: 12px; margin-bottom: 7px; }
+.cs-slots { display: grid; gap: 3px; margin-bottom: 9px; }
+.cs-slot-row { display: flex; align-items: center; gap: 4px; }
+.cs-slot-lvl {
+  font-size: 10px;
+  color: var(--shell-muted);
+  min-width: 18px;
+  font-variant-numeric: tabular-nums;
+}
+.cs-pip {
+  width: 10px; height: 10px;
+  border-radius: 2px;
+  background: var(--accent);
+  border: 1px solid var(--accent);
+}
+.cs-pip.spent { background: transparent; opacity: 0.45; }
+
+.cs-spell-group { margin-bottom: 7px; }
+.cs-spell-label {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--shell-muted);
+  margin-bottom: 3px;
+}
+.cs-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.cs-chip {
+  font-size: 11.5px;
+  padding: 2px 7px;
+  border: 1px solid var(--shell-rule);
+  border-radius: 10px;
+  background: var(--shell-bg);
+}
+
+@media (max-width: 720px) {
+  .cs-body { grid-template-columns: minmax(0, 1fr); }
+  .cs-skills { grid-template-columns: minmax(0, 1fr); }
+  .cs-abilities { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+
+/* ============================================ creature stat blocks (D49) ===
+   A creature is shown in the compendium's layout, not the character sheet's:
+   one narrow column with tapered rules. A stat block is a
+   printed form people already read fluently, and the same creature should
+   look the same in both apps.
+
+   The palette is declared on the panel rather than on :root. The simulator
+   already has a `--block-bg` meaning something else entirely (a row
+   highlight), so redefining the compendium's block tokens globally would
+   quietly restyle the initiative list and the party panel. */
+
+.cs-statblock {
+  /* The one warm style (D105); the salmon heading is what is left of the printed page. */
+  --sb-bg: var(--shell-panel);
+  --sb-bg-alt: var(--block-bg);
+  --sb-text: var(--shell-ink);
+  --sb-rule: var(--shell-rule);
+  --sb-heading: var(--enemy);
+  --sb-edge: var(--shell-rule);
+  --sb-serif: var(--font-body);
+
+  position: relative;
+  width: min(540px, 100%);
+  background: var(--sb-bg);
+  color: var(--sb-text);
+  font-family: var(--sb-serif);
+  line-height: 1.42;
+  padding: 16px 20px 20px;
+  border: 1px solid var(--sb-edge);
+  border-top: 5px solid var(--sb-edge);
+  border-bottom: 5px solid var(--sb-edge);
+  border-radius: 6px;
+}
+
+/* No header row in this layout, so the close button floats over the corner. */
+.cs-statblock .cs-close {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  z-index: 1;
+  background: var(--sb-bg);
+  border-color: var(--sb-rule);
+  color: var(--shell-muted);
+}
+.cs-statblock .cs-close:hover { border-color: var(--sb-heading); color: var(--sb-heading); }
+
+.cs-sb-art {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-bottom: 6px;
+}
+
+.cs-sb-source {
+  font-family: inherit;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--sb-rule);
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.cs-sb-name {
+  font-size: 27px;
+  line-height: 1.05;
+  font-variant: small-caps;
+  color: var(--sb-heading);
+  margin: 0 0 1px;
+  font-weight: 700;
+}
+
+.cs-sb-kind { font-style: italic; font-size: 13.5px; margin-bottom: 8px; }
+
+/* The book's divider: a bar tapered to a point, pointing right. */
+.cs-sb-rule {
+  height: 5px;
+  margin: 8px 0;
+  background: var(--sb-rule);
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.cs-sb-line { margin: 2px 0; font-size: 14px; }
+.cs-sb-line b { color: var(--sb-heading); }
+
+.cs-sb-abilities {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 4px 0;
+  font-size: 13.5px;
+}
+.cs-sb-abilities th {
+  font-size: 9.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--sb-heading);
+  padding: 2px 4px;
+  text-align: center;
+  font-weight: 700;
+}
+.cs-sb-abilities th:first-child { text-align: left; }
+.cs-sb-abilities td { padding: 2px 4px; text-align: center; font-variant-numeric: tabular-nums; }
+.cs-sb-abilities td:first-child {
+  text-align: left;
+  font-weight: 700;
+  color: var(--sb-heading);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+.cs-sb-abilities tbody tr:nth-child(odd) { background: var(--sb-bg-alt); }
+.cs-sb-abilities .prof { font-weight: 700; color: var(--sb-heading); }
+
+.cs-sb-section {
+  font-size: 17px;
+  font-variant: small-caps;
+  color: var(--sb-heading);
+  border-bottom: 1.5px solid var(--sb-rule);
+  margin: 13px 0 6px;
+  padding-bottom: 1px;
+  font-weight: 700;
+}
+
+.cs-sb-entry { margin: 0 0 7px; font-size: 13.5px; }
+.cs-sb-entry-name { font-weight: 700; font-style: italic; }
+
+/* Fight-only state, set apart from the printed block so it is never mistaken
+   for part of the creature. */
+.cs-sb-live { display: flex; flex-wrap: wrap; gap: 4px; margin: 8px 0 2px; }
+
+/* An action the engine cannot execute is marked, not hidden (D9). */
+.cs-sb-entry.cs-unimplemented { opacity: 0.72; }
+.cs-flag {
+  display: inline-block;
+  margin: 0 5px;
+  padding: 1px 6px;
+  border-radius: 9px;
+  font-size: 9.5px;
+  font-family: ui-sans-serif, system-ui, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 700;
+  font-style: normal;
+  color: #fff;
+  background: var(--hp-hurt);
+  vertical-align: 1px;
+}
+.cs-entry-uses { color: var(--sb-rule); font-size: 11.5px; font-style: normal; }
+
+.cs-statblock .cs-cond { font-family: ui-sans-serif, system-ui, sans-serif; }
+.cs-cond.legendary { background: var(--accent); }

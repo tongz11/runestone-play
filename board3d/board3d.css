@@ -1,0 +1,148 @@
+/*
+ * The 3D board in the combat view (app/board-3d.js), namespaced `b3-`.
+ *
+ * The WebGL canvas covers the battlefield; the 2D grid keeps rendering
+ * underneath, hidden, so its handlers still run. The token elements the 2D
+ * board builds are moved into `.b3-overlay`, one `.b3-anchor` per token,
+ * which script positions over the billboard every frame the camera moves --
+ * so the plate, health bar, conditions and badges are the 2D board's own
+ * DOM (the contract's section 4), restyled here to drop the figure itself.
+ */
+
+.b3-canvas {
+  position: absolute; inset: 0; width: 100%; height: 100%;
+  display: block; z-index: 1; touch-action: none; outline: none;
+}
+/* Hidden, and not laid out either: `content-visibility: hidden` skips style
+   and layout for the grid `renderGrid` rebuilds on every render (841 cells on
+   the forest road), which is most of what that rebuild costs a phone. Its
+   token elements are moved out into `.b3-overlay` first, so they still are. */
+.ws-field.b3-on .ws-field-wrap { visibility: hidden; content-visibility: hidden; }
+
+.b3-overlay { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+/* Speech bubbles (D55) sit over every plate, under the camera buttons and the inspect card. */
+.b3-speech { z-index: 3; }
+.b3-anchor { position: absolute; left: 0; top: 0; pointer-events: none; will-change: transform; }
+
+/* The re-parented token: its box is the figure's projected box, and the
+   figure is the billboard, so only what hangs off the box shows. Taps come
+   through the canvas (raycast), so nothing here takes pointer events.
+   `transform` is pinned because walkRoute/presetWalkStart still animate the
+   2D offsets on this same element; the billboard walks instead. */
+.b3-overlay .token,
+.b3-overlay .en-object {
+  position: absolute !important;
+  left: 0 !important; top: 0 !important;
+  width: 100% !important; height: 100% !important;
+  background: none; border: 0; border-radius: 0; box-shadow: none; outline: none;
+  color: transparent; pointer-events: none;
+  transform: none !important;
+  --overhang: 0px !important;
+}
+.b3-overlay .sprite,
+.b3-overlay .en-hover-shadow,
+.b3-overlay .en-object-sprite,
+.b3-overlay .en-object-glyph { display: none; }
+
+/* The 2D squeeze rules key off the hidden grid's zoom; the 3D board applies
+   the same ones from its own square size (`b3-small` below ~44px). */
+.b3-overlay:not(.b3-small) .tname { display: block; }
+.b3-overlay:not(.b3-small) .plate { min-width: calc(var(--cell) * 0.8); bottom: calc(100% - 2px); }
+.b3-overlay.b3-small .tname { display: none; }
+.b3-overlay.b3-tiny .plate .hp-bar { height: 3px; }
+
+/* D89's shields are drawn by the 3D board itself (`.b3-shield`, upright at
+   each side of the square as projected), so the token's own layer is off. */
+.b3-overlay .token .en-cover-layer { display: none; }
+
+/* Projected labels: the route's cost, marker-zone names, cover shields.
+   Script sets the transform (centred on a world point) every camera move. */
+.b3-label {
+  position: absolute; left: 0; top: 0; pointer-events: none; white-space: nowrap;
+  will-change: transform;
+}
+.b3-route-label {
+  padding: 1px 9px; border-radius: 999px; z-index: 600;
+  background: var(--shell-panel, #1b1d20); color: var(--shell-ink, #eee);
+  border: 1.5px solid var(--party); font: 700 12px/1.45 system-ui, sans-serif;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.b3-route-label.b3-warn { border-color: var(--warn); color: var(--warn); }
+.b3-route-label.b3-foe { border-color: var(--enemy); }
+.b3-zone-label {
+  padding: 0 6px; border-radius: 4px; z-index: 1;
+  background: rgba(12, 12, 12, 0.5); color: #e9e4da;
+  font: 600 11px/1.5 system-ui, sans-serif; letter-spacing: 0.02em;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+}
+.b3-omen-label, .b3-work-label {
+  padding: 1px 8px; border-radius: 999px; z-index: 590; color: #fff;
+  font: 700 12px/1.45 system-ui, sans-serif; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+/* Reinforcements (D117): the enemy's shield hung over where they will come in, on a dashed line down to a spark. */
+.b3-wave { display: flex; flex-direction: column; align-items: center; z-index: 590; }
+.b3-wave[hidden] { display: none; }
+.b3-wave b {
+  margin-bottom: 3px; color: #ffe3b8; font: 700 12px/1.3 Georgia, 'Times New Roman', serif; letter-spacing: 0.03em;
+  text-shadow: 0 0 3px #000, 0 1px 3px #000, 0 0 8px rgba(120, 10, 0, 0.9);
+}
+.b3-wave svg { flex: none; width: 54px; height: 61px; filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.7)); }
+.b3-ws-rim { fill: #d9b25c; stroke: #2a1a08; stroke-width: 1.5; }
+.b3-ws-field { fill: #1d0d0b; stroke: #8f1c14; stroke-width: 2; }
+.b3-ws-skull { fill: #ef3b2c; }
+.b3-wave i { flex: 1; width: 0; border-left: 3px dashed #fff0d2; filter: drop-shadow(0 0 1.5px #000); }
+.b3-wave u {
+  width: 58px; height: 24px; margin: -12px 0; border-radius: 50%;
+  background: radial-gradient(closest-side, #fff6d8, rgba(255, 150, 60, 0.9) 45%, rgba(255, 70, 30, 0));
+}
+.b3-omen-label { background: #8d1212; border: 1.5px solid #ff6a5e; }
+.b3-work-label { background: #17602a; border: 1.5px solid #54d66a; }
+.b3-shield { width: 13px; height: 14px; z-index: 550; filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.85)); }
+.b3-shield svg { display: block; width: 100%; height: 100%; }
+.b3-shield path { fill: var(--shell-muted); stroke: var(--shell-ink); stroke-width: 1; }
+.b3-shield-half path { fill-opacity: 0.55; }
+.b3-shield-full path { fill: var(--accent); fill-opacity: 0.95; }
+
+/* A damage number floating off a creature (strike.js's popNumber, projected). */
+.b3-pop { position: absolute; left: 0; top: 0; z-index: 700; pointer-events: none; will-change: transform; }
+.b3-pop span {
+  display: block;
+  font: 800 18px/1 system-ui, sans-serif; white-space: nowrap;
+  -webkit-text-stroke: 4px rgba(10, 8, 6, 0.8); paint-order: stroke fill;
+  translate: -50% -100%;
+}
+
+/* `?perf=1`: the dev readout, top-left of the field. */
+.b3-perf {
+  position: absolute; left: 8px; top: 8px; z-index: 5; pointer-events: none;
+  padding: 2px 6px; border-radius: 4px; background: rgba(0, 0, 0, 0.62); color: #9fe39f;
+  font: 11px/1.4 ui-monospace, Consolas, monospace;
+}
+
+/* The turn buttons, bottom-right, mirroring `.ws-cam` bottom-left. */
+.b3-cam {
+  position: absolute; right: 10px; bottom: 10px; z-index: 4;
+  display: flex; flex-direction: row; gap: 6px; align-items: stretch;
+}
+.b3-cam button { min-width: 40px; }
+.b3-needle { display: inline-block; font-size: 11px; line-height: 1; color: var(--accent); }
+
+/* The loading screen over a painted map (app/board-veil.js). */
+.b3-veil {
+  position: absolute; inset: 0; z-index: 6; display: grid; place-items: center;
+  background: radial-gradient(circle at 50% 40%, #3a2c1e, #17110d 75%); color: #f3e6cc; transition: opacity 0.35s;
+}
+.b3-veil[hidden] { display: none; }
+.b3-veil.gone { opacity: 0; pointer-events: none; }
+.b3-veil > div { width: min(70%, 280px); text-align: center; }
+.b3-veil b { display: block; margin-bottom: 14px; font-size: 22px; }
+.b3-veil.told > div { width: min(84%, 460px); }
+.b3-veil p { margin: 0 0 22px; font-size: 18px; line-height: 1.5; color: #e9dcc6; }
+.b3-veil button { min-width: 160px; min-height: 48px; border: 0; border-radius: 12px; background: #e0b36c; color: #2a1c12; font: inherit; font-weight: 700; cursor: pointer; }
+.b3-veil.waits span { display: none; }
+.b3-veil span { display: block; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.14); overflow: hidden; }
+.b3-veil i { display: block; width: 0; height: 100%; border-radius: 3px; background: #e0b36c; transition: width 0.2s; }
+.b3-veil.still, .b3-veil.still i { transition: none; }
+
+/* Something blown up on purpose (D117). */
+.b3-flash { position: fixed; inset: 0; z-index: 40; pointer-events: none; background: #fff3d6; }

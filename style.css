@@ -1,0 +1,1324 @@
+/*
+ * One style, the tavern's (D105): dark wood, lamp light, one gold.
+ *
+ * Gold fill (`--accent` with `--on-accent`) means "press this" and nothing
+ * else; as a line it marks what is chosen. `--gold` is the old name of the
+ * quiet frame colour, for rules and borders only, never for text. There is no
+ * second palette and nothing follows the device's light or dark setting.
+ *
+ * Shared with the compendium, so the two apps look like one project.
+ */
+:root {
+  color-scheme: dark;
+  --shell-bg: #17100d;
+  --shell-panel: #2a1e17;
+  --shell-ink: #f6ecd9;
+  --shell-muted: #cdb999;
+  --shell-rule: #5d4a34;
+  --accent: #e6bb72;
+  --accent-soft: #f0cb8b;
+  --on-accent: #26190a;
+  --block-bg: #3a2c21;
+  --raised: #3a2c21;
+  --gold: #5d4a34;
+  --heading: #f6ecd9;
+  --warn: #f4c569;
+  --harm: #ff8f76;
+  --help: #8fd6b1;
+  --focus: #e6bb72;
+
+  /* System sans throughout: a web font may not be fetched (D25). */
+  --font-display: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-body: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-num: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --display-transform: none;
+  --display-spacing: 0;
+  --display-weight: 650;
+  --label-size: 13px;
+
+  --party: #8abeff;
+  --enemy: #ff8f76;
+  --reach: rgba(127, 176, 224, 0.34);
+  --reach-edge: rgba(150, 194, 236, 0.66);
+  --threat: rgba(224, 138, 138, 0.16);
+  --zone-party: rgba(242, 201, 88, 0.10);
+  --zone-party-edge: rgba(255, 214, 102, 1);
+  --zone-enemy: rgba(226, 104, 92, 0.10);
+  --zone-enemy-edge: rgba(255, 120, 106, 1);
+  --aoe: rgba(255, 178, 122, 0.14);
+  --aoe-edge: #ffb27a;
+  /* Health, not side (D37). Read at a glance, at any zoom. */
+  --hp-well: #57c06f;
+  --hp-hurt: #e8b13a;
+  --hp-bad: #e2564a;
+  --hp-temp: #7fb0e0;
+  --hp-track: rgba(0, 0, 0, 0.55);
+  --hp-edge: rgba(0, 0, 0, 0.65);
+  /* Grid overlay (D40): readable over both a dark and a light painted map. */
+  --grid-line: rgba(255, 255, 255, 0.34);
+
+  --tile: 32px;
+  --zoom: 2;
+  --cell: calc(var(--tile) * var(--zoom));
+  --radius: 12px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+body {
+  margin: 0;
+  background: var(--shell-bg);
+  color: var(--shell-ink);
+  font: 15px/1.55 var(--font-body);
+}
+
+header, main { position: relative; z-index: 1; }
+
+header {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 16px;
+  background: var(--shell-panel);
+  border-bottom: 1px solid var(--shell-rule);
+  flex-wrap: wrap;
+}
+.brand {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  letter-spacing: calc(0.10em * var(--display-spacing));
+  text-transform: var(--display-transform);
+  color: var(--heading);
+  font-size: 16px;
+}
+
+/*
+ * The tapered rule: the wedge that divides a stat block, thick at the left and
+ * drawn to a point at the right. It is the single most recognisable mark on a
+ * 5e page, and it is one polygon, so it costs a data URI and nothing else.
+ */
+.tapered {
+  height: 5px;
+  border: 0;
+  margin: 6px 0 10px;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 5' preserveAspectRatio='none'><polygon points='0,0 400,2.5 0,5' fill='%235D4A34'/></svg>");
+  background-size: 100% 100%;
+  background-repeat: no-repeat;
+}
+/*
+ * Links were never styled at all, so they rendered in the browser's default
+ * blue -- measured at 1.84:1 against the dark header, which is unreadable and
+ * a long way under the 4.5:1 that ordinary text needs. In the book a cross
+ * reference is set in the same red as the headings and underlined on hover.
+ */
+a { color: var(--accent-soft); text-decoration: none; }
+a:hover, a:focus-visible { color: var(--accent); text-decoration: underline; }
+header a {
+  font-family: var(--font-display);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.spacer { flex: 1; }
+
+.setup { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.setup label { font-size: 12px; color: var(--shell-muted); }
+input[type="text"], input[type="number"], select {
+  font: inherit;
+  font-family: var(--font-body);
+  padding: 5px 8px;
+  border: 1px solid var(--shell-rule);
+  border-radius: 10px;
+  background: var(--shell-bg);
+  color: var(--shell-ink);
+}
+input[type="text"] { width: 240px; }
+input[type="number"] { width: 110px; }
+select { font-size: 12px; max-width: 200px; }
+
+/* ------------------------------------------------------- terrain tip (D36)
+   Instant, and says what the square does rather than naming it. Never hit-
+   tested, so it cannot get between the cursor and the square underneath. */
+.terrain-tip {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+  max-width: 260px;
+  padding: 7px 10px 8px;
+  border: 1px solid var(--shell-rule);
+  border-radius: 6px;
+  background: var(--shell-panel);
+  color: var(--shell-ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  font-size: 12px;
+  line-height: 1.45;
+}
+.terrain-tip strong { display: block; margin-bottom: 3px; text-transform: capitalize; }
+.terrain-tip ul { margin: 0; padding-left: 15px; }
+.terrain-tip li { margin: 1px 0; }
+.terrain-tip ul.notes { margin-top: 3px; color: var(--shell-muted); }
+.terrain-tip .tip-move {
+  margin-top: 5px;
+  padding-top: 4px;
+  border-top: 1px solid var(--shell-rule);
+  color: var(--party);
+}
+
+/* The same panel describes a creature (D37): who it is, then what it has left,
+   then what your attacks would do to it. */
+.terrain-tip .tip-who {
+  margin: -2px 0 4px;
+  color: var(--shell-muted);
+  font-size: 11px;
+}
+.terrain-tip strong + .tip-who { text-transform: none; }
+.terrain-tip .tip-line { font-variant-numeric: tabular-nums; font-family: var(--font-num); }
+.terrain-tip .tip-line.muted { color: var(--shell-muted); font-size: 11px; }
+.terrain-tip .tip-line.bad { color: var(--enemy); }
+.terrain-tip .tip-temp { color: var(--hp-temp); }
+.terrain-tip .tip-attacks {
+  list-style: none;
+  margin: 5px 0 0;
+  padding: 4px 0 0;
+  border-top: 1px solid var(--shell-rule);
+}
+.terrain-tip .tip-attacks li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.terrain-tip .tip-attacks b { font-variant-numeric: tabular-nums; font-family: var(--font-num); color: var(--heading); }
+
+/* A label the screen reader reads and the header does not have room for. */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  margin: -1px; padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+button {
+  font: inherit;
+  font-family: var(--font-body);
+  padding: 6px 12px;
+  border: 1px solid var(--shell-rule);
+  border-radius: 10px;
+  background: var(--block-bg);
+  color: var(--shell-ink);
+  cursor: pointer;
+  /*
+   * No transition here. It looked harmless on hover, but a transition on a
+   * property fed by a custom property also fires when the theme flips, and
+   * the board carries enough buttons that one toggle started 165 of them at
+   * once -- measured still running a second and a half later.
+   */
+}
+button:hover:not(:disabled):not([aria-pressed="true"]) { border-color: var(--accent-soft); background: var(--shell-panel); }
+button:disabled { opacity: 0.45; cursor: not-allowed; }
+button.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border-color: var(--accent);
+  font-family: var(--font-display);
+  letter-spacing: calc(0.08em * var(--display-spacing));
+  text-transform: var(--display-transform);
+  font-size: 12px;
+  font-weight: var(--display-weight);
+}
+button.primary:hover:not(:disabled) { background: var(--accent-soft); border-color: var(--accent-soft); }
+.icon-btn { padding: 6px 10px; }
+/* Music on (D60). The note lights rather than the whole button, so the header
+   keeps one visual weight whether the score is playing or not. */
+#musicBtn.on { color: var(--party); border-color: var(--party); }
+
+main {
+  display: grid;
+  grid-template-columns: 210px minmax(0, 1fr) 320px;
+  gap: 14px;
+  padding: 14px;
+  align-items: start;
+}
+
+/*
+ * Panels as pages, not as cards (D61).
+ *
+ * A rulebook has no rounded corners and no drop shadows; it has a tan frame
+ * around a lighter leaf. The radius drops to almost nothing and the border
+ * doubles -- a tan line outside, a hairline of the page inside -- which is
+ * what makes the frame read as printed rather than as a UI surface.
+ */
+.rail, .board {
+  background: var(--shell-panel);
+  border: 1px solid var(--gold);
+  border-radius: 10px;
+  box-shadow: inset 0 0 0 1px var(--shell-panel), 0 1px 2px rgba(60, 44, 20, 0.12);
+  padding: 13px;
+}
+
+/*
+ * A section heading in the book is red, letterspaced, and sits on a rule (D61).
+ * The old one was a small grey sans label that read as a form field name.
+ */
+h2 {
+  font-family: var(--font-display);
+  font-size: var(--label-size);
+  font-weight: var(--display-weight);
+  text-transform: var(--display-transform);
+  letter-spacing: calc(0.14em * var(--display-spacing));
+  color: var(--heading);
+  margin: 4px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--gold);
+}
+
+/* One health bar everywhere: on the board, in initiative, in the party panel.
+   D37: the colour is the *health*, not the side. Which side a token is on is
+   already carried by its shape and its ring (§10.3), so spending colour on it
+   twice wasted the one channel that could answer "how close is this to dying". */
+.hp-bar {
+  height: 5px;
+  background: var(--hp-track);
+  border: 1px solid var(--hp-edge);
+  border-radius: 3px;
+  overflow: hidden;
+  margin-top: 3px;
+  display: flex;
+}
+.hp-bar > i {
+  display: block;
+  height: 100%;
+  background: var(--hp-well);
+  transition: width 220ms ease;
+}
+.hp-bar.hurt > i { background: var(--hp-hurt); }
+.hp-bar.bloodied > i { background: var(--hp-bad); }
+.hp-bar.out > i { background: transparent; }
+/* Temporary hit points ride on the end of the bar, visibly borrowed. */
+.hp-bar > i.temp {
+  background: repeating-linear-gradient(135deg,
+    var(--hp-temp) 0 3px, transparent 3px 6px), var(--hp-temp);
+  opacity: 0.85;
+}
+
+/* --------------------------------------------------------------- board */
+/* The map's name is the page's title: display face, red, over the tapered
+   rule that divides a stat block from its contents. */
+.board-head {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  margin-bottom: 4px;
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--gold);
+}
+.board-head > span:first-child {
+  font-family: var(--font-display);
+  font-size: 15px;
+  font-weight: var(--display-weight);
+  letter-spacing: calc(0.06em * var(--display-spacing));
+  color: var(--heading);
+}
+.turnbar { color: var(--shell-muted); font-size: 13px; }
+
+/* The board is its own scroller, in BOTH directions (D37). Without a height it
+   grows to the full map and the vertical overflow goes to the page instead --
+   which leaves scrollTop pinned at 0, so dragging the board up and down does
+   nothing on any map taller than the window. --board-h is measured in JS from
+   the same numbers Fit uses, so the two always agree. */
+.grid-wrap {
+  overflow: auto;
+  max-height: var(--board-h, calc(100vh - 260px));
+  overscroll-behavior: contain;
+}
+.grid {
+  display: grid;
+  position: relative;
+  gap: var(--cell-gap, 1px);
+  background: var(--shell-rule);
+  border: 1px solid var(--shell-rule);
+  border-radius: 4px;
+  width: max-content;
+}
+.cell {
+  width: var(--cell);
+  height: var(--cell);
+  background: var(--shell-bg);
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  color: var(--shell-muted);
+}
+/* ------------------------------------------------------------------ terrain
+   D36: terrain is drawn as an outline round the patch, not as a fill. The old
+   shading had to be strong enough to identify a square on its own, which made
+   the difficult ground shout over the map while walls and trees still read
+   poorly. Splitting the two jobs -- the line says where, the tooltip says what
+   -- lets the line be crisp and the fill nearly nothing.
+
+   .tmark is one cell's share of that outline. Its border widths are set per
+   side from JavaScript, so a run of the same terrain is ringed once. */
+.tmark {
+  position: absolute;
+  /* Reach into the gap below and right so neighbours in one patch join up.
+     Under a backdrop the gap closes to 0 and this correctly becomes nothing. */
+  inset: 0 calc(-1 * var(--cell-gap, 1px)) calc(-1 * var(--cell-gap, 1px)) 0;
+  z-index: 1;
+  pointer-events: none;
+  box-sizing: border-box;
+  border-style: solid;
+  border-width: 0;
+  border-color: var(--edge, var(--shell-muted));
+  border-radius: 10px;
+}
+
+/* Impassable ground gets a solid line; ground you can cross but pay for gets a
+   dashed one, so "can I walk here" is answerable without reading a colour. */
+.cell.rubble .tmark,
+.cell.overgrowth .tmark,
+.cell.bracken .tmark,
+.cell.water .tmark { border-style: dashed; }
+
+.cell.wall,
+.cell.tall-block { --edge: color-mix(in srgb, var(--shell-ink) 62%, transparent); }
+.cell.tree { --edge: #3f8a4a; }
+.cell.boulder,
+.cell.low-block { --edge: color-mix(in srgb, var(--shell-ink) 45%, transparent); }
+.cell.stairs { --edge: #b08a3e; }
+.cell.chasm { --edge: color-mix(in srgb, var(--shell-ink) 78%, transparent); }
+.cell.water { --edge: #4d93cf; }
+.cell.rubble { --edge: #b08a3e; }
+.cell.overgrowth { --edge: #5ba354; }
+.cell.bracken { --edge: #2f7d45; }
+
+/* The fill only has to hint now, so it is a whisper. A wall is the exception:
+   it is not ground at all and reads best as a solid block. */
+.cell.wall,
+.cell.tall-block { background: color-mix(in srgb, var(--shell-rule) 78%, var(--shell-bg)); }
+.cell.chasm { background: color-mix(in srgb, var(--shell-ink) 22%, var(--shell-bg)); }
+.cell.tree { background: color-mix(in srgb, #3f8a4a 8%, var(--shell-bg)); }
+.cell.boulder,
+.cell.low-block { background: color-mix(in srgb, var(--shell-ink) 8%, var(--shell-bg)); }
+.cell.water { background: color-mix(in srgb, #4d93cf 7%, var(--shell-bg)); }
+.cell.rubble { background: color-mix(in srgb, #b08a3e 6%, var(--shell-bg)); }
+.cell.overgrowth { background: color-mix(in srgb, #5ba354 7%, var(--shell-bg)); }
+.cell.bracken { background: color-mix(in srgb, #2f7d45 16%, var(--shell-bg)); }
+
+/* The mark identifies the terrain at a glance. It sits in the colour of the
+   outline so the two read as one thing, and above the fill but below tokens. */
+.cell.chasm::after,
+.cell.stairs::after,
+.cell.tall-block::after,
+.cell.low-block::after,
+.cell.boulder::after,
+.cell.tree::after,
+.cell.water::after,
+.cell.overgrowth::after,
+.cell.bracken::after,
+.cell.rubble::after {
+  content: attr(data-mark);
+  font-size: 14px;
+  line-height: 1;
+  color: var(--edge);
+  opacity: 0.9;
+  z-index: 1;
+}
+
+/* Raised ground (D100): lighter by level, with a line where it drops away. */
+.cell.raised:not(.wall, .tall-block) { background-image: linear-gradient(rgba(255, 236, 190, calc(0.055 * var(--level))) 0 0); }
+.ledge {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  box-sizing: border-box;
+  border: 0 solid color-mix(in srgb, var(--shell-ink) 60%, transparent);
+}
+
+.cell.reachable { cursor: pointer; }
+
+/* The movement area is outlined, not filled (D50). The route arrow answers
+   "how do I get to that square and what does it cost"; all the region has
+   left to say is where its edge is, and a line says that with a fraction of
+   the ink over a painted map.
+
+   Borders are drawn only on sides facing out of the region, the same merged
+   outline terrain (D36) and spell areas (D41) use, so the reachable squares
+   read as one shape -- and a square inside the radius that cannot be stopped
+   on, an ally's for instance, is correctly outlined as a hole. */
+.cell.in-reach::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border: 0 solid var(--reach-edge);
+  border-width: var(--r-top, 0) var(--r-right, 0) var(--r-bottom, 0) var(--r-left, 0);
+  transition: background-color 120ms ease, opacity 180ms ease;
+}
+/* The square under the cursor still fills. That is a confirmation of what a
+   click commits to, not a map of where you may go, so it is worth the ink. */
+.cell.reachable:hover::before {
+  background: var(--reach);
+  box-shadow: inset 0 0 0 2px var(--party);
+}
+/* While a token is walking its route, get the overlay out of the way. */
+.grid.moving .cell.in-reach::before { opacity: 0; }
+
+/* D37: a token is a column — name, health, then the figure. The plate is what
+   you read while deciding; everything else is in the tooltip. */
+.token {
+  width: calc(var(--cell) * 0.78);
+  height: calc(var(--cell) * 0.78);
+  border-radius: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+  border: 2px solid transparent;
+  position: relative;
+  z-index: 3;
+}
+
+.plate {
+  position: absolute;
+  bottom: calc(100% - 2px + var(--overhang, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  /* Wider than its cell on purpose: a long name is centred and spills over the
+     squares beside it rather than truncating to nothing. */
+  width: max-content;
+  max-width: calc(var(--cell) * 2.6);
+  min-width: calc(var(--cell) * 0.8);
+  pointer-events: none;
+  z-index: 4;
+}
+.tname {
+  display: block;
+  text-align: center;
+  font: 600 10px/1.25 system-ui, sans-serif;
+  color: #fff;
+  text-shadow: 0 0 3px #000, 0 1px 2px #000, 0 0 1px #000;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.plate .hp-bar { margin-top: 1px; height: 5px; }
+
+/* Shape and letter carry the team too, not colour alone (§10.3). */
+.token.party { background: var(--party); border-radius: 50%; }
+.token.enemy { background: var(--enemy); border-radius: 4px; }
+.token.active { border-color: var(--accent); box-shadow: 0 0 0 2px var(--shell-panel), 0 0 0 4px var(--accent); }
+.token.dead { opacity: 0.35; filter: grayscale(1); }
+.token.targetable { cursor: crosshair; outline: 2px dashed var(--accent); outline-offset: 2px; }
+
+/* -------------------------------------------------------- action bar */
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid var(--shell-rule);
+  min-height: 42px;
+}
+.hint { margin-top: 8px; font-size: 12px; color: var(--shell-muted); min-height: 18px; }
+
+/* ------------------------------------------------------------ log */
+.log {
+  overflow-y: auto;
+  font-size: 12.5px;
+  line-height: 1.5;
+  flex: 1;
+}
+.log .entry { padding: 2px 0; border-bottom: 1px solid transparent; }
+/* A round heading in the log is set like a section heading in the book. */
+.log .turn {
+  margin-top: 9px;
+  font-family: var(--font-display);
+  font-size: 11.5px;
+  font-weight: var(--display-weight);
+  letter-spacing: calc(0.08em * var(--display-spacing));
+  text-transform: var(--display-transform);
+  color: var(--heading);
+  border-top: 1px solid var(--gold);
+  padding-top: 6px;
+}
+.log .attack { color: var(--shell-ink); }
+.log .miss, .log .note { color: var(--shell-muted); }
+.log .down { color: var(--enemy); font-weight: 600; }
+.log .opportunity { color: var(--accent-soft); }
+.log .roll {
+  font-variant-numeric: tabular-nums; font-family: var(--font-num);
+  font-size: 11px;
+  color: var(--shell-muted);
+  margin-left: 6px;
+}
+
+.muted { color: var(--shell-muted); }
+
+.banner {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--block-bg);
+  border: 1px solid var(--accent-soft);
+  font-weight: 600;
+}
+
+@media (max-width: 1320px) {
+  main { grid-template-columns: 190px minmax(0, 1fr) 290px; }
+}
+
+@media (max-width: 1100px) {
+  main { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  header { gap: 8px; }
+  input[type="text"] { width: 160px; }
+}
+
+/* ------------------------------------------------------------- sprites (D23)
+   Pixel art must scale by whole numbers and never be smoothed. Frames advance
+   with a steps() animation over a sprite sheet, which keeps the whole thing in
+   CSS -- no per-frame JavaScript. */
+/* D39: the idle transform is composed from custom properties, so the flip
+   stays declarative and a frame update is four number writes rather than a
+   rebuilt transform string. All default to a no-op. */
+.sprite {
+  transform:
+    translate(calc(var(--ix, 0) * 1%), calc(var(--iy, 0) * 1%))
+    rotate(calc(var(--ir, 0) * 1deg))
+    scale(var(--isx, 1), var(--isy, 1))
+    scaleX(var(--iflip, 1));
+  transform-origin: 50% 93.75%;
+  image-rendering: pixelated;
+  background-repeat: no-repeat;
+  position: absolute;
+  /* D38: the frame stands on the bottom of its square and may reach above it.
+     --overhang is 0 for square art, so nothing moves for sheets drawn before. */
+  inset: calc(-1 * var(--overhang, 0px)) 0 0 0;
+  pointer-events: none;
+  transform-origin: bottom center;
+}
+/* Resampled rather than point-sampled when the art is being scaled down. */
+.sprite.smooth { image-rendering: auto; }
+.sprite.flip { --iflip: -1; }
+
+/* A token carrying a sprite drops its disc; the plate above it now says which
+   side it is on, so the old team-coloured bar under its feet is gone (D37). */
+.token.has-sprite {
+  background: none;
+  border-radius: 0;
+  /* Pinned to the square rather than centred in it. Flex centring left the
+     token seven pixels high, which does not matter for a disc floating in its
+     cell and matters a great deal once the bottom of the frame is meant to be
+     the ground the creature stands on (D38). */
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  /* No border either: the active ring is drawn by box-shadow, and two pixels of
+     transparent border would lift the feet off the ground. */
+  border-width: 0;
+  color: transparent;
+  overflow: visible;
+}
+
+/* A creature bigger than one cell overlays the cells it occupies (D22). */
+.footprint {
+  position: absolute;
+  pointer-events: none;
+  z-index: 2;
+}
+.cell.occupied-by-big { background: color-mix(in srgb, var(--shell-rule) 35%, transparent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .sprite { animation: none !important; }
+}
+
+/* One keyframe, several step counts: steps() needs a literal, so the frame
+   count picks a class and --travel carries the sheet-specific distance. */
+@keyframes sprite-play { to { background-position-x: var(--travel); } }
+.sprite.frames-1 { animation: none; }
+.sprite.frames-2 { animation: sprite-play 0.5s steps(2) infinite; }
+.sprite.frames-3 { animation: sprite-play 0.6s steps(3) infinite; }
+.sprite.frames-4 { animation: sprite-play 0.5s steps(4) infinite; }
+.sprite.frames-6 { animation: sprite-play 0.75s steps(6) infinite; }
+.sprite.frames-8 { animation: sprite-play 1s steps(8) infinite; }
+
+/* D23/D34: every zoom level is an exact ratio of the art's own resolution, so a
+   source pixel always covers a whole number of screen pixels. */
+.zoom { display: flex; align-items: center; gap: 4px; }
+.zoom button { padding: 4px 8px; font-size: 12px; min-width: 30px; }
+
+/* Squeezed small, a name is unreadable and the shape carries the team on its
+   own — but the health bar is exactly what you still want at this size, so it
+   is the one thing that stays. */
+.tiny-cells .token { font-size: 0; border-width: 1px; }
+.tiny-cells .cell[data-mark]::after { font-size: 9px; }
+/* Names go before the bar does: below ~44 px squares a name is wider than the
+   square it labels and runs into its neighbour, and the bar is the thing you
+   still want at that size. The tooltip has the name either way. */
+.small-cells .tname { display: none; }
+.small-cells .plate { min-width: calc(var(--cell) * 0.9); bottom: calc(100% - 1px); }
+.small-cells .plate .hp-bar { height: 4px; margin-top: 0; }
+.tiny-cells .plate .hp-bar { height: 3px; }
+
+/* Dragging the board: the cursor says so, and nothing selects under it. */
+body.panning { cursor: grabbing; user-select: none; }
+body.panning .grid, body.panning .cell, body.panning .token { cursor: grabbing !important; }
+.zoom button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+
+a.icon-btn { text-decoration: none; display: inline-flex; align-items: center; }
+.ghost-btn { padding: 2px 8px; font-size: 11px; }
+.ghost-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+
+/* ===================================================== run, party, spells === */
+
+main { grid-template-columns: 220px minmax(0, 1fr) 330px; }
+.side {
+  background: var(--shell-panel);
+  border: 1px solid var(--shell-rule);
+  border-radius: var(--radius);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 92px);
+}
+.side .log { flex: 1; min-height: 120px; }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.small { font-size: 12px; }
+.progress { font-size: 12px; color: var(--shell-muted); font-variant-numeric: tabular-nums; font-family: var(--font-num); }
+
+/* --- the chain of encounters ------------------------------------------- */
+.chain { list-style: none; margin: 0 0 14px; padding: 0; }
+.chain-item {
+  display: flex; align-items: center; gap: 7px;
+  padding: 3px 4px; font-size: 12px; border-radius: 5px;
+  color: var(--shell-muted);
+}
+.chain-item .mark {
+  width: 9px; height: 9px; border-radius: 50%; flex: none;
+  border: 1.5px solid var(--shell-rule);
+}
+.chain-item.cleared .mark { background: var(--party); border-color: var(--party); }
+.chain-item.lost .mark { background: var(--enemy); border-color: var(--enemy); }
+.chain-item.current {
+  color: var(--shell-ink); font-weight: 600; background: var(--block-bg);
+}
+.chain-item.current .mark { border-color: var(--accent); background: var(--block-bg); }
+
+/* --- party panel -------------------------------------------------------- */
+/* Scoped to the panel itself. As a bare `.party` this leaked onto everything
+   that carries a side class -- zone areas, tokens, initiative rows -- because
+   `party` and `enemy` are used all over the board to mean "whose side". An
+   absolutely positioned zone with top:0 and bottom:0 resolved its height as
+   64 - 14, which is the band that appeared along the bottom of every square. */
+#party { margin-bottom: 14px; }
+/* A party member reads as a small stat block: a framed leaf with a red name
+   over a tan rule, rather than a rounded chip. */
+.member {
+  padding: 7px 9px; border-radius: 1px; margin-bottom: 6px; cursor: pointer;
+  border-left: 3px solid var(--party);
+  border-bottom: 1px solid var(--shell-rule);
+  background: var(--block-bg);
+}
+.member:hover { background: var(--shell-panel); border-bottom-color: var(--gold); }
+.member.active { box-shadow: inset 0 0 0 1px var(--gold); background: var(--shell-panel); }
+.member.dead { opacity: 0.45; border-left-color: var(--shell-rule); }
+.member-top {
+  display: flex; justify-content: space-between; gap: 8px;
+  font-family: var(--font-display);
+  font-size: 13px; font-weight: var(--display-weight); letter-spacing: calc(0.02em * var(--display-spacing));
+  color: var(--heading);
+}
+.member.dead .member-top { color: var(--shell-muted); }
+.member-hp { font-variant-numeric: tabular-nums; font-family: var(--font-num); color: var(--shell-muted); font-weight: 400; }
+.member-tags { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
+.tag {
+  font-size: 10px; padding: 1px 5px; border-radius: 2px;
+  border: 1px solid var(--shell-rule);
+  background: var(--shell-panel); color: var(--shell-ink);
+}
+.tag.conc { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.tag.boon { background: color-mix(in srgb, var(--party) 30%, transparent); }
+.tag.cond { background: color-mix(in srgb, var(--enemy) 30%, transparent); }
+.tag.death { background: color-mix(in srgb, var(--enemy) 22%, transparent); }
+.slots { margin-top: 4px; font-size: 11px; letter-spacing: 1px; color: var(--accent-soft); }
+.slot-group + .slot-group { margin-left: 4px; }
+
+/* --- spells ------------------------------------------------------------- */
+button.spell { font-size: 12px; padding: 4px 8px; }
+button.spell.heal { border-color: color-mix(in srgb, var(--party) 55%, var(--shell-rule)); }
+button.ability { border-color: var(--accent-soft); }
+/* D41: no ring per square. Boxing every clickable cell put an accent-coloured
+   grid over the whole board, in the same colour as the area outline and far
+   more of it -- so the one line that mattered had to compete with hundreds that
+   did not. The crosshair says you may click; the outline says what you would
+   hit. Only the square under the cursor is picked out. */
+.cell.aimable { cursor: crosshair; }
+.cell.aimable:hover {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.token.afflicted { box-shadow: 0 0 0 2px color-mix(in srgb, var(--enemy) 60%, transparent); }
+
+/* --- between encounters ------------------------------------------------- */
+.interlude {
+  margin-top: 12px; padding: 12px;
+  border: 1px solid var(--accent-soft); border-radius: var(--radius);
+  background: var(--block-bg);
+}
+.interlude-head { font-weight: 700; color: var(--heading); margin-bottom: 2px; }
+.interlude-actions { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.rest-log {
+  margin-top: 10px; font-size: 12px; color: var(--shell-muted);
+  max-height: 130px; overflow-y: auto;
+}
+
+.log .unimplemented { color: var(--accent-soft); font-style: italic; }
+.log .damage { color: var(--shell-ink); }
+
+@media (max-width: 1320px) { main { grid-template-columns: 190px minmax(0, 1fr) 300px; } }
+@media (max-width: 1100px) { main { grid-template-columns: 1fr; } .side { max-height: none; } }
+
+/* ------------------------------------------------- movement route overlay */
+.path-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  overflow: visible;
+}
+.path-layer[hidden] { display: none; }
+.path-layer .route-edge {
+  fill: none;
+  stroke: var(--shell-panel);
+  stroke-width: 6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.8;
+}
+.path-layer .route {
+  fill: none;
+  stroke: var(--party);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.path-layer marker path { fill: var(--party); stroke: none; }
+.path-layer .route-label rect {
+  fill: var(--shell-panel);
+  stroke: var(--party);
+  stroke-width: 1;
+}
+.path-layer .route-label text {
+  fill: var(--shell-ink);
+  font: 700 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+/* A painted battle map behind the grid (D35). The terrain painted over it
+   steps back to a hint, because the image already shows what the ground is --
+   what the shading has to add is which squares the rules treat as blocked. */
+.grid.has-backdrop { background-color: var(--shell-bg); }
+.grid.has-backdrop .cell { background: none; }
+
+/* Over a painted map the split matters most. Ground you cannot cross keeps a
+   fill, because "blocked" has to survive a busy picture. Ground you can cross
+   but pay for loses its fill entirely and is left to its dashed outline, which
+   is the shading that was drowning the artwork. */
+.grid.has-backdrop .cell.wall,
+.grid.has-backdrop .cell.tall-block { background: rgba(20, 16, 12, 0.34); }
+.grid.has-backdrop .cell.chasm { background: rgba(0, 0, 0, 0.45); }
+.grid.has-backdrop .cell.tree,
+.grid.has-backdrop .cell.low-block,
+.grid.has-backdrop .cell.boulder { background: rgba(20, 16, 12, 0.18); }
+.grid.has-backdrop .cell.water,
+.grid.has-backdrop .cell.rubble,
+.grid.has-backdrop .cell.overgrowth { background: none; }
+
+/* The marks are what the old backdrop rules faded to 0.35 and lost. They are
+   the identification now, so they stay legible, with a dark halo to hold up
+   against whatever the picture puts behind them. */
+.grid.has-backdrop .cell[data-mark]::after {
+  opacity: 1;
+  text-shadow: 0 0 3px rgba(0, 0, 0, 0.85), 0 0 1px rgba(0, 0, 0, 0.9);
+}
+.grid.has-backdrop .cell.tree { --edge: #5fbf6e; }
+.grid.has-backdrop .cell.overgrowth { --edge: #77d16d; }
+.grid.has-backdrop .cell.water { --edge: #6bb8f0; }
+.grid.has-backdrop .cell.rubble { --edge: #ddb356; }
+.grid.has-backdrop .cell.wall,
+.grid.has-backdrop .cell.tall-block,
+.grid.has-backdrop .cell.low-block,
+.grid.has-backdrop .cell.boulder,
+.grid.has-backdrop .cell.chasm { --edge: rgba(255, 255, 255, 0.5); }
+/* Terrain off: the painted map on its own, for a clean look at the ground. */
+/* Terrain off means *all* of it: the shading, the marks, and the outlines the
+   patches are drawn with (D36). Leaving the outlines behind was the point of
+   the toggle half-done -- what you want is the painted map with nothing of
+   ours on top of it. */
+.grid.has-backdrop.bare .cell { background: none !important; }
+.grid.has-backdrop.bare .cell[data-mark]::after { content: none; }
+.grid.has-backdrop.bare .tmark,
+.grid.has-backdrop.bare .ledge { display: none; }
+
+/* ------------------------------------------------------- grid overlay (D40)
+   A painted map carries its own grid, or none, or one that does not line up
+   with the squares the rules use. This draws the real one over the top, so a
+   route can be counted rather than guessed.
+
+   One gradient on the grid itself rather than a border per cell: it cannot
+   drift, it costs one element, and it lands exactly on the cell pitch. */
+.grid.show-grid::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background-image:
+    repeating-linear-gradient(to right,
+      var(--grid-line) 0 1px, transparent 1px var(--cell-step)),
+    repeating-linear-gradient(to bottom,
+      var(--grid-line) 0 1px, transparent 1px var(--cell-step));
+}
+.grid { --cell-step: calc(var(--cell) + var(--cell-gap, 1px)); }
+
+/* ------------------------------------------------- lingering spell areas
+   A zone tints the squares it covers and draws a border only along its outer
+   edge, so the shape of a Web reads as one patch rather than a grid of boxes.
+   The edge widths are set per cell from JavaScript. */
+.field {
+  position: absolute;
+  /* Reaches into the gaps on the right and below, so neighbouring cells of one
+     zone join up instead of showing the grid between them. Measured, because
+     under a backdrop the gap closes to 0 and a fixed -1px would overlap. */
+  inset: 0 calc(-1 * var(--cell-gap, 1px)) calc(-1 * var(--cell-gap, 1px)) 0;
+  z-index: 1;
+  pointer-events: none;
+  box-sizing: border-box;
+  border-style: solid;
+  border-width: 0;
+}
+.field.party { background: var(--zone-party); border-color: var(--zone-party-edge); }
+.field.enemy { background: var(--zone-enemy); border-color: var(--zone-enemy-edge); }
+
+/* A dark halo under the line, so it reads over a painted map as well as over a
+   flat one -- the same problem the terrain outlines had (D36). */
+.field { filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.7)); }
+
+/* An Emanation travels with its caster and is usually large, so it needs to be
+   quieter inside than a patch of fixed ground -- but only *inside*. Fading the
+   whole thing faded the border too, which is the one part you actually need:
+   where the aura ends decides who is in it. So the fill drops and the line
+   stays (D41).
+
+   Dashed against a lingering zone's solid, the same way terrain distinguishes
+   ground you can cross from ground you cannot (D36): a solid line is fixed, a
+   dashed one moves with whoever is casting it. */
+.field.aura {
+  background: none;
+  border-style: dashed;
+}
+
+/* The area a spell is being aimed at, drawn over the zones and under the
+   tokens. Transient, so it is brighter and outlined all the way round. */
+.aoe-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: visible;
+}
+.aoe-layer[hidden] { display: none; }
+.aoe-layer .aoe-fill { fill: var(--aoe); stroke: none; }
+/* D41, following D36: the line says where, the fill barely says anything. An
+   area you are aiming has to be read as a *shape* -- which squares are in and
+   which are out -- and a heavy wash over the map answers that worse than an
+   unmistakable edge does. */
+.aoe-layer .aoe-edge {
+  fill: none;
+  stroke: var(--aoe-edge);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  /* Holds up over a painted map, where a thin line can disappear into detail. */
+  paint-order: stroke;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.75));
+}
+.aoe-layer .aoe-caught {
+  fill: none;
+  stroke: var(--aoe-edge);
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+}
+
+/* D78: an area whose aim point `/api/aim` reports as out of range or out of
+   sight reads as faded and dashed rather than solid -- a hover already shows
+   this before a click would try, and fail, to lock it. */
+.aoe-layer.out-of-range .aoe-fill { opacity: 0.35; }
+.aoe-layer.out-of-range .aoe-edge {
+  opacity: 0.6;
+  stroke-dasharray: 6 4;
+}
+
+/* Where an instantaneous blast actually landed, for as long as it takes to
+   register it. */
+.aoe-layer .aoe-flash {
+  fill: var(--aoe-edge);
+  animation: aoe-flash 620ms ease-out forwards;
+}
+@keyframes aoe-flash {
+  0% { opacity: 0.75; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .aoe-layer .aoe-flash { animation-duration: 1ms; opacity: 0; }
+}
+
+/* The roster of what is currently on the ground, under the combat log. */
+.zone-list { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.zone-chip {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  padding: 4px 7px;
+  border-radius: 4px;
+  border-left: 3px solid var(--shell-rule);
+  background: var(--shell-bg);
+}
+.zone-chip.party { border-left-color: var(--zone-party-edge); }
+.zone-chip.enemy { border-left-color: var(--zone-enemy-edge); }
+.zone-chip .who { color: var(--shell-muted); flex: 1; min-width: 0; }
+.zone-chip .left { color: var(--shell-muted); font-variant-numeric: tabular-nums; font-family: var(--font-num); }
+.zone-chip .live {
+  color: var(--zone-party-edge);
+  cursor: help;
+  font-size: 9px;
+}
+.zone-chip.enemy .live { color: var(--zone-enemy-edge); }
+.zone-chip .flag {
+  color: var(--accent);
+  cursor: help;
+  font-weight: 700;
+}
+
+/* ===================================================== the fight's page (D105) ===
+ * The board fills the window and everything else floats over it (fight.css).
+ * What is left here is what lies outside a fight, or over it: the pre-battle
+ * screen, the one text dialog, the toast. The builder and the editor share this
+ * file but never load this markup; everything below is named ws-.
+ */
+/*
+ * `height: 100%` rather than `100vh`/`100dvh`: a claude.ai Artifact pads
+ * `:root` by the phone's safe-area insets and sizes its own skeleton with
+ * percentages, so a viewport unit here would overflow that padding and scroll
+ * the page (D-web). `100%` needs every parent from `html` down to have a height.
+ */
+html { height: 100%; }
+body.ws-page { margin: 0; height: 100%; overflow: hidden; }
+.ws-app { position: relative; height: 100%; overflow: hidden; }
+
+/* -------------------------------------------------------------- battlefield */
+.ws-field { position: absolute; inset: 0 0 calc(var(--fc-bar) + var(--fc-safe)) 0; overflow: hidden; background: var(--shell-bg); }
+/* Also carries the .grid-wrap class, for its scrollbar and overscroll rules. */
+.ws-field-wrap { position: absolute; inset: 0; max-height: none; }
+/* The browser keeps its own panning until board-camera.js has wired its drag
+   and pinch handlers and added .ws-gestures, so a script that failed to load
+   never leaves the map frozen. After that every gesture is done by hand: left
+   to the browser, a one-finger pan cancelled a pinch that was about to start. */
+.ws-field-wrap { touch-action: pan-x pan-y; }
+.ws-field-wrap.ws-gestures { touch-action: none; }
+@media (min-width: 900px) and (min-height: 481px) { .ws-field { inset: 0; } }
+
+/* -------------------------------------------------------------------- toast
+ * A refusal or a one-off message. It goes by itself, clear of the bar and the
+ * card, and never takes a tap (B15).
+ */
+.ws-toast {
+  pointer-events: none;
+  position: fixed; left: 50%; bottom: 210px; transform: translateX(-50%); z-index: 25;
+  width: max-content; max-width: min(420px, calc(100% - 32px)); padding: 8px 14px; border-radius: 10px;
+  background: var(--shell-panel); border: 1px solid var(--shell-rule); color: var(--shell-ink);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4); font-size: 14px; text-align: center;
+}
+@media (max-height: 480px) { .ws-toast { left: 25%; bottom: 76px; max-width: 44vw; } }
+
+/* ---------------------------------------------------------------- pre-battle */
+.ws-prebattle { position: absolute; inset: 0; z-index: 18; overflow-y: auto; background: var(--shell-bg); padding: 12px 16px 40px; }
+.ws-prebattle-close { margin-bottom: 8px; }
+.ws-prebattle-inner { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.ws-card { background: var(--shell-panel); border: 1px solid var(--shell-rule); border-radius: var(--radius); padding: 14px 16px; }
+.ws-card > h2 { font-size: calc(var(--label-size) + 3px); }
+.ws-field-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.ws-field-row label { font-size: 12px; color: var(--shell-muted); }
+.ws-field-row select, .ws-field-row button, .ws-field-row input { min-height: 44px; }
+
+/* ------------------------------------------------------------------- dialog */
+.ws-scrim { position: fixed; inset: 0; z-index: 20; background: rgba(0, 0, 0, 0.45); }
+.ws-dlg {
+  position: fixed; z-index: 21; top: 0; right: 0; bottom: 0; width: min(420px, 100%);
+  display: flex; flex-direction: column; background: var(--shell-panel);
+  border-left: 1px solid var(--shell-rule); box-shadow: -8px 0 30px rgba(0, 0, 0, 0.4);
+}
+.ws-dlg-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 10px 14px; border-bottom: 1px solid var(--shell-rule);
+}
+.ws-dlg-head h2 { margin: 0; border-bottom: 0; padding-bottom: 0; }
+.ws-dlg button { min-height: 44px; min-width: 44px; }
+.ws-dlg-body { overflow-y: auto; padding: 8px 14px 16px; }
+.ws-textdlg-area {
+  width: 100%; box-sizing: border-box; resize: vertical;
+  font-family: var(--font-num, monospace); font-size: 12px;
+  background: var(--shell-bg); color: var(--shell-ink);
+  border: 1px solid var(--shell-rule); border-radius: var(--radius); padding: 8px;
+}
+@media (max-width: 720px) {
+  .ws-dlg {
+    top: auto; left: 0; width: auto; max-height: 82%;
+    border-left: 0; border-top: 1px solid var(--shell-rule); border-radius: 14px 14px 0 0;
+  }
+}
+
+/* ======================================================= chosen on the board ===
+ * What a choice marks on the board itself: the square or the creature an aim, a
+ * move or an attack is locked on, and an enemy whose reach a move would leave.
+ */
+/* A locked point-spell square, and a locked creature/ally target: the same
+ * accent outline either way, so "this is what will be cast at" reads once.
+ * Each is its own class -- not `.cell.sp-locked` -- so this section never
+ * writes a selector naming `.cell` or `.token` themselves; both already have
+ * `position: relative`, which is all an absolutely-positioned ::after needs. */
+.sp-locked-cell::after {
+  content: ""; position: absolute; inset: 1px; border: 2px solid var(--accent); border-radius: 2px;
+  pointer-events: none;
+}
+.sp-locked-token::after {
+  content: ""; position: absolute; inset: -3px; border: 2px solid var(--accent); border-radius: 50%;
+  pointer-events: none;
+}
+/* A locked move's cell, and a locked attack's token: the same accent outline
+ * `sp-locked-cell`/`sp-locked-token` use, restated as their own class so this
+ * section never names theirs. */
+.tn-locked-cell::after {
+  content: ""; position: absolute; inset: 1px; border: 2px solid var(--accent); border-radius: 2px;
+  pointer-events: none;
+}
+.tn-locked-token::after {
+  content: ""; position: absolute; inset: -3px; border: 2px solid var(--accent); border-radius: 50%;
+  pointer-events: none;
+}
+/* A persistent warning over an enemy a locked move would provoke: a halo the
+ * same warning colour as the quick bar's own ⚠, so the board and the bar
+ * read as one fact rather than two. Only ever put on a token (D22's footprint
+ * anchor already gives it `position: relative`), so this needs no selector
+ * naming `.token` itself. */
+.tn-oa-warn::before {
+  content: "⚠"; position: absolute; z-index: 3; top: -10px; left: 50%; transform: translateX(-50%);
+  font-size: 14px; color: var(--warn); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.8);
+  pointer-events: none;
+}
+
+/* ===================================================== encounter systems (Phase B) ===
+ * D85-D89: the intro player and banner, objects/items/marker zones on the board, the hovering flyer's lift and shadow, and cover
+ * shields. Every class here is `en-` prefixed (this stage's own namespace,
+ * the same convention `ws-`/`sp-`/`tn-` set), and reuses the existing palette
+ * tokens (`--shell-muted`, `--accent`, `--harm`, ...) rather than declaring
+ * new ones.
+ */
+
+/* ------------------------------------------------------------- the intro (D85) */
+.en-intro-banner {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  text-align: center;
+  pointer-events: none;
+  padding: 0 24px;
+}
+.en-intro-banner-title {
+  font: var(--display-weight) 28px/1.2 var(--font-display);
+  letter-spacing: var(--display-spacing);
+  text-transform: var(--display-transform);
+  color: var(--shell-ink);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.6);
+}
+.en-intro-banner-objective {
+  font: 15px/1.4 var(--font-body);
+  color: var(--shell-muted);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6);
+}
+.en-intro-banner-hint {
+  margin-top: 10px;
+  font-size: 11px;
+  color: var(--shell-muted);
+  opacity: 0.8;
+}
+/* Fades in, holds, and fades out on its own clock; a tap can also dismiss it
+   early (`intro.js`), which just removes `.en-intro-showing` immediately. */
+.en-intro-banner[hidden] { display: none; }
+.en-intro-banner.en-intro-showing .en-intro-banner-title,
+.en-intro-banner.en-intro-showing .en-intro-banner-objective,
+.en-intro-banner.en-intro-showing .en-intro-banner-hint {
+  animation: en-banner-fade 3.4s ease both;
+}
+@keyframes en-banner-fade {
+  0% { opacity: 0; }
+  12% { opacity: 1; }
+  82% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .en-intro-banner.en-intro-showing .en-intro-banner-title,
+  .en-intro-banner.en-intro-showing .en-intro-banner-objective,
+  .en-intro-banner.en-intro-showing .en-intro-banner-hint { animation: none; opacity: 1; }
+}
+/* The intro's own scrim reuses `.ws-scrim`; it only needs to sit above the
+   banner's own stacking context and swallow every click as a skip. */
+.en-intro-scrim { z-index: 39; cursor: pointer; }
+/* Everybody running in (D115): nothing between the player and the show. */
+.en-intro-clear { background: none; }
+
+/* -------------------------------------------------------------------- objects (D87) */
+.en-object {
+  width: calc(var(--cell) * 0.72);
+  height: calc(var(--cell) * 0.72);
+  border-radius: 6px;
+  background: var(--block-bg);
+  border: 2px solid var(--shell-rule);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  z-index: 3;
+  cursor: pointer;
+}
+.en-object-broken { opacity: 0.5; border-style: dashed; filter: grayscale(0.6); }
+.en-object-glyph { font-size: 16px; color: var(--shell-muted); line-height: 1; }
+.en-object-sprite { position: absolute; inset: 0; background-repeat: no-repeat; image-rendering: pixelated; }
+/* The Attack list's own object rows (D87): a quiet divider from the
+   creature's weapons above them, not a second list. */
+
+/* ---------------------------------------------------------------- marker zones (D87) */
+/* A quiet dashed outline in a neutral colour, never an opaque fill (D36/D41's
+   own outline convention, reused): the border is drawn only on the sides
+   facing out of the zone, from JS-set per-side widths, exactly like terrain
+   and a spell's own lingering area. */
+.en-zone-mark {
+  position: absolute;
+  inset: 0 calc(-1 * var(--cell-gap, 1px)) calc(-1 * var(--cell-gap, 1px)) 0;
+  z-index: 1;
+  box-sizing: border-box;
+  border-style: dashed;
+  border-color: var(--shell-muted);
+  border-width: 0;
+  pointer-events: auto;
+  cursor: help;
+}
+
+/* ------------------------------------------------------------------------ items (D87) */
+.en-item-icon {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  font-size: 13px;
+  color: var(--warn);
+  text-shadow: 0 0 3px #000, 0 1px 2px #000;
+  z-index: 3;
+  cursor: help;
+}
+.en-item-badge {
+  position: absolute;
+  top: -2px;
+  right: -2px;
+  font-size: 10px;
+  color: var(--warn);
+  text-shadow: 0 0 3px #000, 0 1px 2px #000;
+  z-index: 5;
+}
+
+/* ------------------------------------------------------------------------- flying (D88) */
+/* The lift itself is the idle system's own job (sim/engine/idle.ts's
+   `airLift`, driven by `board.js`'s `airLiftPxFor`) -- nothing here moves a
+   flyer. This is only the two things that read at a glance once it has: the
+   shadow left on the ground cell, and the small hovering mark on the plate. */
+/* Drawn above an ordinary token, the way an armoured heavy already sits over
+   the ground it stands on -- a hovering creature reads as being in front of
+   whatever is beneath its lift. */
+.en-hovering { z-index: 4; }
+.en-hover-shadow {
+  position: absolute;
+  left: 50%;
+  bottom: 2px;
+  width: 56%;
+  height: 16%;
+  transform: translateX(-50%);
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.38) 0%, rgba(0, 0, 0, 0) 72%);
+  z-index: 1;
+  pointer-events: none;
+}
+.en-hover-badge {
+  display: inline-block;
+  margin-left: 3px;
+  color: var(--accent);
+  font-size: 9px;
+  vertical-align: middle;
+}
+/* The move preview's own "Hover" toggle, for a party flyer (none today --
+   see `turn.js`'s `syncMoveCard`, which is why this rule has nothing to
+   show against in the running game yet). */
+
+/* -------------------------------------------------------------------- cover shields (D89) */
+/* XCOM-style: small, non-blocking, and drawn only toward a threat that
+   actually grants cover -- this build's choice (over drawing an open shield
+   toward an exposed threat) is to draw nothing at all there, since a bare
+   token square already reads as "nothing between you and them" and an empty
+   shield outline competed with the plate and conditions strip for a very
+   small amount of room. */
+.en-cover-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+}
+.en-shield {
+  position: absolute;
+  width: 10px;
+  height: 11px;
+  filter: drop-shadow(0 0 1.5px rgba(0, 0, 0, 0.8));
+}
+.en-shield-shape {
+  fill: var(--shell-muted);
+  stroke: var(--shell-ink);
+  stroke-width: 1;
+}
+.en-shield-half .en-shield-shape { fill-opacity: 0.45; }
+.en-shield-full .en-shield-shape { fill-opacity: 0.95; fill: var(--accent); }
+
+.en-shield-n  { top: -4px;  left: 50%; transform: translateX(-50%); }
+.en-shield-s  { bottom: -4px; left: 50%; transform: translateX(-50%); }
+.en-shield-e  { top: 50%;  right: -4px; transform: translateY(-50%); }
+.en-shield-w  { top: 50%;  left: -4px; transform: translateY(-50%); }
+.en-shield-ne { top: -2px; right: -2px; }
+.en-shield-nw { top: -2px; left: -2px; }
+.en-shield-se { bottom: -2px; right: -2px; }
+.en-shield-sw { bottom: -2px; left: -2px; }
+

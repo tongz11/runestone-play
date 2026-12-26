@@ -1,0 +1,172 @@
+/*
+ * The arcane seal (D51). Every class here is `fx-` prefixed on purpose: a
+ * generic name shared with style.css has broken this project three times
+ * (.field, .party, .grid), so the namespace is the fix rather than vigilance.
+ *
+ * Nothing in here animates anything but `transform` and `opacity`. No blur, no
+ * box-shadow, no filter: a filtered layer has to be re-rendered whenever its own
+ * content changes, which is exactly what a spinning ring does every frame.
+ */
+
+/*
+ * School inks, defined twice.
+ *
+ * A glow is an additive idea: it needs a dark ground. The board is parchment by
+ * default, where the same colour has to read as *ink burned into the floor*
+ * instead. Built with the artifact's dark-ground colours only, the seal was
+ * technically correct and almost invisible on the real board -- so light gets
+ * deeper, more saturated strokes and dark gets the luminous ones. The script
+ * only ever picks a school name; which pair applies is the stylesheet's call.
+ */
+:root {
+  --fx-arcane:        #c8dc55;
+  --fx-abjuration:    #6fb4ff;
+  --fx-conjuration:   #ffe063;
+  --fx-divination:    #7fe0f5;
+  --fx-enchantment:   #ff9ad4;
+  --fx-evocation:     #ff6a4a;
+  --fx-illusion:      #b894ff;
+  --fx-necromancy:    #74e5a4;
+  --fx-transmutation: #ffab4f;
+  /* The seal makes its own ground: a soft dark pad under it, so the ink has
+     something consistent to sit on whether the square is parchment or a
+     painted forest floor. Without it the palette had to guess the map. */
+  --fx-scrim: rgba(18, 13, 10, 0.42);
+  --fx-halo: rgba(12, 9, 7, 0.55);
+}
+
+.fx-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;              /* under every token (3), over the map */
+  pointer-events: none;
+  overflow: hidden;        /* a seal may not paint outside the board */
+}
+
+.fx-seal {
+  position: absolute;
+  /* translateY before scale: the drop stays in board pixels rather than being
+     multiplied by the zoom a second time. */
+  transform: translateY(var(--fx-drop, 0px));
+  --fx-ink: var(--fx-arcane);
+}
+.fx-seal[data-school="abjuration"]    { --fx-ink: var(--fx-abjuration); }
+.fx-seal[data-school="conjuration"]   { --fx-ink: var(--fx-conjuration); }
+.fx-seal[data-school="divination"]    { --fx-ink: var(--fx-divination); }
+.fx-seal[data-school="enchantment"]   { --fx-ink: var(--fx-enchantment); }
+.fx-seal[data-school="evocation"]     { --fx-ink: var(--fx-evocation); }
+.fx-seal[data-school="illusion"]      { --fx-ink: var(--fx-illusion); }
+.fx-seal[data-school="necromancy"]    { --fx-ink: var(--fx-necromancy); }
+.fx-seal[data-school="transmutation"] { --fx-ink: var(--fx-transmutation); }
+
+/* The ground plane. scaleY lives here and the spin on the children, so the
+   rotation happens flat and is then projected onto the floor. */
+/* The pad the seal sits on. Bottom of the plane, under the glow and every
+   ring, so the map is knocked back a little wherever the seal lands. */
+.fx-scrim {
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  background: radial-gradient(circle, var(--fx-scrim) 0%,
+    color-mix(in srgb, var(--fx-scrim) 40%, transparent) 55%, transparent 74%);
+}
+
+.fx-plane {
+  position: absolute;
+  inset: 0;
+  transform: scaleY(0.45);
+}
+
+/* Anything that leaves the ground -- motes, the evaporating ring -- sits
+   outside the plane, where "up" is not compressed to 45%. */
+.fx-air {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.fx-spin {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+.fx-lyr {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* The aiming shell: present only while a spell is being aimed, and it collapses
+   into the inner structure rather than merely fading, so the two read as one
+   object rather than two. */
+.fx-shell {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transform: scale(0.74);
+  transition: opacity 420ms ease, transform 520ms cubic-bezier(0.22, 0.9, 0.3, 1);
+}
+.fx-casting .fx-shell { opacity: 1; transform: scale(1); }
+
+/* Derived from the ink rather than carried as a second colour, so a school is
+   one token and the bloom can never drift out of step with its strokes. */
+.fx-glow {
+  position: absolute;
+  inset: 26%;
+  border-radius: 50%;
+  background: radial-gradient(circle,
+    color-mix(in srgb, var(--fx-ink) 55%, transparent) 0%, transparent 70%);
+  transition: inset 500ms ease;
+}
+.fx-casting .fx-glow { inset: 12%; }
+
+/* One mote. The tail is the element's own gradient, so a streak costs exactly
+   what a dot costs -- no second element, no trail of ghosts, no motion blur.
+   Sized off `--fx-mote-scale` (set per seal, alongside the SVG rings' own
+   `unit` conversion): unlike those rings, a mote is a plain element with no
+   viewBox to scale it for free, so without this it stayed the same size and
+   travelled the same distance at every zoom, and covered the token at a
+   wide-out ratio where the token itself had shrunk. */
+.fx-mote {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: calc(3px * var(--fx-mote-scale, 1));
+  height: calc(16px * var(--fx-mote-scale, 1));
+  margin: calc(-8px * var(--fx-mote-scale, 1)) 0 0 calc(-1.5px * var(--fx-mote-scale, 1));
+  border-radius: 40%;
+  background: linear-gradient(to top, transparent 0%, var(--fx-ink) 55%, transparent 100%);
+  will-change: transform, opacity;
+}
+
+.fx-ghost {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+  animation: fx-evaporate 2.8s ease-out infinite;
+}
+
+@keyframes fx-spin-cw  { to { transform: rotate(360deg); } }
+@keyframes fx-spin-ccw { to { transform: rotate(-360deg); } }
+@keyframes fx-breathe  { 50% { opacity: 0.92; } }
+@keyframes fx-evaporate {
+  from { transform: translateY(0) scale(1); opacity: 0.55; }
+  to   { transform: translateY(-28%) scale(1.16); opacity: 0; }
+}
+
+.fx-cw   { animation: fx-spin-cw  var(--fx-dur, 18s) linear infinite; }
+.fx-ccw  { animation: fx-spin-ccw var(--fx-dur, 12s) linear infinite; }
+.fx-glow { animation: fx-breathe 2.8s ease-in-out infinite; }
+
+/* A spell still carries information when motion is off, so the seal stays --
+   it simply stops turning. The motes are pure decoration and go. */
+@media (prefers-reduced-motion: reduce) {
+  .fx-cw, .fx-ccw, .fx-glow, .fx-ghost { animation: none; }
+  .fx-shell { transition: opacity 200ms linear; }
+  .fx-mote { display: none; }
+}

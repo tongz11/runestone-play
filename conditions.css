@@ -1,0 +1,72 @@
+/*
+ * Condition badges (D57). Every class is `cnd` prefixed, like the seal's `fx-`
+ * and the bubble's `sb-`, and a test asserts the namespace.
+ *
+ * Sized against the cell rather than in fixed pixels, so the strip stays the
+ * same fraction of a token at every zoom instead of swamping a small one and
+ * vanishing on a large one.
+ */
+
+:root {
+  --cnd-size: clamp(11px, calc(var(--cell) * 0.22), 22px);
+  --cnd-bad: #ff7a68;
+  --cnd-good: #6fb4ff;
+  --cnd-paper: #241f1a;
+  --cnd-edge: rgba(0, 0, 0, 0.7);
+}
+
+/*
+ * Under the token, not over it. The plate already owns the top of the square --
+ * name and health -- and a creature's feet are the one part of a token that is
+ * reliably empty, because art stands on the bottom edge (D38).
+ */
+.cnd-row {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 2px;
+  z-index: 5;
+  pointer-events: none;
+  max-width: 100%;
+}
+
+.cnd {
+  width: var(--cnd-size);
+  height: var(--cnd-size);
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--cnd-paper);
+  color: var(--cnd-bad);
+  border: 1px solid var(--cnd-edge);
+  /* A hard offset rather than a blur: these sit over a painted map and must
+     stay crisp, and a blur here would be a repaint on every token. */
+  box-shadow: 0 1px 0 var(--cnd-edge);
+  pointer-events: auto;
+}
+
+.cnd-good { color: var(--cnd-good); }
+
+.cnd svg {
+  width: 74%;
+  height: 74%;
+  display: block;
+}
+
+.cnd-more {
+  font: 700 calc(var(--cnd-size) * 0.55) / 1 ui-monospace, Menlo, monospace;
+  color: var(--cnd-bad);
+}
+
+/*
+ * There were two placeholder rules here that hid the strip: a `@media
+ * (max-width: 1px)` that was never meant to match and did, and a
+ * `.grid[data-tiny]` hook nothing ever set. Between them the badges were
+ * invisible on every screen. The strip needs no escape hatch: `clamp()` holds
+ * the badge at a legible eleven pixels however far the board zooms out, and a
+ * row slightly wider than its token reads fine over a sprite's transparent
+ * margin.
+ */

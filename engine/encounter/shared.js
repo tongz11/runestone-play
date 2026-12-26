@@ -1,0 +1,319 @@
+// Small helpers shared across the encounter/* modules: identity lookups,
+// logging, spatial search, the mastery-rider bookkeeping, and the handful of
+// cross-cutting functions (freshTurn, profileFor, markDown, checkConcentration,
+// dropConcentrationEffects, legendaryRescue) that more than one seam needs.
+//
+// Everything here depends only on engine primitives (types, conditions,
+// spells, saves, zones, grid) and on `Encounter` / `Intent` / `LogEntry` /
+// `TurnState` as *types* from encounter.ts -- never as values -- so nothing
+// here can form a runtime import cycle with the modules that use it.
+import { breakConcentration, concentrationDc, removeBoons } from '../spells.js?v=my4ofzn0';
+import { rollSave } from '../saves.js?v=my4ofzn0';
+                                                    
+import { dropZonesFor } from '../zones.js?v=my4ofzn0';
+                                        
+import * as C from '../conditions.js?v=my4ofzn0';
+import { roll, rollDamage } from '../dice.js?v=my4ofzn0';
+import { applyDamage, COVER_AC } from '../attack.js?v=my4ofzn0';
+import { bodyCover, speedOf } from '../grid.js?v=my4ofzn0';
+                                                  
+                                                                                  
+                                                      
+                                                                              
+
+/**
+ * What cover adds to a Dexterity save against something that comes from `at`
+ * (D119): +2 behind half cover, +5 behind more. An area reaches round a corner
+ * here, so whoever is wholly behind something gets the most cover gives.
+ */
+export function shelterFrom(e           , at       , t           , spell         )         {
+  if (!t.position || spell === 'Sacred Flame') return 0;   // which says so itself
+  const cover = bodyCover(e.map, { position: at, footprint: 1, band: 0 }        , t        , null, e.objects);
+  return cover === 'total' ? COVER_AC['three-quarters'] : COVER_AC[cover];
+}
+
+export const byId = (e           , id        )            =>
+  e.combatants.find(c => c.id === id) ;
+export const active = (e           )            => byId(e, e.turn.id);
+export const living = (e           , side                    )              =>
+  e.combatants.filter(c => c.hp > 0 && (!side || c.side === side));
+
+export const say = (e           , c           , kind                  , text        , extra                    = {}) => {
+  e.log.push({ round: e.round, actor: c.id, actorName: c.name, kind, text, ...extra });
+};
+
+export const dodgers = (e           )              => e.turnFlags.dodging;
+
+/** Cells in rings outward from `centre`, nearest first. */
+export function* spiral(m           , centre       )                   {
+  const max = Math.max(m.width, m.height);
+  for (let r = 0; r <= max; r++) {
+    for (let dy = -r; dy <= r; dy++) {
+      for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+        const x = centre.x + dx;
+        const y = centre.y + dy;
+        if (x >= 0 && y >= 0 && x < m.width && y < m.height) yield { x, y };
+      }
+    }
+  }
+}
+
+export function freshTurn(c           , slowedBy = 0, zones         = [], map            )            {
+  for (const b of c.boons ?? []) if (b.leap) b.leap = { ...b.leap, used: false };
+  return {
+    id: c.id,
+    // Slow's penalty bites here rather than in `speedOf`, because this is the
+    // one place a turn's movement is budgeted and Slow lasts exactly one turn.
+    // `speedOf` itself folds in Spirit Guardians' halving (D77) when a zone
+    // list and map are passed, so a Slowed creature standing in the aura gets
+    // both -- halved first, since that is a statement about its Speed stat,
+    // then the flat penalty on top.
+    movementRemaining: Math.max(0, speedOf(c, zones, map) - slowedBy),
+    actionUsed: false,
+    bonusUsed: false,
+    attacksRemaining: 0,
+    dodging: false,
+    disengaged: false,
+    cleaved: false,
+    nicked: false,
+    objectInteractionUsed: false,
+  };
+}
+
+export function profileFor(c           , intent                                     )                       {
+  const action = c.actions.find(a => a.name === intent.actionName);
+  return action?.attacks?.[intent.profileIndex ?? 0] ?? null;
+}
+
+/** Give back hit points, and stand somebody up who had none. */
+/** Dead, and not only dying. Whoever fights for the other side is slain at 0 and makes no death saves. */
+export const beyondHelp = (c           )          => Boolean(c.deathSaves ? c.deathSaves.dead : c.hp <= 0);
+
+export function heal(e           , target           , amount        )         {
+  if (beyondHelp(target)) return 0;
+  const before = target.hp;
+  target.hp = Math.min(target.maxHp, target.hp + amount);
+  const gained = target.hp - before;
+
+  if (before <= 0 && target.hp > 0) {
+    C.remove(target, 'unconscious');
+    if (target.deathSaves) {
+      target.deathSaves = { successes: 0, failures: 0, stable: false, dead: false };
+    }
+    say(e, target, 'note', `${target.name} is back on their feet.`);
+  }
+  return gained;
+}
+
+export function markDown(e           , c           )       {
+  // Something they wear may not let them fall (D102).
+  const spared = c.triggers?.find(t => t.on === 'fall' && t.left !== 0 && t.heal);
+  if (spared) {
+    if (spared.left) spared.left--;
+    c.hp = Math.min(c.maxHp, roll(e.rng, spared.heal ).total);
+    say(e, c, 'note', `  ${spared.item}: ${c.name} will not go down, and has ${c.hp} hit points.`, { detail: { target: c.id, trigger: spared.item, healed: c.hp } });
+    return;
+  }
+  C.apply(c, { name: 'unconscious', until: 'permanent' });
+  // Dropping breaks concentration outright (§8.5).
+  const lost = breakConcentration(c);
+  if (lost) { dropConcentrationEffects(e, c, lost); say(e, c, 'note', `${c.name} loses concentration on ${lost}.`); }
+
+  // D80: a carrier who goes down drops whatever it was carrying on its cell.
+  for (const item of e.items ?? []) {
+    if (item.carrierId === c.id && c.position) {
+      item.carrierId = null;
+      item.position = { ...c.position };
+      say(e, c, 'note', `  The ${item.name} falls to the ground.`, { detail: { item: item.id } });
+    }
+  }
+
+  if (c.side === 'party') {
+    c.deathSaves = { successes: 0, failures: 0, stable: false, dead: false };
+    say(e, c, 'down', `${c.name} drops to 0 hit points and falls unconscious.`);
+  } else {
+    say(e, c, 'down', `${c.name} is slain.`);
+  }
+}
+
+/**
+ * §5: a legendary creature can spend a resistance to turn a failed save into a
+ * success. Applied after the roll, and it refunds the damage already taken.
+ */
+export function legendaryRescue(e           , target           , r                  )          {
+  if (r.save.success || !target.legendaryResistances) return false;
+  // Only worth spending on something that actually hurt.
+  if (r.applied < target.maxHp * 0.1 && !r.conditionsApplied.length) return false;
+
+  target.legendaryResistances--;
+  target.hp = Math.min(target.maxHp, target.hp + r.applied - Math.floor(r.applied / 2));
+  for (const name of r.conditionsApplied) C.remove(target, name       );
+  say(e, target, 'note',
+    `  ${target.name} spends a Legendary Resistance to succeed instead `
+    + `(${target.legendaryResistances} left).`);
+  return true;
+}
+
+export function dropConcentrationEffects(e           , c           , spell        )       {
+  for (const t of e.combatants) removeBoons(t, spell);
+  for (const z of dropZonesFor(e.zones, c.id, spell)) {
+    say(e, c, 'note', `  The ${z.spell} disperses.`, { detail: { zone: z.id } });
+  }
+}
+
+/** Damage forces a concentration save: DC 10 or half the damage (§8.5). */
+export function checkConcentration(e           , c           , damage        )       {
+  if (!c.concentration) return;
+  const dc = concentrationDc(damage);
+  const r = rollSave(e.rng, c, 'con', dc);
+  if (r.success) {
+    say(e, c, 'note', `  ${c.name} holds concentration on ${c.concentration.spell} (${r.roll.total} vs DC ${dc}).`,
+      { roll: r.roll });
+    return;
+  }
+  const lost = breakConcentration(c);
+  if (lost) dropConcentrationEffects(e, c, lost);
+  say(e, c, 'note', `  ${c.name} loses concentration on ${lost} (${r.roll.total} vs DC ${dc}).`,
+    { roll: r.roll });
+}
+
+// --------------------------------------------------------- weapon mastery
+
+/**
+ * The three mastery riders that outlive the turn that imposed them (D58).
+ *
+ * They cannot live on the combatant, because each one expires relative to the
+ * *attacker's* next turn rather than the sufferer's, and a condition only knows
+ * how to count down against whoever carries it. Each entry therefore records
+ * the round it was granted in and who granted it, and expiry is checked when
+ * that creature's turn comes round again -- the same shape as `dodging`.
+ */
+                               
+                                                                                 
+                           
+                                                                                
+                                                  
+                                                                          
+                                                                 
+ 
+
+export function freshMasteryFlags()               {
+  return { vex: new Map(), sap: new Map(), slow: new Map() };
+}
+
+export const vexKey = (attacker        , target        )         => `${attacker}>${target}`;
+
+/** Does this attacker hold a Vex against this target? Pure: preview calls it. */
+export function hasVex(e           , attacker           , target           )          {
+  return e.turnFlags.mastery.vex.has(vexKey(attacker.id, target.id));
+}
+
+/** Is this creature Sapped? Pure. */
+export function isSapped(e           , c           )          {
+  return e.turnFlags.mastery.sap.has(c.id);
+}
+
+/**
+ * Spend the riders an attack roll consumes. Called after the roll is made, at
+ * each of the three sites that roll one -- never from `attackOptions`, which
+ * has to stay pure for `preview` (D12).
+ */
+export function spendMasteryRiders(e           , attacker           , target           )       {
+  e.turnFlags.mastery.vex.delete(vexKey(attacker.id, target.id));
+  e.turnFlags.mastery.sap.delete(attacker.id);
+}
+
+/**
+ * Drop the riders a creature's own turn ends. Vex lasts "before the end of your
+ * next turn", so it survives the turn it was granted on and dies at the end of
+ * the following one; Sap and Slow both end at the start of the imposer's next
+ * turn, which for this purpose is the same boundary.
+ */
+export function expireMasteryRiders(e           , c           )       {
+  const f = e.turnFlags.mastery;
+  for (const [key, round] of f.vex) {
+    if (key.startsWith(`${c.id}>`) && e.round > round) f.vex.delete(key);
+  }
+  for (const [id, held] of f.sap) if (held.by === c.id && e.round > held.round) f.sap.delete(id);
+  for (const [id, held] of f.slow) if (held.by === c.id && e.round > held.round) f.slow.delete(id);
+}
+
+/** Speed lost to Slow on this creature's turn, in feet. */
+export function slowPenalty(e           , c           )         {
+  return e.turnFlags.mastery.slow.get(c.id)?.feet ?? 0;
+}
+
+// -------------------------------------------------------------------- D80
+
+const ZERO_ABILITIES                = { str: 10, dex: 10, con: 10, int: 10, wis: 10, cha: 10 };
+const ZERO_MODS                = { str: 0, dex: 0, con: 0, int: 0, wis: 0, cha: 0 };
+
+/**
+ * A destructible object, wearing just enough of the `Combatant` shape to run
+ * through the same attack/targeting machinery a creature does (D12: one
+ * oracle, not a second one forked for objects). Never added to
+ * `e.combatants` -- built fresh whenever something needs to target or be
+ * targeted by an object, and never mutated in place (attacks.ts copies its
+ * `hp` back onto the real `EncounterObject` afterwards). `side` is set but
+ * unused for targeting: nothing filters an attack or a use by an object's
+ * side, since neither side owns one.
+ */
+export function objectAsCombatant(obj                 )            {
+  return {
+    id: obj.id, name: obj.name, side: 'enemy', sourceKey: `object:${obj.id}`,
+    abilities: ZERO_ABILITIES, mods: ZERO_MODS, proficiencyBonus: 0,
+    ac: obj.ac ?? 10, maxHp: obj.maxHp ?? obj.hp ?? 1, hp: obj.hp ?? 1, temporaryHp: 0,
+    speed: {}, band: 0, size: 'medium', footprint: obj.footprint,
+    saves: ZERO_MODS, skills: {},
+    defenses: { immunities: [], resistances: [], vulnerabilities: [], conditionImmunities: [] },
+    conditions: [], actions: [], aiProfile: 'default', position: { ...obj.position }, initiative: null,
+  };
+}
+
+/** The SRD's fall: 1d6 bludgeoning per 10 ft, and Prone if any of it hurt (D100). */
+export function fallFrom(e           , c           , feet        )       {
+  const count = Math.min(20, Math.floor(feet / 10));
+  if (count < 1 || c.hp <= 0) return;
+  const dmg = rollDamage(e.rng, { count, die: 6, bonus: 0 });
+  const { applied } = applyDamage(c, [{ amount: dmg.total, type: 'bludgeoning' }]);
+  if (applied > 0) C.apply(c, { name: 'prone', until: 'permanent' });
+  say(e, c, 'note', `  ${c.name} falls ${feet} feet for ${applied} damage${applied > 0 ? ' and lands Prone' : ''}.`,
+    { roll: dmg, detail: { fall: true, damage: applied } });
+  if (applied > 0) checkConcentration(e, c, applied);
+  if (c.hp <= 0) markDown(e, c);
+}
+
+/**
+ * Altitude band 1 (D20, D80): a hovering creature that turns Prone, becomes
+ * Incapacitated, or loses its fly speed falls. This bundle's `rules.json`
+ * carries no general movement-chapter text (it holds only proficiency,
+ * spell slots, conditions, damage types, abilities, skills and sizes), so
+ * this cites the published SRD 5.2.1 falling rule directly: "At the end of
+ * a fall, a creature takes 1d6 Bludgeoning damage for every 10 feet it
+ * fell, to a maximum of 20d6... The creature lands Prone, unless it avoids
+ * taking damage from the fall." Band 1 is ~15 ft up, one increment of ten
+ * rounded down, so the fall is a flat 1d6.
+ *
+ * Swept over every combatant after every `apply()` (not just the actor's),
+ * so a fall triggers no matter what caused the grounding -- an attack that
+ * knocks a hovering creature prone, a save that incapacitates it, anything
+ * that strips its fly speed -- rather than only from the handful of call
+ * sites that happen to apply those conditions today.
+ */
+export function checkFalls(e           )       {
+  for (const c of e.combatants) {
+    if (c.hp <= 0 || c.band <= 0) continue;
+    const stillAirborne = Boolean(c.speed.fly) && !C.has(c, 'prone') && !C.incapacitated(c);
+    if (stillAirborne) continue;
+
+    c.band = 0;
+    const dmg = rollDamage(e.rng, { count: 1, die: 6, bonus: 0 });
+    const { applied } = applyDamage(c, [{ amount: dmg.total, type: 'bludgeoning' }]);
+    C.apply(c, { name: 'prone', until: 'permanent' });
+    say(e, c, 'note',
+      `${c.name} falls from the air, taking ${applied} bludgeoning damage and landing Prone.`,
+      { roll: dmg, detail: { fall: true, damage: applied } });
+    if (c.hp <= 0) markDown(e, c);
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "note": "What is told round the missions (D111). 'opening' once, as a campaign starts; a fight's 'before' on its loading screen and 'after' on the page once it is won; 'marga' at the bar after the mission is cleared. Two short sentences each: most people read this on a phone. The last fight of a mission carries its clue.",
+  "opening": "Travellers have started going missing on the valley roads. Behind her bar, Marga hums the toll song every child here knows: “Pay at the river, pay on the hill, pay while you're walking, pay when you're still.”",
+  "missions": {
+    "trouble-on-the-road": {
+      "marga": [
+        "Nobody's struck that silver in two hundred years. Whoever's spending it has been sitting on it a long while.",
+        "Sit. There's stew. I only burned the bottom half."
+      ]
+    },
+    "the-quiet-crypt": {
+      "marga": [
+        "Empty tomb. ‘Pay at the river, pay on the hill, pay while you're walking, pay when you're still.’ That's the old reeve, and he's out.",
+        "You're sleeping down here by the fire tonight. The upstairs roof leaks. That's the only reason."
+      ]
+    },
+    "the-beast-hunt": {
+      "marga": [
+        "Someone hauled monsters up a mountain to shut one road. That's a lot of work for a reeve who should be dust.",
+        "A wyvern stung me once. I'd show you the scar, but you're eating."
+      ]
+    },
+    "the-stone-cargo": {
+      "marga": [
+        "The Reeve. I hoped it was only a song. Stone doesn't spoil, so he's filling his larder.",
+        "I kept your chairs free all week. Lost good money on it. Don't make a thing of it."
+      ]
+    },
+    "the-long-road": {
+      "marga": [
+        "Sunlight you can carry. No wonder he wanted that road shut. Keep it wrapped, and keep it close.",
+        "I took the axe down while you were gone. It needed dusting. It's back up now."
+      ]
+    }
+  },
+  "fights": {
+    "causeway-bugbears": {
+      "before": "The middle of the tall stone bridge has dropped into the river, and three bugbears hold what's left. Under the last arch sit two powder barrels, waiting to finish the job.",
+      "after": "In the toll hut you find the bugbears' wages for holding the bridge. The silver is bright, stamped with an unfamiliar seal, and nobody has minted its like in two hundred years."
+    },
+    "spawn-in-the-crypt": {
+      "before": "Braziers burn in a burial hall that nobody has visited in years. Past the fallen floor, something pale with long teeth moves between the tombs, and old bones get up to join it.",
+      "after": "The seal over the great tomb matches the one on the bugbears' silver. The tomb is empty, and its lid was pushed off from the inside."
+    },
+    "chimera-crossing": {
+      "before": "Wrecked carts litter the mountain pass, and a chimera is picking through them. A net of rocks hangs over the road, and a crossbow still sits on the hunters' platform.",
+      "after": "The carts were carrying statues, packed in straw. Every stone face looks frightened, and several lie in pieces across the road."
+    },
+    "wyvern-hunt": {
+      "before": "The giant trees have lost their crowns to a wyvern building its nest. Down in the tall bracken, wolves are moving, and an abandoned campfire is still burning.",
+      "after": "Under the nest lie a broken cage and an iron collar stamped with the crypt's seal. These beasts were carted here and turned loose to close the pass."
+    },
+    "pirate-captain": {
+      "before": "Dusk at the timber quay, and a ship sits low with half its cargo aboard. The rest waits in man-sized crates while the captain's crew watches the road.",
+      "after": "Each crate holds a stone person, bedded in straw like good crockery. The captain's papers show the cargo comes from a walled garden upriver."
+    },
+    "medusas-garden": {
+      "before": "Clipped hedges, a long still pool, and dozens of stone people all facing the same way. Eyeless grimlocks move among them, and something on the terraces is hissing.",
+      "after": "The statues are the missing travellers. The medusa turned them to stone, the pirate shipped them downriver, and the receipts show a buyer who signs himself \"the Reeve\"."
+    },
+    "gladiator-pit": {
+      "before": "The Reeve's pale banners hang over the broken seats of an old sand arena. A gladiator waits in the middle, with three berserkers who can't stand still.",
+      "after": "Under the seats you find bedrolls, whetstones and a chest of old silver. Their orders are short: nobody goes further down this road."
+    },
+    "troll-bridge": {
+      "before": "A waterfall roars into the gorge, where two trolls mind a stone bridge and a sagging rope one. Barrels of oil stand stacked at the toll post.",
+      "after": "The toll book at the post lists every traveller who came this way, with a price beside each name. The last page reads: nobody reaches the shrine."
+    },
+    "five-heads": {
+      "before": "The shrine has flooded to the knees of its broken pillars. Something large shifts under the water, and then heads begin to rise, one after another.",
+      "after": "That was his last guard on the road, and the drowned shrine holds a relic full of sunlight. He has gone to great trouble to keep people from it, because it can hurt him."
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "note": "Missions: fights from encounters.json, weakest first: one at levels 3 and 4, two at 5 and 6, three from 7 on (D99), rated for 'level' by encounter-budget.json (a test checks both). 'requires' names missions to clear first. Gold is paid on every clear; items, one pick from 'choose' and the new level only on the first. The gold and items are PLACEHOLDERS, to be tuned later.",
+  "missions": [
+    {
+      "key": "trouble-on-the-road",
+      "name": "Trouble on the Road",
+      "level": 3,
+      "brief": "Bugbears have taken the old stone bridge, and the bread cart is three days late. Marga wants the road open.",
+      "requires": [],
+      "fights": ["causeway-bugbears"],
+      "rewards": { "gold": 250, "items": ["potion-healing", "potion-healing"], "choose": ["harvester-greataxe", "bellringer-mace", "static-mantle", "gnomish-repeating-crossbow"], "level": true }
+    },
+    {
+      "key": "the-quiet-crypt",
+      "name": "The Quiet Crypt",
+      "level": 4,
+      "brief": "There's smoke coming from the old crypt. Nobody has had a reason to light a fire down there in a very long time.",
+      "requires": ["trouble-on-the-road"],
+      "fights": ["spawn-in-the-crypt"],
+      "rewards": { "gold": 400, "items": ["smoke-bomb", "potion-healing"], "choose": ["chainbreaker-warhammer", "undertow-stone", "frost-circlet", "starfall-shortbow"], "level": true }
+    },
+    {
+      "key": "the-beast-hunt",
+      "name": "The Beast Hunt",
+      "level": 5,
+      "brief": "Something with too many heads is sitting on the cart pass, and a wyvern has moved into the woods. The carters have stopped going.",
+      "requires": ["the-quiet-crypt"],
+      "fights": ["chimera-crossing", "wyvern-hunt"],
+      "rewards": { "gold": 600, "items": ["potion-greater-healing"], "choose": ["widowers-greatsword", "toll-chain", "hexers-thimble", "daybreak-rapier"], "level": true }
+    },
+    {
+      "key": "the-stone-cargo",
+      "name": "The Stone Cargo",
+      "level": 6,
+      "brief": "A ship at the timber quay loads after dusk and pays dockhands to look elsewhere. One dockhand looked anyway and saw a stone hand.",
+      "requires": ["the-beast-hunt"],
+      "fights": ["pirate-captain", "medusas-garden"],
+      "rewards": { "gold": 800, "items": ["potion-greater-healing"], "choose": ["headsmans-sash", "oathcallers-shield-1", "krakens-anchor", "ember-fletchers-bracer"], "level": true }
+    },
+    {
+      "key": "the-long-road",
+      "name": "The Long Road",
+      "level": 7,
+      "brief": "The Reeve has posted guards along the long road past the falls. Marga wants to know what a dead toll collector is so keen to hide.",
+      "requires": ["the-stone-cargo"],
+      "fights": ["gladiator-pit", "troll-bridge", "five-heads"],
+      "rewards": { "gold": 1000, "items": ["potion-superior-healing"], "choose": ["last-word-longsword", "sextons-bell", "echo-stone", "comet-longbow"], "level": true }
+    }
+  ]
+}

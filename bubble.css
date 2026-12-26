@@ -1,0 +1,144 @@
+/*
+ * Speech bubbles (D55). Every class is `sb-` prefixed, for the same reason the
+ * seal's are `fx-`: a generic name shared with style.css has broken this
+ * project three times, and a test asserts the namespace rather than trusting it.
+ *
+ * Animates `transform` and `opacity` only. A bubble is a small element that
+ * appears while a creature acts, so it must never cost a repaint.
+ */
+
+:root {
+  --sb-ink: #f2ece2;
+  --sb-paper: #241f1a;
+  --sb-edge: #0d0a07;
+  --sb-chant: #b894ff;
+  --sb-shout: #ff8a5e;
+  --sb-hiss: #74e5a4;
+}
+
+.sb-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 7;                /* over tokens and the seal, under the path layer */
+  pointer-events: none;
+  overflow: visible;
+}
+
+/*
+ * One bubble. Positioned by its bottom-centre, which is the tail, so it sits on
+ * the speaker's head no matter how wide the text turns out to be.
+ */
+.sb {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  max-width: 230px;
+  min-width: 46px;
+  padding: 7px 11px 8px;
+  border: 2px solid var(--sb-edge);
+  border-radius: 14px;
+  background: var(--sb-paper);
+  color: var(--sb-ink);
+  font: 600 13px/1.32 "Segoe UI", system-ui, sans-serif;
+  text-align: center;
+  text-wrap: balance;
+  /* A hard offset shadow rather than a blur: it reads as ink on paper, and a
+     blurred shadow on a moving element is a repaint every frame. */
+  box-shadow: 2px 3px 0 rgba(0, 0, 0, 0.28);
+  will-change: transform, opacity;
+}
+
+/* The tail, as two stacked triangles so the outline reads as one stroke. */
+.sb::before,
+.sb::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 100%;
+  border: 9px solid transparent;
+  border-top-color: var(--sb-edge);
+  margin-left: -9px;
+}
+.sb::after {
+  border-width: 7px;
+  margin-left: -7px;
+  border-top-color: var(--sb-paper);
+  top: calc(100% - 2px);
+}
+
+/* -- tones -------------------------------------------------------------- */
+
+/* A shout: heavier, larger, and canted, the way a comic sets a raised voice. */
+.sb-shout {
+  border-width: 3px;
+  border-radius: 10px;
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  color: var(--sb-shout);
+  --sb-tilt: -2.5deg;
+}
+
+/* A hiss: cold and thin, with a dashed edge so it reads as barely there. */
+.sb-hiss {
+  border-style: dashed;
+  border-radius: 20px;
+  font-style: italic;
+  color: var(--sb-hiss);
+  --sb-tilt: 1.5deg;
+}
+
+/* A chant: arcane, and tinted by the spell's school when one is known. */
+.sb-chant {
+  border-color: var(--sb-chant-ink, var(--sb-chant));
+  color: var(--sb-chant-ink, var(--sb-chant));
+  border-radius: 4px 14px 4px 14px;
+  font-family: "Spectral", Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* A grunt: not speech at all. No tail, lighter, set apart as stage direction. */
+.sb-grunt {
+  font-style: italic;
+  font-weight: 500;
+  opacity: 0.92;
+  border-style: dotted;
+  color: color-mix(in srgb, var(--sb-ink) 72%, transparent);
+}
+.sb-grunt::before,
+.sb-grunt::after { display: none; }
+
+/* A player character's line, marked as theirs by the paper it is written on. */
+.sb-party {
+  border-color: var(--party);
+  box-shadow: 2px 3px 0 color-mix(in srgb, var(--party) 30%, transparent);
+}
+
+/* -- motion ------------------------------------------------------------- */
+
+@keyframes sb-in {
+  from { transform: translate(-50%, -88%) scale(0.82) rotate(var(--sb-tilt, 0deg)); opacity: 0; }
+  60%  { transform: translate(-50%, -103%) scale(1.04) rotate(var(--sb-tilt, 0deg)); opacity: 1; }
+  to   { transform: translate(-50%, -100%) scale(1) rotate(var(--sb-tilt, 0deg)); opacity: 1; }
+}
+@keyframes sb-out {
+  from { transform: translate(-50%, -100%) scale(1) rotate(var(--sb-tilt, 0deg)); opacity: 1; }
+  to   { transform: translate(-50%, -112%) scale(0.96) rotate(var(--sb-tilt, 0deg)); opacity: 0; }
+}
+
+/*
+ * No `both` on the entrance. `animation-fill-mode: both` holds the *from*
+ * keyframe until the animation starts, and a throttled or backgrounded tab
+ * never starts it -- which leaves every bubble sitting at `opacity: 0`,
+ * invisible and indistinguishable from a broken feature. Without a fill mode
+ * the element's own styles apply before and after, so the bubble is readable
+ * whether or not the animation ever runs, and the motion is pure enhancement.
+ */
+.sb { animation: sb-in 180ms cubic-bezier(0.2, 1.3, 0.4, 1); }
+.sb-leaving { animation: sb-out 220ms ease-in forwards; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sb { animation: none; transform: translate(-50%, -100%) rotate(var(--sb-tilt, 0deg)); }
+  .sb-leaving { animation: none; opacity: 0; }
+}

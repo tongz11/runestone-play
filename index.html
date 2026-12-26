@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Combat Simulator</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E%E2%9A%94%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css?v=my4ofzn0">
+<link rel="stylesheet" href="sheet.css?v=my4ofzn0">
+<link rel="stylesheet" href="seal.css?v=my4ofzn0">
+<link rel="stylesheet" href="bubble.css?v=my4ofzn0">
+<link rel="stylesheet" href="conditions.css?v=my4ofzn0">
+<link rel="stylesheet" href="spellbook.css?v=my4ofzn0">
+<link rel="stylesheet" href="board3d/board3d.css?v=my4ofzn0">
+<link rel="stylesheet" href="fight.css?v=my4ofzn0">
+<link rel="stylesheet" href="tavern/tavern.css?v=my4ofzn0">
+</head>
+<body class="ws-page">
+
+<div class="ws-app" id="app">
+  <section class="ws-field" id="field" aria-label="Battlefield">
+    <div class="grid-wrap ws-field-wrap">
+      <div class="grid" id="grid"></div>
+    </div>
+    <!-- The 3D board (app/board-3d.js): a WebGL canvas over the hidden grid,
+         the grid's own token elements re-anchored over it, and a speech
+         layer that survives renders. The grid shows by itself only where
+         WebGL does not start. -->
+    <canvas class="b3-canvas" id="b3Canvas" hidden></canvas>
+    <div class="b3-overlay" id="b3Overlay" hidden></div>
+    <div class="b3-veil" id="boardVeil" hidden><div><b></b><p hidden></p><button type="button" hidden>Begin</button><span role="progressbar" aria-label="Loading the map" aria-valuemin="0" aria-valuemax="100"><i></i></span></div></div>
+    <div class="sb-layer b3-speech" id="b3Speech"></div>
+  </section>
+
+  <!-- D105. Top: who. Bottom: what. Everything between is the board. -->
+  <div class="fc-top">
+    <nav class="fc-strip" aria-label="Turn order">
+      <ol class="fc-faces" id="faces"></ol>
+      <button class="fc-icon" id="menuBtn" type="button" aria-expanded="false" aria-label="Menu"></button>
+    </nav>
+    <div class="fc-news">
+      <!-- D86: the goal of the fight, only when it has one of its own. -->
+      <button class="fc-goal" id="objTracker" type="button" hidden></button>
+      <button class="fc-tick fc-old" id="tick" type="button" aria-live="polite" title="What happened"></button>
+    </div>
+  </div>
+
+  <!-- Turning and fitting the view, small and together, until the camera does it by itself. -->
+  <div class="fc-cam" role="group" aria-label="View">
+    <button id="fitBtn" type="button" class="fc-camb" aria-label="Fit"
+            title="Show the whole map">⛶</button>
+    <div class="fc-turnb" id="b3Cam" hidden>
+      <button id="b3RotL" type="button" class="fc-camb" aria-label="Turn left"
+              title="Turn the board to the left, or press [ (drag with the right button to turn and tilt freely)">⟲</button>
+      <button id="b3North" type="button" class="fc-camb" aria-label="Reset the view"
+              title="Back to the opening view: its angle, on whoever is acting (or press Home). The arrow points to the top row of the map"><span class="b3-needle" id="b3NorthNeedle">▲</span></button>
+      <button id="b3RotR" type="button" class="fc-camb" aria-label="Turn right"
+              title="Turn the board to the right, or press ]">⟳</button>
+    </div>
+  </div>
+
+  <aside class="fc-logcol" id="logCol" aria-label="What happened"></aside>
+
+  <footer class="fc-dock" id="dock">
+    <section class="fc-card" id="card" aria-live="polite" hidden>
+      <div class="fc-body" id="cardBody"></div>
+      <!-- Three things to read that stand here rather than being drawn: the
+           log only ever adds lines (D64), and the menu's buttons keep their ids. -->
+      <div class="fc-log" id="logBody" hidden>
+        <div class="zone-list" id="zones"></div>
+        <div class="log" id="log"></div>
+      </div>
+      <div class="fc-tiles fc-menu" id="menuBody" hidden>
+        <button class="fc-tile" id="menuLog" type="button">Log</button>
+        <button class="fc-tile" id="musicBtn" type="button" aria-pressed="false">Sound<small></small></button>
+        <button class="fc-tile" id="reactionModeBtn" type="button" title="Whether Shield and Counterspell ask first">Reactions<small></small></button>
+        <button class="fc-tile" id="gridBtn" type="button" title="Draw the squares over the map">Grid</button>
+        <button class="fc-tile" id="bareBtn" type="button" hidden title="Hide the terrain marks">Terrain</button>
+        <button class="fc-tile" id="menuHelp" type="button">Help</button>
+        <button class="fc-tile" id="menuTitle" type="button">Save and leave</button>
+      </div>
+      <div class="fc-help" id="helpBody" hidden>
+        <ul class="fc-how" id="howTo"></ul>
+        <div class="fc-tiles">
+          <button class="fc-tile" id="boardQualityBtn" type="button" hidden title="Auto lowers it on a slow device; Low draws less for an older phone or a longer battery">3D quality: Auto</button>
+          <button class="fc-tile" id="introsBtn" type="button" title="Play or skip the opening of a fight">Intros: Play</button>
+          <button class="fc-tile" id="menuRunParty" type="button">Choose a battle</button>
+          <button class="fc-tile" id="menuBugReport" type="button">Copy bug report</button>
+          <button class="fc-tile" id="menuAbout" type="button">About</button>
+          <!-- Desktop only (D-web): removed by script in the web build, where neither page ships. -->
+          <a class="fc-tile" id="menuEditorLink" href="/editor.html">Map editor</a>
+          <a class="fc-tile" id="menuBuilderLink" href="/builder.html">Character builder</a>
+        </div>
+      </div>
+    </section>
+    <div class="fc-bar" id="bar" role="toolbar" aria-label="Your turn"></div>
+  </footer>
+  <input id="loadFile" type="file" accept="application/json" hidden>
+
+  <!-- D85: the scripted pre-battle intro. A tap anywhere on the scrim skips
+       to the banner (or dismisses it, once it is the banner already
+       showing); Escape (boot.js's keydown handler) ends it outright. Its own
+       scrim rather than `#scrim`, since it must not close the way an
+       ordinary dialog does -- there is nothing to "cancel" back to, only
+       forward or skipped. -->
+  <div class="ws-scrim en-intro-scrim" id="introScrim" hidden></div>
+  <div class="en-intro-banner" id="introBanner" hidden role="status" aria-live="polite">
+    <div class="en-intro-banner-title" id="introBannerTitle"></div>
+    <div class="en-intro-banner-objective" id="introBannerObjective"></div>
+    <div class="en-intro-banner-hint">Tap to continue</div>
+  </div>
+
+  <div class="ws-prebattle" id="prebattle" aria-label="Run and party" hidden>
+    <button class="fc-icon ws-prebattle-close" id="pbClose" type="button" aria-label="Back"></button>
+    <div class="ws-prebattle-inner">
+      <div class="ws-card" id="pbStatus">
+        <h2>Status</h2>
+        <div id="pbStatusBody"></div>
+        <div class="interlude-actions" id="pbStatusActions"></div>
+        <div class="rest-log" id="restLog"></div>
+      </div>
+
+      <div class="ws-card" id="pbCampaign">
+        <h2>Five fights in a row</h2>
+        <div class="ws-field-row">
+          <label for="seed">Seed</label>
+          <input id="seed" type="number" value="20240920">
+          <button id="newRun" class="primary" type="button">New run</button>
+        </div>
+        <ol class="chain" id="chain"></ol>
+      </div>
+
+      <div class="ws-card" id="pbSkirmish">
+        <h2>Single encounter</h2>
+        <div class="ws-field-row">
+          <label for="mapPick" class="sr-only">Map</label>
+          <select id="mapPick" title="Play the chosen encounter somewhere other than its own map"></select>
+          <label for="encPick" class="sr-only">Encounter</label>
+          <select id="encPick" title="Play any single encounter directly, without working through the campaign"></select>
+          <button id="playEncBtn" class="primary" type="button">Play</button>
+        </div>
+      </div>
+
+      <div class="ws-card" id="pbParty">
+        <h2>Party</h2>
+        <div id="party"></div>
+      </div>
+
+      <div class="ws-card" id="pbSaveLoad">
+        <h2>Save / load</h2>
+        <div class="ws-field-row">
+          <button id="pbSaveRun" type="button">Save run</button>
+          <button id="pbLoadRun" type="button">Load run…</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="ws-toast" id="toast" role="status" aria-live="polite" hidden></div>
+<div class="ws-scrim" id="scrim" hidden></div>
+<!-- One reusable dialog for everything that is "show or collect a block of
+     text" (D-web): Save run's file-download-blocked fallback, Load run's
+     paste path, the bug report, and About. -->
+<div class="ws-dlg" id="textDlg" role="dialog" aria-modal="true" aria-labelledby="textDlgTitle" hidden>
+  <div class="ws-dlg-head">
+    <h2 id="textDlgTitle">Save run</h2>
+    <button class="icon-btn" id="textDlgClose" type="button" aria-label="Close">✕</button>
+  </div>
+  <div class="ws-dlg-body">
+    <p class="hint" id="textDlgHint"></p>
+    <textarea id="textDlgArea" class="ws-textdlg-area" rows="10" spellcheck="false"></textarea>
+    <div class="ws-field-row" id="textDlgActions"></div>
+  </div>
+</div>
+
+<!-- The campaign (D98): the title and the pages around a mission, the tavern and
+     its panels. tavern/screens.js fills these; the board is under them. -->
+<div id="adv" hidden>
+  <div id="advHall" hidden></div>
+  <main id="advPage" hidden></main>
+  <section id="advPanel" role="dialog" hidden></section>
+  <input id="advFile" type="file" accept="application/json" hidden>
+</div>
+
+<script src="api-client.js?v=my4ofzn0"></script>
+<script src="icons.js?v=my4ofzn0"></script>
+<!-- The 3D board kit (D25: three.js is vendored, nothing is fetched). Plain
+     classic scripts under window.Board3D, so scripts/build-web.mjs picks them
+     up from these tags like every other one. -->
+<script src="vendor/three.min.js?v=my4ofzn0"></script>
+<script src="board3d.js?v=my4ofzn0"></script>
+<!-- The tavern the campaign is played from (D98). -->
+<script src="tavern.js?v=my4ofzn0"></script>
+<script src="idle-driver.js?v=my4ofzn0"></script>
+<script src="seal.js?v=my4ofzn0"></script>
+<script src="strike.js?v=my4ofzn0"></script>
+<script src="bubble.js?v=my4ofzn0"></script>
+<script src="conditions.js?v=my4ofzn0"></script>
+<script src="music.js?v=my4ofzn0"></script>
+<script src="spellbook.js?v=my4ofzn0"></script>
+<script src="sheet.js?v=my4ofzn0"></script>
+<!-- app.js was split along its own natural groups (HANDOFF's "largest
+     remaining piece of work"): core state/helpers/dispatch, then the board
+     (grid, tokens/sprites/facing, camera), animation, the log and zones, the
+     workspace (party/prebattle, then menu/dialogs), what a spell comes to,
+     what the player is choosing (turn.js), and the bar and the card that show
+     it (card.js, D105). Their order hardly matters: nearly all of it is
+     function and const declarations -- only boot (below) must stay last. -->
+<script>window.SIM_WEB = true; window.SIM_BUILD = {"sha":"f9ccbe9","date":"2026-12-26"};</script>
+<script src="app.js?v=my4ofzn0"></script>
+<script src="tavern/screens.js?v=my4ofzn0"></script>
+<script src="app/boot.js?v=my4ofzn0"></script>
+<!-- The idle system is engine code (D39), served as JavaScript by the server's
+     type stripper so the board runs exactly what the tests exercise (the web
+     build's engine modules are stripped once, at build time, into the same
+     relative engine/idle.js -- see scripts/build-web.mjs). Modules are
+     deferred, so app.js is already parsed when this lands; the idle loop
+     simply does nothing until it arrives. -->
+<script type="module">
+  import * as Idle from './engine/idle.js?v=my4ofzn0';
+  window.Idle = Idle;
+  window.dispatchEvent(new Event('idle-ready'));
+</script>
+
+<script type="module" src="web/boot.js?v=my4ofzn0"></script>
+</body>
+</html>

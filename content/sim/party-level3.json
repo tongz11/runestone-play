@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "name": "The Four at Level 3",
+  "note": "The four heroes as a campaign starts them (D96). Same people, keys and gear as party.json, written for level 3: a standard array plus the background's increase, and the cantrips and prepared spells their class has at 3. A test builds each of them in the character builder. Only a new campaign reads this file; the builder and Skirmish use party.json. 'training' is what Oram's Divine Order (Protector) gives. 'look' names the 3D figure.",
+  "characters": [
+    {
+      "key": "pregen-fighter",
+      "name": "Sera Valen",
+      "class": "Fighter",
+      "subclass": "Champion",
+      "level": 3,
+      "species": "Human",
+      "background": "Soldier",
+      "abilities": { "str": 17, "dex": 14, "con": 14, "int": 10, "wis": 12, "cha": 8 },
+      "saveProficiencies": ["str", "con"],
+      "skills": ["athletics", "intimidation", "perception"],
+      "armor": "srd-2024_chain-mail",
+      "shield": true,
+      "weapons": [
+        { "key": "srd-2024_longsword", "ability": "str", "versatile": false },
+        { "key": "srd-2024_javelin", "ability": "str" }
+      ],
+      "aiProfile": "brute",
+      "look": { "figure": "sera" }
+    },
+    {
+      "key": "pregen-cleric",
+      "name": "Brother Oram",
+      "class": "Cleric",
+      "subclass": "Life Domain",
+      "level": 3,
+      "species": "Dwarf",
+      "background": "Acolyte",
+      "abilities": { "str": 13, "dex": 10, "con": 14, "int": 9, "wis": 17, "cha": 12 },
+      "saveProficiencies": ["wis", "cha"],
+      "skills": ["insight", "medicine", "religion"],
+      "training": ["heavy", "martial"],
+      "armor": "srd-2024_chain-mail",
+      "shield": true,
+      "weapons": [
+        { "key": "srd-2024_mace", "ability": "str" }
+      ],
+      "spellcasting": {
+        "ability": "wis",
+        "cantrips": ["Sacred Flame", "Guidance", "Spare the Dying"],
+        "prepared": [
+          "Bless", "Cure Wounds", "Aid", "Lesser Restoration",
+          "Guiding Bolt", "Healing Word", "Shield of Faith", "Hold Person", "Spiritual Weapon", "Inflict Wounds"
+        ]
+      },
+      "aiProfile": "caster",
+      "look": { "figure": "oram" }
+    },
+    {
+      "key": "pregen-wizard",
+      "name": "Ilvane Quist",
+      "class": "Wizard",
+      "subclass": "Evoker",
+      "level": 3,
+      "species": "Elf",
+      "background": "Sage",
+      "abilities": { "str": 8, "dex": 14, "con": 14, "int": 17, "wis": 12, "cha": 10 },
+      "saveProficiencies": ["int", "wis"],
+      "skills": ["arcana", "history", "investigation"],
+      "armor": null,
+      "shield": false,
+      "weapons": [
+        { "key": "srd-2024_quarterstaff", "ability": "str" },
+        { "key": "srd-2024_dagger", "ability": "dex" }
+      ],
+      "spellcasting": {
+        "ability": "int",
+        "cantrips": ["Fire Bolt", "Mage Hand", "Ray of Frost"],
+        "prepared": ["Magic Missile", "Shield", "Thunderwave", "Misty Step", "Scorching Ray", "Web"]
+      },
+      "aiProfile": "caster",
+      "look": { "figure": "ilvane" }
+    },
+    {
+      "key": "pregen-rogue",
+      "name": "Nix Harrowgate",
+      "class": "Rogue",
+      "subclass": "Thief",
+      "level": 3,
+      "species": "Halfling",
+      "background": "Criminal",
+      "abilities": { "str": 8, "dex": 17, "con": 14, "int": 12, "wis": 10, "cha": 14 },
+      "saveProficiencies": ["dex", "int"],
+      "skills": ["acrobatics", "deception", "perception", "sleight-of-hand", "stealth"],
+      "armor": "srd-2024_studded-leather-armor",
+      "shield": false,
+      "weapons": [
+        { "key": "srd-2024_shortsword", "ability": "dex", "finesse": true },
+        { "key": "srd-2024_dagger", "ability": "dex", "finesse": true },
+        { "key": "srd-2024_shortbow", "ability": "dex" }
+      ],
+      "aiProfile": "skirmisher",
+      "look": { "figure": "nix" }
+    }
+  ]
+}
