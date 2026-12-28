@@ -933,6 +933,20 @@ button.ability { border-color: var(--accent-soft); }
   border-style: dashed;
 }
 
+/* What stands there for a spell, on the flat board. */
+.thing {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  font-style: normal;
+  font-size: 20px;
+  color: var(--accent-soft);
+  text-shadow: 0 0 3px #000, 0 0 3px #000;
+}
+
 /* The area a spell is being aimed at, drawn over the zones and under the
    tokens. Transient, so it is brighter and outlined all the way round. */
 .aoe-layer {

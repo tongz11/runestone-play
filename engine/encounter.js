@@ -4,52 +4,67 @@
 // preview, apply. D11 requires the AI to drive the fight through exactly these
 // calls, so anything a player can do must be expressible as an Intent and
 // anything the AI needs to know must be readable from here.
-import { Rng } from './rng.js?v=my4ofzn0';
-import { rollD20 } from './dice.js?v=my4ofzn0';
-import { previewAttack } from './attack.js?v=my4ofzn0';
-import * as C from './conditions.js?v=my4ofzn0';
-import { resetZoneIds } from './zones.js?v=my4ofzn0';
+import { Rng } from './rng.js?v=my7rbcfw';
+import { rollD20 } from './dice.js?v=my7rbcfw';
+import { previewAttack } from './attack.js?v=my7rbcfw';
+import * as C from './conditions.js?v=my7rbcfw';
+import { givesAny } from './effects.js?v=my7rbcfw';
+import { spreadAuras } from './auras.js?v=my7rbcfw';
+import { resetZoneIds } from './zones.js?v=my7rbcfw';
                                        
 import {
   canStopAt, footprintFits, loadMap, movementClass, occupancyOf, speedOf,
-} from './grid.js?v=my4ofzn0';
+} from './grid.js?v=my7rbcfw';
                                            
                                                                
-import { loadObjects, loadScenario } from './scenario.js?v=my4ofzn0';
+import { loadObjects, loadScenario } from './scenario.js?v=my7rbcfw';
                                                                                                                
 import {
   active, byId, checkConcentration, checkFalls, dodgers, dropConcentrationEffects,
   expireMasteryRiders, freshMasteryFlags, freshTurn, hasVex, isSapped, legendaryRescue, living,
   markDown, profileFor, say, slowPenalty, spendMasteryRiders, spiral, vexKey,
-} from './encounter/shared.js?v=my4ofzn0';
+} from './encounter/shared.js?v=my7rbcfw';
                                                           
 import {
   attackOptions, canReachInMelee, coverFor, getLegalActions, inRange, movementField, occupancy,
   reachableCells, reachOf,
-} from './encounter/targeting.js?v=my4ofzn0';
+} from './encounter/targeting.js?v=my7rbcfw';
                                                                            
 import {
-  placeZone, refreshEmanations, turnStamp, zonesEntered, zonesOnTurn,
-} from './encounter/zone-effects.js?v=my4ofzn0';
-import { heal } from './encounter/shared.js?v=my4ofzn0';
-import { doCast } from './encounter/spellcasting.js?v=my4ofzn0';
-import { doEscape, escapableConditions } from './encounter/escape.js?v=my4ofzn0';
+  placeZone, refreshEmanations, refreshZoneBoons, turnStamp, zonesEntered, zonesOnTurn,
+} from './encounter/zone-effects.js?v=my7rbcfw';
+import { checkBonds } from './encounter/lasting.js?v=my7rbcfw';
+import { heal } from './encounter/shared.js?v=my7rbcfw';
+import { doCast } from './encounter/spellcasting.js?v=my7rbcfw';
+import { doEscape, escapableConditions } from './encounter/escape.js?v=my7rbcfw';
                                                                 
-import { doMove, opportunityThreats, swings } from './encounter/movement.js?v=my4ofzn0';
-import { attacksPerAction, doAttack } from './encounter/attacks.js?v=my4ofzn0';
-import { doShove } from './encounter/unarmed.js?v=my4ofzn0';
-import { doSaveAction } from './encounter/save-actions.js?v=my4ofzn0';
-import { doDrop, doPickup, doUse } from './encounter/objects.js?v=my4ofzn0';
+import { doMove, opportunityThreats, swings } from './encounter/movement.js?v=my7rbcfw';
+import { attacksPerAction, doAttack } from './encounter/attacks.js?v=my7rbcfw';
+import { doShove } from './encounter/unarmed.js?v=my7rbcfw';
+import { doSaveAction } from './encounter/save-actions.js?v=my7rbcfw';
+import { doDrop, doPickup, doUse } from './encounter/objects.js?v=my7rbcfw';
 import {
   evaluateScenarioEnd, initObjectiveProgress, objectivesView,
-} from './encounter/objectives.js?v=my4ofzn0';
-import { beginWork, hiddenZones, workZones } from './encounter/objectives.js?v=my4ofzn0';
-import { callDue, callEarly, wavesView } from './encounter/waves.js?v=my4ofzn0';
+} from './encounter/objectives.js?v=my7rbcfw';
+import { beginWork, hiddenZones, workZones } from './encounter/objectives.js?v=my7rbcfw';
+import { callDue, callEarly, wavesView } from './encounter/waves.js?v=my7rbcfw';
+import { mayTrade, trade } from './encounter/trade.js?v=my7rbcfw';
                                                      
-import { inOmen, omensView } from './encounter/omens.js?v=my4ofzn0';
+import { inOmen, omensView } from './encounter/omens.js?v=my7rbcfw';
                                                  
                                                                                                     
-import { endTurn } from './encounter/turns.js?v=my4ofzn0';
+import { endTurn } from './encounter/turns.js?v=my7rbcfw';
+import { seated } from './reacts.js?v=my7rbcfw';
+import { tableFor } from './encounter/reacts.js?v=my7rbcfw';
+import { atLeast } from './magic.js?v=my7rbcfw';
+import { doHide, hideProblem } from './encounter/hiding.js?v=my7rbcfw';
+import { endStates } from './encounter/states.js?v=my7rbcfw';
+import { endShapes } from './encounter/shapes.js?v=my7rbcfw';
+import { chain, primeUp } from './encounter/focus.js?v=my7rbcfw';
+import { openUp } from './encounter/gifts.js?v=my7rbcfw';
+import { goHome, mustDo, settleSides } from './encounter/orders.js?v=my7rbcfw';
+import { breakConcentration } from './spells.js?v=my7rbcfw';
+import { letGoOfNobody } from './encounter/effects.js?v=my7rbcfw';
                                                                      
 
                     
@@ -62,8 +77,14 @@ import { endTurn } from './encounter/turns.js?v=my4ofzn0';
                                                                             
                                                                      
      
-                                                
-                                                                                   
+                                                                             
+                                                                 
+                                                                                                                              
+                                                                                                                       
+                                                                             
+                 
+                                                    
+                                     
                                                                                  
                                                                                        
                                                                                    
@@ -82,7 +103,8 @@ import { endTurn } from './encounter/turns.js?v=my4ofzn0';
                                                                             
               
      
-                                                                                                         
+                                                                                                                                                                  
+                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             
                                      
                                           
                                                                                                    
@@ -91,6 +113,10 @@ import { endTurn } from './encounter/turns.js?v=my4ofzn0';
                                                                                           
                      
                      
+                                                                                                          
+                                                    
+                                                                                
+                       
                                                                                             
                                                                      
                     
@@ -129,6 +155,27 @@ import { endTurn } from './encounter/turns.js?v=my4ofzn0';
                   
                                                                                                   
                                   
+                                                      
+               
+                                                                                
+                                                        
+                                                                                                         
+               
+                                                                                                      
+                
+                                                                                                                         
+                                                                
+                                                                                                
+                                        
+                                                                                      
+               
+                                                                                                                
+                 
+                  
+                                                                                       
+                     
+                                                                                                                      
+                                                                                                                 
  
 
                             
@@ -145,6 +192,8 @@ import { endTurn } from './encounter/turns.js?v=my4ofzn0';
                              
                                                                                        
                       
+                                                                                                          
+                    
                 
                                    
                                                                               
@@ -198,6 +247,8 @@ import { endTurn } from './encounter/turns.js?v=my4ofzn0';
                                                               
      
                                   
+                                                                                                            
+                                                                                                 
  
 
 export { active, byId, living };
@@ -280,22 +331,27 @@ export function startEncounter(opts
     ...(loaded && (loaded.waves.length || loaded.more.length)
       ? { reserves: { waves: loaded.waves.map(w => ({ ...w, state: 'waiting'          })), more: loaded.more, sent: 0 } } : {}),
   };
+  spreadAuras(e);
   for (const c of e.combatants) {
     const lead = c.side === 'enemy' ? loaded?.bosses[c.name] : undefined;
     if (lead) { c.boss = true; c.legendaryResistances = lead.refuses; if (lead.hp) c.hp = c.maxHp = lead.hp; if (lead.moves.length) c.bossMoves = lead.moves; }
   }
   resetZoneIds();
 
+  for (const c of e.combatants) atLeast(c);
+
   rollInitiative(e);
+  for (const c of e.combatants) { primeUp(e, c); openUp(e, c); }
   e.turn = freshTurn(byId(e, e.order[0]), 0, e.zones, e.map);
   say(e, active(e), 'turn', `Round 1 — ${active(e).name}'s turn.`);
   callDue(e);
+  mayTrade(e);
   return e;
 }
 
 function rollInitiative(e           )       {
   const rolled = e.combatants.map(c => {
-    const r = rollD20(e.rng, [{ source: 'Dex', value: c.mods.dex }, ...C.exhaustionModifier(c)]);
+    const r = rollD20(e.rng, [{ source: 'Dex', value: c.mods.dex }, ...(c.features?.swift ? [{ source: 'Alert', value: c.features.swift }] : []), ...C.exhaustionModifier(c)], c.features?.athlete || givesAny(c, 'initiative') ? 'advantage' : 'normal');
     c.initiative = r.total;
     say(e, c, 'initiative', `${c.name} rolls initiative: ${r.total}.`, { roll: r });
     return { c, total: r.total };
@@ -329,25 +385,37 @@ export function preview(e           , intent        ) {
 
 // -------------------------------------------------------------------- apply
 
-/** Dash and Disengage cost an action, or a Bonus Action for somebody with Cunning Action (D112). */
-function payForStep(e           , c           , bonus          )          {
-  if (!bonus) { e.turn.actionUsed = true; return true; }
-  if (!c.features?.cunning || e.turn.bonusUsed) { say(e, c, 'note', `${c.name} cannot do that as a bonus action now.`); return false; }
+/** Dash and Disengage cost an action, or a Bonus Action for somebody with Cunning Action (D112) or a Monk's Focus. */
+function payForStep(e           , c           , bonus          , step                       )          {
+  if (!bonus) { if (e.turn.actionUsed) delete e.turn.extra; e.turn.actionUsed = true; return true; }
+  // Fleet Step: the Dash of a Step of the Wind follows another Bonus Action for nothing.
+  if (e.turn.fleet && step) return true;
+  if (!(c.features?.cunning || (step && c.features?.nimble)) || e.turn.bonusUsed) { say(e, c, 'note', `${c.name} cannot do that as a bonus action now.`); return false; }
   e.turn.bonusUsed = true;
   return true;
 }
 
 export function apply(e           , intent        )             {
+  // Sat down so that dice held and reactions can be asked about any roll (D129).
+  return seated(tableFor(e), () => carryOut(e, intent));
+}
+
+function carryOut(e           , intent        )             {
   if (e.over) return [];
+  if (intent.type === 'trade') return trade(e, intent);
+  delete e.trades;
   const before = e.log.length;
-  const c = active(e);
+  const c = active(e), hadBonus = e.turn.bonusUsed;
+  // Somebody else decides: whatever was asked for, this is what they do.
+  const must = intent.type === 'end' ? null : mustDo(e, c);
+  if (must) intent = must;
 
   switch (intent.type) {
-    case 'move': doMove(e, c, intent.to, intent.hover); break;
+    case 'move': doMove(e, c, intent.to, intent.hover, intent.round); break;
     case 'attack': doAttack(e, c, intent); break;
     case 'shove': doShove(e, c, intent); break;
     case 'dash': {
-      if (!payForStep(e, c, intent.bonus)) break;
+      if (!payForStep(e, c, intent.bonus, 'dash')) break;
       const gain = speedOf(c, e.zones, e.map);
       e.turn.movementRemaining += gain;
       say(e, c, 'dash', `${c.name} Dashes (+${gain} ft).`);
@@ -361,18 +429,25 @@ export function apply(e           , intent        )             {
       say(e, c, 'note', `${c.name} takes steady aim.`);
       break;
     case 'disengage':
-      if (!payForStep(e, c, intent.bonus)) break;
+      if (!payForStep(e, c, intent.bonus, 'disengage')) break;
       e.turn.disengaged = true;
       say(e, c, 'disengage', `${c.name} Disengages.`);
       break;
+    case 'hide': {
+      const why = hideProblem(e, c) ?? (!intent.bonus && e.turn.actionUsed && !e.turn.extra ? 'the action is spent' : null);
+      if (why) { say(e, c, 'note', `${c.name} cannot hide now: ${why}.`); break; }
+      if (payForStep(e, c, intent.bonus)) doHide(e, c);
+      break;
+    }
     case 'dodge':
+      if (e.turn.actionUsed) { say(e, c, 'note', `${c.name} has already acted.`); break; }
       e.turn.actionUsed = true;
       e.turn.dodging = true;
       dodgers(e).add(c.id);
       say(e, c, 'dodge', `${c.name} Dodges.`);
       break;
     case 'watch':
-      if (e.turn.attacksRemaining > 0 || !swings(c).length) { say(e, c, 'note', `${c.name} cannot keep watch now.`); break; }
+      if (e.turn.actionUsed || e.turn.attacksRemaining > 0 || !swings(c).length) { say(e, c, 'note', `${c.name} cannot keep watch now.`); break; }
       e.turn.actionUsed = true;
       e.watching = [...(e.watching ?? []).filter(id => id !== c.id), c.id];
       say(e, c, 'note', `${c.name} keeps watch, ready to strike the first enemy to move within reach.`);
@@ -390,6 +465,11 @@ export function apply(e           , intent        )             {
         }
       }
       break;
+    case 'release': {
+      const lost = breakConcentration(c);
+      if (lost) { say(e, c, 'note', `${c.name} stops concentrating on ${lost}.`); dropConcentrationEffects(e, c, lost); }
+      break;
+    }
     case 'save-action': doSaveAction(e, c, intent); break;
     case 'cast': doCast(e, c, intent); break;
     case 'escape': doEscape(e, c, intent.condition); break;
@@ -398,11 +478,30 @@ export function apply(e           , intent        )             {
     case 'drop': doDrop(e, c, intent); break;
     case 'end': endTurn(e); break;
   }
+  delete e.caught;
+  chain(e, c, intent, hadBonus);
+  // Slowed: once one of the two is spent, so is the other.
+  if (e.turn.id === c.id && givesAny(c, 'oneThing') && (e.turn.actionUsed || e.turn.bonusUsed)) e.turn.actionUsed = e.turn.bonusUsed = true;
+  // Too afraid for more than one thing: it has to choose.
+  if (e.turn.id === c.id && givesAny(c, 'oneOf')) {
+    if (e.turn.moved || e.turn.actionUsed || e.turn.bonusUsed) {
+      if (e.turn.moved) delete e.turn.extra; else e.turn.movementRemaining = 0;
+      e.turn.actionUsed = e.turn.bonusUsed = true;
+    }
+  }
   refreshEmanations(e);
+  refreshZoneBoons(e);
   checkFalls(e);
+  for (const x of e.combatants) endStates(e, x);
+  checkBonds(e);
   beginWork(e, c);
   callEarly(e);
+  letGoOfNobody(e);
+  settleSides(e);
   checkEnd(e);
+  // It is over, and everybody is counted where they belong.
+  if (e.over) for (const x of e.combatants) goHome(x);
+  endShapes(e);
   return e.log.slice(before);
 }
 
@@ -428,22 +527,22 @@ export { endTurn };
 export { doEscape, escapableConditions };
                                    
 // D80: scenario loading, objects/items, and objective evaluation/view.
-export { loadScenario } from './scenario.js?v=my4ofzn0';
+export { loadScenario } from './scenario.js?v=my7rbcfw';
              
                                                                                                                
                        
 export {
   canAffordUse, checkObjectAttack, inOperatingReach, objectProfile, operableObjects,
-} from './encounter/objects.js?v=my4ofzn0';
+} from './encounter/objects.js?v=my7rbcfw';
 export { hiddenZones, inOmen, objectivesView, omensView, wavesView, workZones };
                                                                                                     
 // D75: the reaction policy hook's own types, and the deep-copy helper a host
 // uses to find out -- on a throwaway copy, never the real encounter -- whether
 // a step would ask anything before applying it for real.
                                                                                                     
-export { ReactionPause } from './encounter/reaction-policy.js?v=my4ofzn0';
-export { cloneEncounter, deserializeEncounter, serializeEncounter } from './encounter/clone.js?v=my4ofzn0';
-export { openingRoutes, shelterOf } from './encounter/stations.js?v=my4ofzn0';
+export { ReactionPause } from './encounter/reaction-policy.js?v=my7rbcfw';
+export { cloneEncounter, deserializeEncounter, serializeEncounter } from './encounter/clone.js?v=my7rbcfw';
+export { openingRoutes, shelterOf } from './encounter/stations.js?v=my7rbcfw';
                                                        
 
 function checkEnd(e           )       {

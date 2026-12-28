@@ -8,18 +8,18 @@
 // sight checks rather than importing `inRange`, so that targeting.ts can
 // import from here (for "attack this object" and "use this object" legal
 // actions) with no import cycle either way.
-import { resolveAttack } from '../attack.js?v=my4ofzn0';
+import { resolveAttack } from '../attack.js?v=my7rbcfw';
                                                   
 import {
   CELL_FEET, coverBetween, groundDistance, hasLineOfSight, occupancyOf,
-} from '../grid.js?v=my4ofzn0';
+} from '../grid.js?v=my7rbcfw';
                                             
                                                                    
                                                                      
 import {
   byId, checkConcentration, markDown, objectAsCombatant, say,
-} from './shared.js?v=my4ofzn0';
-import { breakObject, lights, strikeThing } from './blasts.js?v=my4ofzn0';
+} from './shared.js?v=my7rbcfw';
+import { breakObject, lights, strikeThing } from './blasts.js?v=my7rbcfw';
                                                          
 
 // ------------------------------------------------------------------ helpers
@@ -73,16 +73,20 @@ export function operableObjects(e           , c           )                     
     .map(o => ({ object: o, profile: objectProfile(o) }));
 }
 
+/** A Thief's Fast Hands work a thing with the Bonus Action, while there is one (D128). */
+const quickly = (e           )          => !e.turn.bonusUsed && Boolean(e.combatants.find(c => c.id === e.turn.id)?.features?.fast);
+
 /** Whether the turn can still pay `cost` (D66: never offer what it cannot afford). */
 export function canAffordUse(e           , cost                             )          {
-  if (cost === 'action') return !e.turn.actionUsed;
+  if (cost === 'action') return !e.turn.actionUsed || quickly(e);
   if (cost === 'bonus') return !e.turn.bonusUsed;
   return !e.turn.objectInteractionUsed;
 }
 
 function spendUseCost(e           , cost                             )          {
   if (!canAffordUse(e, cost)) return false;
-  if (cost === 'action') e.turn.actionUsed = true;
+  if (cost === 'action' && quickly(e)) e.turn.bonusUsed = true;
+  else if (cost === 'action') e.turn.actionUsed = true;
   else if (cost === 'bonus') e.turn.bonusUsed = true;
   else e.turn.objectInteractionUsed = true;
   return true;
@@ -206,9 +210,12 @@ export function attackObject(
   const phantom = objectAsCombatant(obj);
 
   if (e.turn.attacksRemaining <= 0) {
-    if (e.turn.actionUsed) { say(e, c, 'note', `${c.name} has already acted.`); return; }
+    // Haste's action is one attack and no more, as in `doAttack`.
+    const hasted = e.turn.actionUsed && e.turn.extra;
+    if (e.turn.actionUsed && !hasted) { say(e, c, 'note', `${c.name} has already acted.`); return; }
+    if (hasted) delete e.turn.extra;
     e.turn.actionUsed = true;
-    e.turn.attacksRemaining = swings;
+    e.turn.attacksRemaining = hasted ? 1 : swings;
   }
   e.turn.attacksRemaining--;
 
@@ -221,7 +228,7 @@ export function attackObject(
       { roll: r.attackRoll, detail: { target: obj.id, object: obj.id } });
     return;
   }
-  const gone = strikeThing(obj, r.appliedDamage, burning);
+  const gone = strikeThing(e, obj, r.appliedDamage, burning);
   say(e, c, 'attack',
     `${c.name} hits the ${obj.name} with ${name}${r.critical ? ' (critical!)' : ''} `
     + `for ${r.appliedDamage} damage.${gone || obj.hp == null ? '' : ` ${obj.name}: ${obj.hp}/${obj.maxHp}.`}`,

@@ -4,16 +4,17 @@
 // damage: the target makes a Strength or Dexterity save, whichever it is better
 // at, against 8 + Strength + proficiency, or is pushed 5 feet or knocked Prone.
 // It cannot be done to anybody more than one size bigger.
-import * as C from '../conditions.js?v=my4ofzn0';
-import { rollSave, saveFailChance } from '../saves.js?v=my4ofzn0';
-import { CELL_FEET } from '../grid.js?v=my4ofzn0';
+import * as C from '../conditions.js?v=my7rbcfw';
+import { rollSave, saveFailChance } from '../saves.js?v=my7rbcfw';
+import { CELL_FEET } from '../grid.js?v=my7rbcfw';
                                                       
                                                          
-import { attacksPerAction, nickBonus } from './attacks.js?v=my4ofzn0';
-import { byId, say } from './shared.js?v=my4ofzn0';
-import { SIZE_ORDER } from './shove.js?v=my4ofzn0';
-import { canReachInMelee } from './targeting.js?v=my4ofzn0';
-import { thrown } from './triggers.js?v=my4ofzn0';
+import { attacksPerAction, nickBonus } from './attacks.js?v=my7rbcfw';
+import { byId, say } from './shared.js?v=my7rbcfw';
+import { SIZE_ORDER } from './shove.js?v=my7rbcfw';
+import { feed } from './states.js?v=my7rbcfw';
+import { canReachInMelee } from './targeting.js?v=my7rbcfw';
+import { thrown } from './triggers.js?v=my7rbcfw';
 
                                         
 
@@ -34,7 +35,9 @@ export function shoveProblem(e           , c           , t           , how      
 
 /** The save it asks for: the target picks, so the one it is likelier to make. */
 export function shoveOdds(c           , t           )                                                   {
-  const dc = 8 + c.mods.str + c.proficiencyBonus;
+  // Martial Arts: their Unarmed Strike's own ability, which is Strength for anybody else.
+  const mod = c.strikes ? c.actions.flatMap(a => a.attacks ?? []).find(p => p.unarmed)?.abilityMod : undefined;
+  const dc = 8 + Math.max(c.mods.str, mod ?? c.mods.str) + c.proficiencyBonus;
   const str = saveFailChance(t, 'str', dc), dex = saveFailChance(t, 'dex', dc);
   return dex < str ? { dc, ability: 'dex', chance: dex } : { dc, ability: 'str', chance: str };
 }
@@ -45,7 +48,8 @@ export function doShove(e           , c           , intent                      
   if (problem) { say(e, c, 'note', `${c.name} cannot shove ${t.name}: ${problem}.`); return; }
   if (!canGiveUpAttack(e)) { say(e, c, 'note', `${c.name} has no attack left to shove with.`); return; }
   if (e.turn.attacksRemaining <= 0) {
-    const swings = attacksPerAction(c);
+    const swings = attacksPerAction(c, {});
+    delete e.turn.bound;
     e.turn.actionUsed = true;
     e.turn.loosed = false;
     // With nothing but the shove in it, the action holds no swing of a Light weapon to add another to.
@@ -54,7 +58,8 @@ export function doShove(e           , c           , intent                      
   }
   e.turn.attacksRemaining--;
 
-  const { dc, ability } = shoveOdds(c, t), save = rollSave(e.rng, t, ability, dc);
+  const { dc, ability } = shoveOdds(c, t), save = rollSave(e.rng, t, ability, dc, [], true);
+  feed(e, c, 'forcedSave');
   const detail = { target: t.id, shove: how }, against = save.automatic ? '' : ` (${save.roll.total} vs DC ${dc})`;
   if (save.success) { say(e, c, 'miss', `${c.name} shoves ${t.name}, who stands firm${against}.`, { roll: save.roll, detail }); return; }
   if (t.legendaryResistances) {

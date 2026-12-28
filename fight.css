@@ -91,6 +91,7 @@
 .fc-hurts { color: var(--warn); }
 .fc-check { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-size: 14px; }
 .fc-chips { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.fc-chips[aria-label="Shape"] { flex-wrap: wrap; max-height: 30vh; overflow: hidden auto; }
 .fc-chips button { flex: none; min-height: 44px; padding: 0 13px; font-size: 14px; }
 .fc-chips small { color: var(--shell-muted); font-size: 12px; }
 .fc-chips button[aria-pressed="true"], .fc-tile[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }

@@ -7,16 +7,18 @@
 // One table of effects for all of them. An item is a line in items.json, and
 // `describeTrigger` in magic.ts reads the same fields to say what it does.
 // What a trigger kills or hits sets off no other trigger.
-import * as C from '../conditions.js?v=my4ofzn0';
-import { parseDice, rollDamage } from '../dice.js?v=my4ofzn0';
-import { CELL_FEET, creatureDistance } from '../grid.js?v=my4ofzn0';
+import * as C from '../conditions.js?v=my7rbcfw';
+import { givesAny } from '../effects.js?v=my7rbcfw';
+import { parseDice, rollDamage } from '../dice.js?v=my7rbcfw';
+import { CELL_FEET, creatureDistance } from '../grid.js?v=my7rbcfw';
+import { awake } from '../magic.js?v=my7rbcfw';
                                           
                                                     
                                                  
-import { fallFrom, heal, beyondHelp, living, markDown, say, vexKey } from './shared.js?v=my4ofzn0';
-import { shove, tooBig } from './shove.js?v=my4ofzn0';
-import { hurt, takesHold } from './sure.js?v=my4ofzn0';
-import { zonesEntered } from './zone-effects.js?v=my4ofzn0';
+import { fallFrom, heal, beyondHelp, living, markDown, say, vexKey } from './shared.js?v=my7rbcfw';
+import { shove, tooBig } from './shove.js?v=my7rbcfw';
+import { hurt, takesHold } from './sure.js?v=my7rbcfw';
+import { zonesEntered } from './zone-effects.js?v=my7rbcfw';
 
                             
                                                    
@@ -36,7 +38,7 @@ import { zonesEntered } from './zone-effects.js?v=my4ofzn0';
 export function setOff(e           , c           , on        , how            = {})       {
   if (!c.triggers?.length || c.hp <= 0 || !c.position) return;
   for (const [i, t] of c.triggers.entries()) {
-    if (t.on !== on || (t.weapon && t.weapon !== how.weapon) || t.left === 0) continue;
+    if (t.on !== on || (t.weapon && t.weapon !== how.weapon) || !awake(c, t)) continue;
     if (t.melee !== undefined && t.melee !== how.melee) continue;
     if (t.above && !how.above) continue;
     if (t.hampered && !how.hampered) continue;
@@ -76,7 +78,8 @@ function act(e           , c           , x           , t      , how           ) 
   const note = (text        , extra         = {})       => say(e, c, 'note', `  ${t.item}: ${text}`, { detail: { target: x.id, trigger: t.item, ...extra } });
 
   if (t.heal) {
-    const back = heal(e, x, rollDamage(e.rng, parseDice(t.heal)).total);
+    const dice = parseDice(t.heal), rolled = rollDamage(e.rng, dice).total;
+    const back = heal(e, x, givesAny(x, 'maxHealing') ? dice.count * dice.die + dice.bonus : rolled);
     if (back) note(`${x.name} regains ${back} hit points.`, { healed: back });
   }
   if (t.ac) {
@@ -126,7 +129,7 @@ function sweptAway(e           , c           , t           , was       )       {
   }
   t.hp = 0;
   say(e, c, 'note', `  ${t.name} goes over the edge and is gone.`, { detail: { target: t.id, swept: true } });
-  markDown(e, t);
+  markDown(e, t, c);
 }
 
 /**

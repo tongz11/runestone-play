@@ -1,10 +1,11 @@
 // Moving a creature that did not choose to move: a Push, a blast, a hook on a
 // chain. One place decides where the ground lets it go and when it goes over an
 // edge, whatever did the pushing.
-import { CELL_FEET, canStand, groundLevel, idx, inBounds, occupiedCells, terrainAt } from '../grid.js?v=my4ofzn0';
+import { flySpeed } from '../effects.js?v=my7rbcfw';
+import { CELL_FEET, canStand, groundLevel, idx, inBounds, occupiedCells, terrainAt } from '../grid.js?v=my7rbcfw';
                                             
                                                                   
-import { occupancy } from './targeting.js?v=my4ofzn0';
+import { occupancy } from './targeting.js?v=my7rbcfw';
                                                  
 
 export const SIZE_ORDER                 = ['tiny', 'small', 'medium', 'large', 'huge', 'gargantuan'];
@@ -49,7 +50,7 @@ export function shove(e           , from       , target           , feet        
     if (drop < 0) { if (way > 0) into = 'solid'; break; }
     target.position = next;
     moved += CELL_FEET;
-    if (drop >= DEADLY && !target.speed.fly) return { moved, fell: 0, swept: true };
+    if (drop >= DEADLY && !flySpeed(target)) return { moved, fell: 0, swept: true };
     if (drop >= 2) return { moved, fell: target.band > 0 ? 0 : drop * CELL_FEET };
   }
   return { moved, fell: 0, into };
@@ -66,7 +67,7 @@ export function sweeps(m           , i        )          {
 
 /** Whether one more step puts the whole of somebody where there is nothing to stand on. Swimmers and flyers do not mind. */
 function overTheEdge(e           , t           , next       , occ                              )          {
-  if (t.speed.fly || t.speed.swim || t.band > 0) return false;
+  if (flySpeed(t) || t.speed.swim || t.band > 0) return false;
   for (let dy = 0; dy < t.footprint; dy++) for (let dx = 0; dx < t.footprint; dx++) {
     if (!inBounds(e.map, next.x + dx, next.y + dy) || !sweeps(e.map, idx(e.map, next.x + dx, next.y + dy))) return false;
   }

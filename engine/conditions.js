@@ -4,7 +4,9 @@
 // combination -- Paralyzed alone touches attack rolls, saving throws, the action
 // economy, movement and critical hits. So every rule lives here as a query the
 // rest of the engine asks, rather than being scattered through the call sites.
-                                                                    
+                                                                                   
+import { attackBends, checkBends, givesAny, holdsOff, saveBends, unseenBy } from './effects.js?v=my7rbcfw';
+import { inHalo } from './auras.js?v=my7rbcfw';
 
                                   
                       
@@ -17,6 +19,8 @@
                                                                               
                         
                   
+                                                                 
+                
                               
                  
                 
@@ -28,6 +32,11 @@
                                                        
      
                  
+                                                                                           
+                
+                                                                                      
+                          
+               
  
 
 // Conditions that carry others with them (2024). Applied transitively.
@@ -38,9 +47,11 @@ const IMPLIES                                                  = {
   unconscious: ['incapacitated', 'prone'],
 };
 
-export const has = (c           , name               )          =>
-  c.conditions.some(x => x.name === name)
-  || c.conditions.some(x => (IMPLIES[x.name] ?? []).includes(name));
+export const has = (c           , name               )          => {
+  // A protection holds one off for as long as it lasts, and it is felt again after (D129).
+  const felt = c.conditions.length && (c.boons?.length || c.traits || inHalo(c)) ? c.conditions.filter(x => !holdsOff(c, x.name, x.from)) : c.conditions;
+  return felt.some(x => x.name === name) || felt.some(x => (IMPLIES[x.name] ?? []).includes(name));
+};
 
 export const find = (c           , name               )                              =>
   c.conditions.find(x => x.name === name);
@@ -49,7 +60,7 @@ export const exhaustionLevel = (c           )         => find(c, 'exhaustion')?.
 
 /** Condition immunity is checked before anything is applied. */
 export function apply(c           , cond                 )          {
-  if (c.defenses.conditionImmunities.includes(cond.name)) return false;
+  if (c.defenses.conditionImmunities.includes(cond.name) || holdsOff(c, cond.name, cond.from)) return false;
 
   if (cond.name === 'exhaustion') {
     const existing = find(c, 'exhaustion');
@@ -110,8 +121,12 @@ export function effectiveSpeed(c           , base        )         {
 
 const blank = ()           => ({ advantage: false, disadvantage: false, penalty: 0, reasons: [] });
 
+/** Whether these eyes see somebody Invisible all the same. */
+const found = (who           , eyes           )          =>
+  givesAny(eyes, 'seesInvisible') || (Boolean(who.boons?.some(b => b.holds === 'invisible')) && !unseenBy(eyes, who));
+
 /** How conditions bend an attack roll from `attacker` at `target`. */
-export function attackBias(attacker           , target           , distanceFeet        )           {
+export function attackBias(attacker           , target           , distanceFeet        , profile                )           {
   const b = blank();
   const note = (s        ) => b.reasons.push(s);
 
@@ -121,7 +136,7 @@ export function attackBias(attacker           , target           , distanceFeet 
   if (has(attacker, 'prone')) { b.disadvantage = true; note('attacker is Prone'); }
   if (has(attacker, 'restrained')) { b.disadvantage = true; note('attacker is Restrained'); }
   if (has(attacker, 'frightened')) { b.disadvantage = true; note('attacker is Frightened'); }
-  if (has(attacker, 'invisible')) { b.advantage = true; note('attacker is Invisible'); }
+  if (has(attacker, 'invisible') && !found(attacker, target)) { b.advantage = true; note('attacker is Invisible'); }
 
   const goad = find(attacker, 'goaded');
   if (goad && goad.source !== target.id) { b.disadvantage = true; note('attacker is Goaded by somebody else'); }
@@ -133,7 +148,7 @@ export function attackBias(attacker           , target           , distanceFeet 
   if (has(target, 'stunned')) { b.advantage = true; note('target is Stunned'); }
   if (has(target, 'unconscious')) { b.advantage = true; note('target is Unconscious'); }
   if (has(target, 'petrified')) { b.advantage = true; note('target is Petrified'); }
-  if (has(target, 'invisible')) { b.disadvantage = true; note('target is Invisible'); }
+  if (has(target, 'invisible') && !found(target, attacker)) { b.disadvantage = true; note('target is Invisible'); }
 
   // Prone is a special case: easier in melee, harder at range.
   if (has(target, 'prone')) {
@@ -146,14 +161,20 @@ export function attackBias(attacker           , target           , distanceFeet 
     note('a hit within 5 ft of a helpless target is a critical');
   }
 
+  const fx = attackBends(attacker, target, profile);
+  b.advantage ||= fx.advantage;
+  b.disadvantage ||= fx.disadvantage;
+  b.reasons.push(...fx.reasons);
+
   b.penalty = d20Penalty(attacker);
   if (b.penalty) note(`Exhaustion ${exhaustionLevel(attacker)}`);
   return b;
 }
 
 /** How conditions bend a saving throw. */
-export function saveBias(c           , ability         )           {
-  const b = blank();
+export function saveBias(c           , ability         , against                  = [])                                                           {
+  const fx = saveBends(c, ability, against);
+  const b = { ...blank(), advantage: fx.advantage, disadvantage: fx.disadvantage, reasons: [...fx.reasons], flat: fx.flat };
   const note = (s        ) => b.reasons.push(s);
 
   const helpless = has(c, 'paralyzed') || has(c, 'stunned') || has(c, 'unconscious')
@@ -170,8 +191,9 @@ export function saveBias(c           , ability         )           {
 }
 
 /** How conditions bend an ability check. */
-export function checkBias(c           )           {
-  const b = blank();
+export function checkBias(c           , ability          )           {
+  const fx = checkBends(c, ability);
+  const b           = { ...blank(), advantage: fx.advantage, disadvantage: fx.disadvantage, reasons: [...fx.reasons] };
   if (has(c, 'poisoned')) { b.disadvantage = true; b.reasons.push('Poisoned'); }
   if (has(c, 'frightened')) { b.disadvantage = true; b.reasons.push('Frightened'); }
   b.penalty = d20Penalty(c);
@@ -185,7 +207,7 @@ export function damageMultiplierFor(c           )         {
 
 /** A Charmed creature cannot attack whoever charmed it. */
 export function canTarget(attacker           , target           )          {
-  const charm = find(attacker, 'charmed');
+  const charm = has(attacker, 'charmed') ? find(attacker, 'charmed') : undefined;
   return !(charm && charm.source === target.id);
 }
 

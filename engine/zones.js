@@ -121,6 +121,20 @@ export function movementEffectsFromText(text        )                           
                          
      
                             
+                                                                        
+                    
+                                                                 
+                                       
+                                                                                                                  
+                                                                     
+               
+                  
+                                                                                  
+                                                                   
+                  
+                                                       
+                
+                  
      
                                                                            
                                                                            
@@ -131,6 +145,15 @@ export function movementEffectsFromText(text        )                           
                        
                                                                                                                
                      
+              
+                                                                                                        
+                                         
+                                                                                        
+                 
+                                                       
+               
+                                                
+                    
                                                                                              
                     
                                          

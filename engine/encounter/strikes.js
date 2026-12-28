@@ -1,0 +1,124 @@
+// Unarmed Strikes made with a Bonus Action (D129): a Monk's own, and Flurry of Blows. The
+// first one pays, each has its own target, and the rest can wait until after a step or
+// another attack. The pack says how many and from which pool (`Strikes`, traits.ts).
+//
+// Also what a choice made with an attack does once it lands (`Landing`): Stunning Strike,
+// and what a flurry does to whoever it hits.
+import * as C from '../conditions.js?v=my7rbcfw';
+import { spendCharm } from '../magic.js?v=my7rbcfw';
+                                         
+import { rollSave, saveFailChance } from '../saves.js?v=my7rbcfw';
+import { meets } from '../traits.js?v=my7rbcfw';
+                                                          
+                                                            
+                                                 
+import { give } from './effects.js?v=my7rbcfw';
+import { say, tellAgain } from './shared.js?v=my7rbcfw';
+import { thrown } from './triggers.js?v=my7rbcfw';
+
+/** The count of uses several powers share, by its name. */
+export const poolOf = (c           , pool        )                    => Object.values(c.charms ?? {}).find(x => x.pool === pool);
+const holdsOf = (c           , pool        )         => poolOf(c, pool)?.left ?? 0;
+
+/** Strikes of this kind already paid for and not made yet. */
+export const strikesLeft = (e           , c           , name        )         =>
+  (e.turn.id === c.id && e.turn.flurry?.by === name ? e.turn.flurry.left : 0);
+
+/** Why another strike of this kind cannot be made now, or null. */
+export function strikeProblem(e           , c           , x         )                {
+  if (e.turn.id !== c.id) return 'only on your own turn';
+  if (strikesLeft(e, c, x.name)) return null;
+  if (!meets(c, x.needs)) return 'not with armor or a shield';
+  if (e.turn.bonusUsed) return 'Bonus Action used';
+  return x.pool && holdsOf(c, x.pool) < (x.cost ?? 1) ? `no ${x.pool} left` : null;
+}
+
+/** The kinds they could make one of now, those begun first. */
+export const strikesNow = (e           , c           )            =>
+  (c.strikes ?? []).filter(x => !strikeProblem(e, c, x)).sort((a, b) => strikesLeft(e, c, b.name) - strikesLeft(e, c, a.name));
+
+/** Pays for one, or takes the next of those paid for. False, and said, if it cannot be made. */
+export function payStrike(e           , c           , name        )          {
+  const x = c.strikes?.find(s => s.name === name), why = x ? strikeProblem(e, c, x) : 'not known';
+  if (!x || why) { say(e, c, 'note', `${c.name} cannot use ${name}: ${why}.`); return false; }
+  if (!strikesLeft(e, c, name)) {
+    e.turn.bonusUsed = true;
+    e.turn.flurry = { by: name, left: x.count };
+    if (x.pool) {
+      spendCharm(c, poolOf(c, x.pool) , x.cost ?? 1);
+      say(e, c, 'note', `${c.name}: ${name} (${holdsOf(c, x.pool)} ${x.pool} left).`, { detail: { target: c.id } });
+    }
+  }
+  e.turn.flurry .left--;
+  return true;
+}
+
+// ------------------------------------------------------------- what a hit does besides
+
+const landDc = (c           , x              )         => 8 + c.mods[x.lands .dc ] + c.proficiencyBonus;
+export const landKey = (c           , x              )         => `${x.name}/${c.id}`;
+
+/** Why this one cannot be chosen for this attack, or null. */
+export function landingProblem(e           , c           , p               , x              )                {
+  if (x.by && p.by !== x.by) return `only with ${x.by}`;
+  if (x.martial && !p.martial) return 'needs a Monk weapon or an Unarmed Strike';
+  if (x.once && e.turn.fired?.includes(landKey(c, x))) return 'once a turn';
+  if (!x.pool) return null;
+  // The first of a flurry still has to be paid for out of the same pool.
+  const by = p.by && c.strikes?.find(s => s.name === p.by), due = by && by.pool === x.pool && e.turn.flurry?.by !== p.by ? by.cost ?? 1 : 0;
+  return holdsOf(c, x.pool) < (x.cost ?? 1) + due ? `no ${x.pool} left` : null;
+}
+
+/** How likely it is to take hold of somebody who is hit, for the card and the computer. */
+export function landingChance(c           , t           , x              )         {
+  const it = x.lands ;
+  if (it.condition && t.defenses.conditionImmunities.includes(it.condition)) return 0;
+  return it.save ? saveFailChance(t, it.save, landDc(c, x), 0, it.condition ? [it.condition] : []) : 1;
+}
+
+/** Carries out what was chosen, the blow having landed. Paid for here, so a miss costs nothing. */
+export function playLandings(e           , c           , t           , chosen                )       {
+  for (const x of chosen) {
+    if (t.hp <= 0) return;
+    const it = x.lands , detail = { target: t.id, stance: x.name };
+    if (x.pool) spendCharm(c, poolOf(c, x.pool) , x.cost ?? 1);
+    if (x.once) e.turn.fired = [...(e.turn.fired ?? []), landKey(c, x)];
+    const paid = x.pool ? `, ${holdsOf(c, x.pool)} ${x.pool} left` : '';
+    if (it.save) {
+      const dc = landDc(c, x), r = rollSave(e.rng, t, it.save, dc, [], !x.pool, it.condition ? [it.condition] : []);
+      tellAgain(e, t, r);
+      let made = r.success;
+      if (!made && t.legendaryResistances) {
+        t.legendaryResistances--;
+        made = true;
+        say(e, t, 'note', `  ${t.name} spends a Legendary Resistance to succeed instead (${t.legendaryResistances} left).`, { detail });
+      }
+      say(e, c, 'note', `  ${x.name}: ${t.name} ${made ? 'withstands it' : 'fails the save'} (${r.automatic ? 'auto-fail' : r.roll.total} vs DC ${dc}${paid}).`,
+        { roll: r.automatic ? undefined : r.roll, detail });
+      if (made) {
+        const less = it.onSave;
+        if (less) {
+          give(e, t, { spell: x.name, source: c.id, appliesTo: [], gives: structuredClone(less.gives), untilSource: true });
+          // A boon of its own: it is gone after one attack, and the other is not.
+          if (less.opening) give(e, t, { spell: `${x.name}: opening`, source: c.id, appliesTo: [], gives: { attacked: 'advantage' }, untilSource: true, onceOn: true });
+        }
+        continue;
+      }
+    }
+    if (it.condition) {
+      const stays = !it.until;
+      if (C.apply(t, { name: it.condition, source: c.id, until: 'permanent', ...(stays ? {} : { spell: x.name }) })) {
+        if (!stays) give(e, t, { spell: x.name, source: c.id, appliesTo: [], holds: it.condition, ...(it.until === 'yourStart' ? { untilSource: true          } : { brief: true          }) });
+        say(e, c, 'note', `  ${t.name} is ${C.titleOf(it.condition)}.`, { detail });
+      } else say(e, c, 'note', `  ${t.name} cannot be ${C.titleOf(it.condition)}${C.has(t, it.condition) ? ' twice' : ''}.`, { detail });
+    }
+    if (it.gives) {
+      give(e, t, { spell: x.name, source: c.id, appliesTo: [], gives: structuredClone(it.gives), ...(it.until === 'yourStart' ? { untilSource: true          } : { brief: true          }) });
+      say(e, c, 'note', `  ${x.name}: ${t.name}, until ${it.until === 'yourStart' ? `${c.name}'s` : 'its'} next turn.`, { detail });
+    }
+    if (it.push && c.position && t.position) {
+      const { moved, fell } = thrown(e, c, c.position, t, it.push);
+      say(e, c, 'note', moved ? `  ${t.name} is driven back ${moved} feet${fell ? ' and over the edge' : ''}.` : `  There is no room behind ${t.name}.`, { detail: { ...detail, shoved: moved } });
+    }
+  }
+}

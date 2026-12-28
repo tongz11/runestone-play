@@ -4,10 +4,10 @@
 // `checkCampaignContent` runs once, when the bundle is installed, and lists every
 // bad entry by file and name (D9). A typo in a mission must not wait for someone
 // to reach that mission. Nothing here imports the registry, which imports this.
-import { parseEnemyList } from './enemies.js?v=my4ofzn0';
+import { parseEnemyList } from './enemies.js?v=my7rbcfw';
                                                   
                                                    
-import { MOMENTS, PLACES, REACHES } from './magic.js?v=my4ofzn0';
+import { MOMENTS, PLACES, REACHES } from './magic.js?v=my7rbcfw';
                                                         
 
                                                                                       
@@ -191,7 +191,7 @@ export function checkCampaignContent(bundle               )       {
   const species = new Set(Object.values     (bundle.characterOptions?.species ?? {}).map(s => s.name));
   entries('tavern-people.json', c.people.written, (h, say) => {
     fields(say, h, ['key', 'name', 'class', 'species', 'about', 'pitch']);
-    if (!['Fighter', 'Cleric', 'Rogue', 'Wizard'].includes(h.class)) say(`has a class nobody can be hired as: ${JSON.stringify(h.class)}`);
+    if (!bundle.packs?.some(p => p.classes?.some(k => k.class === h.class))) say(`has a class nobody can be hired as: ${JSON.stringify(h.class)}`);
     if (!species.has(h.species)) say(`has an unknown species ${JSON.stringify(h.species)}`);
     if (!text(h.about) || !text(h.pitch)) say('needs an about and a pitch');
   });
@@ -269,16 +269,18 @@ export function readArts(file     )        {
   return file.arts.map((a     ) => ({
     key: `art_${a.name.toLowerCase().replace(/\W+/g, '-')}`, name: a.name, level: 1, school: 'Evocation', classes: [], art: true, auto: true,
     castingTime: a.cost, range: a.range, rangeText: a.range ? `${a.range} feet` : 'Self', concentration: false, ritual: false,
-    attackRoll: false, save: null, ...(a.sure ? { sure: true } : {}), damage: a.damage ?? null, damageTypes: a.type ? [a.type] : [],
+    attackRoll: false, save: a.save ?? null, ...(a.sure ? { sure: true } : {}), damage: a.damage ?? null, damageTypes: a.type ? [a.type] : [],
     shape: a.shape ? { type: a.shape[0], size: a.shape[1], unit: 'feet' } : null, targetCount: 1, upcast: [], higherLevel: null,
     duration: 'instantaneous', description: a.text,
-    ...Object.fromEntries(['push', 'inflicts', 'swaps', 'surges', 'preserves'].filter(k => a[k]).map(k => [k, a[k]])),
+    ...Object.fromEntries(['push', 'inflicts', 'swaps', 'surges', 'preserves', 'only', 'intercedes', 'recharges', 'bySlot', 'makes', 'card', 'acts', 'jumps', 'perMod', 'once', 'from', 'empty', 'shapes', 'mends', 'deals'].filter(k => a[k]).map(k => [k, a[k]])),
+    // A die more for each level of the slot that pays for it (Eldritch Smite).
+    ...(a.perSlot ? { upcast: Array.from({ length: 8 }, (_, i) => ({ at: `slot_level_${i + 2}`, damage: a.damage.replace(/^\d+/, (n        ) => String(Number(n) + i + 1)) })) } : {}),
     ...(a.lasts ? { duration: a.lasts } : {}),
   }));
 }
 
 /** What is wrong with something an item does by itself. */
-function triggerProblems(t         )           {
+export function triggerProblems(t         )           {
   const out           = [], dice = (s         ) => typeof s === 'string' && /^\d+d\d+(\+\d+)?$/.test(s);
   const known = ['on', 'melee', 'moved', 'above', 'hampered', 'every', 'uses', 'to', 'within', 'dice', 'type', 'condition', 'push', 'slow', 'sap', 'edge', 'heal', 'ac', 'step', 'slip', 'swing', 'slot', 'refill'];
   const extra = Object.keys(t).filter(k => !known.includes(k));

@@ -15,7 +15,7 @@
  * blocks bake equivalent riders into their own actions -- so a monster's attack
  * profile never carries a mastery and none of this runs for them.
  */
-import { baseClass, item } from './content.js?v=my4ofzn0';
+import { baseClass, item } from './content.js?v=my7rbcfw';
 
 export const MASTERY_NAMES = [
   'Cleave', 'Graze', 'Nick', 'Push', 'Sap', 'Slow', 'Topple', 'Vex',

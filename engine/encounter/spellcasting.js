@@ -3,36 +3,56 @@
 // `doCast` itself, and resolving a cast's effect on its targets (damage, a
 // save, a buff, healing, or a spell attack). Placing the lingering zone an
 // area spell leaves behind is zone-effects.ts's job; this module calls it.
-import { rollDamage } from '../dice.js?v=my4ofzn0';
-import { applyDamage, resolveAttack } from '../attack.js?v=my4ofzn0';
-import * as C from '../conditions.js?v=my4ofzn0';
+import { rollDamage } from '../dice.js?v=my7rbcfw';
+import { applyDamage, effectiveAc, resolveAttack, shave } from '../attack.js?v=my7rbcfw';
+import { atTable } from '../reacts.js?v=my7rbcfw';
+import * as C from '../conditions.js?v=my7rbcfw';
+import { effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, unseenBy } from '../effects.js?v=my7rbcfw';
+                                                 
+import { TERRAIN } from '../grid.js?v=my7rbcfw';
+import { dropWard } from '../attack.js?v=my7rbcfw';
+import { careFor, castEffect, effectProblem, follow, pastWards, showSelf } from './effects.js?v=my7rbcfw';
 import {
-  areaOf, boonFor, breakConcentration, dealsItsOwnDamage, damageFor, hasResolvableEffect,
-  healingFor, isHealing, isScripted, isSelfCentred, knows, lowestSlotFor, needsTargetFor,
-  pushOf, removeBoons, saveEffectFor, slotsRemaining, spellCost, spellData, spellDamageVerdict, spendSlot,
-  targetCountFor,
-} from '../spells.js?v=my4ofzn0';
+  areaOf, boonFor, breakConcentration, costFor, dealsItsOwnDamage, damageFor, damageOf, givenTo, hasResolvableEffect,
+  healingFor, isHealing, isScripted, isSelfCentred, knows, lowestSlotFor, mute, needsTargetFor, tooWild,
+  pushOf, rangeFor, removeBoons, saveEffectFor, slotsRemaining, spellData, spellDamageVerdict, spendSlot,
+  castName, leveled, spellProfile, targetCountFor, tooFast, touches, typedFor, rechargeProblem,
+} from '../spells.js?v=my7rbcfw';
                                               
-import { areaCells, creaturesIn, resolveSaveEffect, rollSave } from '../saves.js?v=my4ofzn0';
+import { areaCells, creaturesIn, resolveSaveEffect, rollSave } from '../saves.js?v=my7rbcfw';
 import {
-  speedOf, bodySees, canStand, creatureDistance, distance, groundDistance, occupiedCells, sightCell,
-} from '../grid.js?v=my4ofzn0';
+  bodySees, canStand, creatureDistance, distance, groundDistance, occupiedCells, sightCell,
+} from '../grid.js?v=my7rbcfw';
                                        
-                                                                
-import { attackOptions, occupancy, smokeBetween } from './targeting.js?v=my4ofzn0';
+                                                                            
+                                              
+import { attackOptions, occupancy, smokeBetween } from './targeting.js?v=my7rbcfw';
 import {
   byId, checkConcentration, dropConcentrationEffects, legendaryRescue, living, markDown, say,
-  beyondHelp, heal, shelterFrom, spendMasteryRiders, spiral,
-} from './shared.js?v=my4ofzn0';
-import { setOff, thrown } from './triggers.js?v=my4ofzn0';
-import { hurt, takesHold } from './sure.js?v=my4ofzn0';
-import { placeZone, turnStamp, zonesEntered } from './zone-effects.js?v=my4ofzn0';
-import { batterObjects } from './blasts.js?v=my4ofzn0';
-import { castAtThing, thingById, thingSpellProblem } from './things.js?v=my4ofzn0';
-import { charmOf, charmReady, numbersFor } from '../magic.js?v=my4ofzn0';
-import { tooBig } from './shove.js?v=my4ofzn0';
+  beyondHelp, heal, shelterFrom, spendMasteryRiders, stride,
+} from './shared.js?v=my7rbcfw';
+import { setOff, thrown } from './triggers.js?v=my7rbcfw';
+import { hurt, takesHold } from './sure.js?v=my7rbcfw';
+import { moveMark } from './marks.js?v=my7rbcfw';
+import { playActs } from './focus.js?v=my7rbcfw';
+import { placeZone, turnStamp } from './zone-effects.js?v=my7rbcfw';
+import { batterObjects } from './blasts.js?v=my7rbcfw';
+import { castAtThing, thingById, thingSpellProblem } from './things.js?v=my7rbcfw';
+import { charmOf, charmReady, insteadOf, numbersFor, spendCharm } from '../magic.js?v=my7rbcfw';
+import { alterSpell, markTargets, marksOf, payAlters, plainDice, tradeSlot } from '../alters.js?v=my7rbcfw';
+import { tooBig } from './shove.js?v=my7rbcfw';
+import { giveAway } from './hiding.js?v=my7rbcfw';
+import { teleport, teleportProblem } from './movement.js?v=my7rbcfw';
+import { raiseWall, wallPlan } from './walls.js?v=my7rbcfw';
+import { leaveShape, shapeProblem, takeShape, usualShape } from './shapes.js?v=my7rbcfw';
+import { feed, keepUp, rolledAttack } from './states.js?v=my7rbcfw';
+import { answerHurt } from './strike-back.js?v=my7rbcfw';
+import { beamsOf, honedFor } from '../spells.js?v=my7rbcfw';
+import { notYet } from '../again.js?v=my7rbcfw';
+import { strike } from './attacks.js?v=my7rbcfw';
+import { aimProblem, attackerOf, lend, moveThing, pickProblem, sendStriker, spare, swingAt } from './lasting.js?v=my7rbcfw';
                                                          
-import { consultReactionPolicy, expectedDamageOf } from './reaction-policy.js?v=my4ofzn0';
+import { consultReactionPolicy, expectedDamageOf } from './reaction-policy.js?v=my7rbcfw';
                                                  
 
 /**
@@ -77,20 +97,22 @@ export function castScripted(
       break;
     }
     case 'Misty Step': {
-      const problem = mistyStepProblem(e, c, intent.at);
-      if (problem) { say(e, c, 'note', problem); return; }
+      const { why } = teleportProblem(e, c, s, intent.at);
+      if (why) { say(e, c, 'note', why); return; }
       break;
     }
     default: break;
   }
 
+  const cost = costFor(c, s, e.turn);
   if (!payForSpell(e, c, s, castAt)) return;
+  alteredNow(e, c, s);
 
   // Read from the bundle's own casting time (D12) rather than a per-name
   // special case: Misty Step is a Bonus Action, and so, in the 2024 rules,
   // are Shield of Faith and Lesser Restoration, which used to be mischarged
   // against the action alongside everything else here.
-  if (spellCost(s) === 'bonus') e.turn.bonusUsed = true;
+  if (cost === 'bonus') e.turn.bonusUsed = true;
   else e.turn.actionUsed = true;
 
   say(e, c, 'attack', `${c.name} casts ${s.name}.`);
@@ -101,7 +123,7 @@ export function castScripted(
       dropConcentrationEffects(e, c, previous);
       say(e, c, 'note', `  ${c.name} stops concentrating on ${previous}.`);
     }
-    c.concentration = { spell: s.name, school: s.school, targets: [] };
+    c.concentration = { spell: s.name, school: s.school, targets: [], ...(s.altered?.steady ? { steady: true          } : {}) };
   }
 
   switch (s.name) {
@@ -155,25 +177,8 @@ export function castScripted(
       break;
     }
 
-    case 'Fly': {
-      if (!target) break;
-      target.speed = { ...target.speed, fly: 60 };
-      if (c.concentration) c.concentration.targets.push(target.id);
-      say(e, c, 'note', `  ${named} gains a flying speed of 60 feet.`);
-      break;
-    }
-
-    case 'Misty Step': {
-      // `mistyStepProblem` has already said yes to this very square.
-      const landed = { ...intent.at  };
-      const from = c.position;
-      c.position = landed;
-      say(e, c, 'move',
-        `  ${c.name} steps from (${from?.x}, ${from?.y}) to (${landed.x}, ${landed.y}).`,
-        { detail: { from, to: landed, teleport: true } });
-      zonesEntered(e, c, from );
-      break;
-    }
+    // `teleportProblem` has already said yes to this very square.
+    case 'Misty Step': teleport(e, c, s, intent.at ); break;
 
     default:
       say(e, c, 'note', `  ${s.name} takes effect.`);
@@ -193,7 +198,7 @@ export function castScripted(
  * slot" before it reached the code that knew monsters do not use slots.
  */
 export function castLevelFor(c           , s           )                {
-  if (c.spellUses || charmReady(c, s.name)) return s.level;
+  if (givenTo(c, s) || c.spellUses || charmReady(c, s.name) || movesOn(c, s.name)) return s.level;
   if (charmOf(c, s.name)?.only) return null;
   return lowestSlotFor(c, s.level);
 }
@@ -207,6 +212,7 @@ export function castLevelFor(c           , s           )                {
  * resolved without being paid for.
  */
 function payForSpell(e           , c           , s           , castAt        )          {
+  if (givenTo(c, s) && castAt === s.level) { c.interceding = false; return true; }
   if (c.spellUses) {
     const left = c.spellUses[s.name] ?? c.spellUses[s.name.toLowerCase()];
     if (left === undefined) return true;                 // at will
@@ -219,9 +225,10 @@ function payForSpell(e           , c           , s           , castAt        )  
   }
   const charm = charmOf(c, s.name);
   if (charm && charmReady(c, s.name) && castAt === s.level) {
+    const other = insteadOf(c, charm);
     if (charm.left !== null) {
-      charm.left--;
-      say(e, c, 'note', `  ${charm.feature ? s.name : charm.item}: ${charm.left ? `${charm.left} left` : 'spent'}.`);
+      spendCharm(c, charm, s.care?.points);
+      say(e, c, 'note', other ? `  ${other.pool}: ${other.left} left.` : `  ${charm.pool ?? (charm.feature ? s.name : charm.item)}: ${charm.left ? `${charm.left} left` : 'spent'}.`);
     }
     return true;
   }
@@ -234,6 +241,13 @@ function payForSpell(e           , c           , s           , castAt        )  
     return false;
   }
   return true;
+}
+
+/** What altering it costs, once it is cast at all, and what that means for the rest of the turn. */
+function alteredNow(e           , c           , s           )       {
+  for (const line of payAlters(c, s, 'now')) say(e, c, 'note', line);
+  if (leveled(c, s)) e.turn.leveled = true;
+  if (s.altered?.by.some(x => x.quick)) e.turn.hastened = true;
 }
 
 /**
@@ -254,8 +268,8 @@ export function shieldReaction(
   e           , attacker           , target           , attackRoll            , targetAc        ,
   profile                ,
 )         {
-  if (!knows(target, 'Shield')) return 0;
-  if (e.reactionsUsed.has(target.id)) return 0;
+  if (!knows(target, 'Shield') || mute(target, spellData('Shield')) || tooWild(target, spellData('Shield'))) return 0;
+  if (e.reactionsUsed.has(target.id) || givesAny(target, 'noReactions')) return 0;
   if (!C.canAct(target)) return 0;               // no reactions while incapacitated
   // Would the +5 change anything? If not, keep the slot.
   if (attackRoll.total >= targetAc + 5) return 0;
@@ -315,11 +329,11 @@ function counterspellReaction(e           , caster           , s           )    
   if (s.level < 1) return false;
 
   for (const foe of living(e).filter(x => x.side !== caster.side)) {
-    if (e.reactionsUsed.has(foe.id)) continue;
-    if (!knows(foe, 'Counterspell') || !C.canAct(foe)) continue;
+    if (e.reactionsUsed.has(foe.id) || givesAny(foe, 'noReactions')) continue;
+    if (!knows(foe, 'Counterspell') || !C.canAct(foe) || mute(foe, spellData('Counterspell')) || tooWild(foe, spellData('Counterspell'))) continue;
     if (!caster.position || !foe.position) continue;
     if (distance(caster.position, foe.position) > 60) continue;
-    if (!bodySees(e.map, foe        , caster        , e.objects)) continue;
+    if (!bodySees(e.map, foe        , caster        , e.objects) || unseenBy(foe, caster)) continue;
 
     const slot = lowestSlotFor(foe, 3);
     if (slot === null) continue;
@@ -341,7 +355,7 @@ function counterspellReaction(e           , caster           , s           )    
     if (!spendSlot(foe, slot)) continue;
 
     e.reactionsUsed.add(foe.id);
-    const dc = foe.spellSaveDc ?? 10;
+    const dc = charmOf(foe, 'Counterspell')?.only ? foe.spellSaveDc ?? 10 : numbersFor(foe, 'Counterspell').dc;
     const save = rollSave(e.rng, caster, 'con', dc);
     say(e, foe, 'note',
       `  ${foe.name} counters ${s.name}: ${caster.name} rolls ${save.roll.total} against DC ${dc}`
@@ -361,22 +375,6 @@ function counterspellReaction(e           , caster           , s           )    
 /** What Lesser Restoration can lift, in the order it prefers to lift them. */
 const RESTORABLE = ['paralyzed', 'poisoned', 'blinded', 'deafened']         ;
 
-const STEP_FEET = 30;
-
-/**
- * Why Misty Step cannot land on `at`, or null when it can: a free square it can
- * see, within 30 feet. Teleports do not path, so the movement field is the wrong
- * tool. Asked before anything is spent, and by the aiming screen (D105).
- */
-export function mistyStepProblem(e           , c           , at        )                {
-  if (!at || !c.position) return 'Misty Step needs a square to step to.';
-  const d = distance(c.position, at);
-  if (d > STEP_FEET) return `Too far: ${d} ft, Misty Step goes ${STEP_FEET} ft.`;
-  if (at.x === c.position.x && at.y === c.position.y) return 'You are standing there.';
-  if (!canStand(e.map, at, c, occupancy(e))) return 'There is no room to stand there.';
-  if (!bodySees(e.map, c        , { position: at, footprint: c.footprint }, e.objects)) return 'You cannot see that square.';
-  return null;
-}
 
 export function doCast(e           , c           , intent                                   )       {
   let s;
@@ -384,13 +382,18 @@ export function doCast(e           , c           , intent                       
     say(e, c, 'note', `${c.name} does not know ${intent.spell}.`);
     return;
   }
+  if (intent.alter?.length) {
+    const as = alterSpell(c, s, intent.alter, e.turn, living(e).filter(t => t.side !== c.side));
+    if ('problem' in as) { say(e, c, 'note', `${as.problem}.`); return; }
+    s = as.s;
+  }
 
   // Read once, so the gate below and the charge further down cannot disagree
   // (D12): a bonus-cost spell is refused only once the *bonus* action is
   // gone, not merely because the action is -- the bug that used to block
   // Misty Step, Shield of Faith and Lesser Restoration alike whenever the
   // action had already gone on an attack.
-  const cost = spellCost(s);
+  const cost = costFor(c, s, e.turn);
   // An item that only works on its wearer works on them, whoever was picked (D102).
   const charm = charmOf(c, s.name);
   if (charm?.only && charm.self) intent = { ...intent, targetId: c.id, ...(intent.targetIds ? { targetIds: [c.id] } : {}) };
@@ -399,6 +402,13 @@ export function doCast(e           , c           , intent                       
       `${s.name} is a reaction: the engine casts it on its own, when it matters, never from a player's turn.`);
     return;
   }
+  if (s.intercedes && e.turn.actionUsed) { say(e, c, 'note', `${c.name} has already acted.`); return; }
+  if (s.only && !living(e).some(t => t.side !== c.side && t.position && touches(s, t) && creatureDistance(c, t, e.map) <= (areaOf(s)?.size ?? s.range ?? 30))) {
+    say(e, c, 'note', `There is no ${s.only} near enough for ${s.name}.`);
+    return;
+  }
+  const full = rechargeProblem(c, s);
+  if (full) { say(e, c, 'note', `${c.name} cannot use ${s.name}: ${full}.`); return; }
   if (s.surges && (!e.turn.actionUsed || e.turn.attacksRemaining > 0)) {
     say(e, c, 'note', `${c.name} still has ${e.turn.attacksRemaining > 0 ? 'an attack' : 'an action'} to use first.`);
     return;
@@ -414,10 +424,47 @@ export function doCast(e           , c           , intent                       
   // throw and no consequence this build can attach to it. Refuse before the
   // slot is spent, and say so (D9) rather than rolling a save that decides
   // nothing.
+  if (mute(c, s) && !movesOn(c, s.name)) { say(e, c, 'note', `${c.name} cannot cast ${s.name}: no sound can be made in the Silence.`); return; }
+  // Putting a mark on somebody else is no casting: a beast may do it too.
+  const barred = (movesOn(c, s.name) ? null : tooWild(c, s)) ?? stateProblem(c, s.name) ?? (s.of && !charmOf(c, s.name) ? `${s.of} has ended` : notYet(s, e.turn) ?? tooFast(c, s, e.turn));
+  if (barred) { say(e, c, 'note', `${c.name} cannot ${s.art ? 'use' : 'cast'} ${s.name}: ${barred}.`); return; }
+  if (keepsUp(c, s.name)) { e.turn.bonusUsed = true; keepUp(e, c, s.name); return; }
+
+  if (s.bySlot || s.makes) {
+    const said = tradeSlot(c, s, intent.castAt);
+    if (said && cost === 'bonus') e.turn.bonusUsed = true;
+    say(e, c, 'note', said ? `${c.name} uses ${s.name}.` : `${c.name} cannot do that with ${s.name}.`);
+    if (said) say(e, c, 'note', said);
+    return;
+  }
+
+  if (s.shapes) {
+    const form = s.shapes === 'own' ? null : intent.word ?? usualShape(e, c), no = s.shapes === 'own' ? (c.shape ? null : 'that is what they are') : form ? shapeProblem(e, c, form) : 'no room for any of their shapes here';
+    if (no) { say(e, c, 'note', `${c.name} cannot use ${s.name}: ${no}.`); return; }
+    if (!payForSpell(e, c, s, s.level)) return;
+    if (cost === 'bonus') e.turn.bonusUsed = true; else if (cost !== 'free') e.turn.actionUsed = true;
+    if (form) takeShape(e, c, form); else leaveShape(e, c);
+    return;
+  }
+
   // Spells with no roll, no save and no damage that the engine implements
   // anyway (D54). Handled before the resolvable check, which is about reading
   // numbers off a stat block and has nothing to say about these.
-  if (isScripted(s)) { castScripted(e, c, s, intent); return; }
+  const veils = s.art || s.of || movesOn(c, s.name) ? [] : (c.boons ?? []).filter(b => b.breaks), slotsLeft = slotsRemaining(c).join();
+  if (isScripted(s)) {
+    castScripted(e, c, s, intent);
+    // Only if it was cast, and not told no.
+    if (e.turn.actionUsed || e.turn.bonusUsed || slotsRemaining(c).join() !== slotsLeft) showSelf(e, c, veils);
+    return;
+  }
+  if (ruleOf(s.name)?.teleports) {
+    const { why } = teleportProblem(e, c, s, intent.at, intent.with);
+    if (why) { say(e, c, 'note', why); return; }
+  }
+  if (ruleOf(s.name)?.wall) {
+    const { why } = wallPlan(e, c, s, intent);
+    if (why) { say(e, c, 'note', why); return; }
+  }
 
   if (!hasResolvableEffect(s, c)) {
     say(e, c, 'unimplemented',
@@ -428,6 +475,13 @@ export function doCast(e           , c           , intent                       
 
   const castAt = intent.castAt ?? castLevelFor(c, s);
   if (castAt === null) { say(e, c, 'note', `${c.name} has no slot for ${s.name}.`); return; }
+
+  const words = ruleOf(s.name)?.words;
+  if (words) {
+    const word = intent.word ?? Object.keys(words)[0];
+    if (!words[word]) { say(e, c, 'note', `${s.name} has no word "${word}".`); return; }
+    s = { ...s, word };
+  }
 
   // Aimed at a powder keg or a rope (D120): told no before anything is spent.
   for (const id of intent.targetIds ?? [intent.targetId]) {
@@ -464,23 +518,67 @@ export function doCast(e           , c           , intent                       
     if (unseen) { say(e, c, 'note', `${c.name} cannot see ${unseen.name}: ${smokeBetween(e, c, unseen)} in the way.`); return; }
   }
 
+  const refused = effectProblem(e, c, s, intent);
+  if (refused) { say(e, c, 'note', refused); return; }
+  if (intent.still) s = { ...s, still: true };
+  const care = careFor(e, c, s, intent);
+  if (typeof care === 'string') { say(e, c, 'note', care); return; }
+  if (care) s = { ...s, care };
+
+  // No enemy out of reach, or behind something solid: it would cost the slot for nothing.
+  if (!area) {
+    const touching = Boolean(ruleOf(s.name)?.follows) && /^\s*touch/i.test(s.rangeText ?? '');
+    const far = (intent.targetIds ?? [intent.targetId]).flatMap(id => e.combatants.filter(x => x.id === id))
+      .find(t => (touching || t.side !== c.side) && creatureTargetProblem(e, c, s, t));
+    if (far) { say(e, c, 'note', `${s.name} cannot reach ${far.name}: ${creatureTargetProblem(e, c, s, far)}.`); return; }
+  }
+
+  // Not cast again: the mark goes from whoever fell to the next one.
+  if (movesOn(c, s.name)) { e.turn.bonusUsed = true; moveMark(e, c, s, byId(e, intent.targetId ?? intent.targetIds [0])); return; }
+
   const slots = c.slotsUsed?.[castAt - 1] ?? 0;
   if (!payForSpell(e, c, s, castAt)) return;
+  alteredNow(e, c, s);
   const slot = s.level > 0 && (c.slotsUsed?.[castAt - 1] ?? 0) > slots ? castAt : undefined;
 
+  if (s.components?.verbal && !s.art && !charmOf(c, s.name)?.only) giveAway(e, c, 'a spell is said out loud');
   if (cost === 'bonus') e.turn.bonusUsed = true;
   else if (cost !== 'free') e.turn.actionUsed = true;
+  else if (s.of || s.once) e.turn.fired = [...(e.turn.fired ?? []), `again/${s.name}`];
 
+  dropWard(c);
   // The slot is already gone: a countered spell still costs its caster (D54).
-  if (!s.art && counterspellReaction(e, c, s)) return;
+  // Nobody counters what they neither hear nor see (Subtle Spell).
+  const plain = s.altered?.silent && !(s.components?.verbal || s.components?.somatic || s.components?.material);
+  if (!s.art && !plain && counterspellReaction(e, c, s)) return;
+  // Slowed hands fumble the gestures now and then.
+  const clumsy = s.components?.somatic && !s.art ? c.boons?.find(b => b.gives?.fumbles) : undefined;
+  if (clumsy && e.rng.roll(20) <= clumsy.gives .fumbles  * 20) {
+    say(e, c, 'note', `${c.name} is too slow with the gestures (${clumsy.spell}): ${s.name} fails.`);
+    return;
+  }
   const upcast = castAt > s.level ? ` at level ${castAt}` : '';
   say(e, c, 'attack', `${c.name} ${s.art ? 'uses' : 'casts'} ${s.name}${upcast}.`);
+  if (s.intercedes) {
+    c.interceding = true;
+    say(e, c, 'note', `  Any Cleric spell of level 5 or lower is ${c.name}'s to cast this turn, without a slot.`);
+    return;
+  }
+  if (s.recharges) {
+    // The lowest slot they have goes: nothing is gained by giving a higher one.
+    const level = lowestSlotFor(c, 1) , pool = Object.values(c.charms ?? {}).find(x => x.pool === s.recharges) ;
+    spendSlot(c, level);
+    spendCharm(c, pool, -1);
+    say(e, c, 'note', `  A level ${level} slot gives back one use of ${s.recharges}: ${pool.left} left.`);
+    return;
+  }
   if (s.surges) {
     e.turn.actionUsed = false;
     e.turn.attacksRemaining = 0;
     say(e, c, 'note', `  ${c.name} can take another action this turn.`);
     return;
   }
+  if (s.acts) { playActs(e, c, s); return; }
   if (s.preserves) {
     for (const { target, amount } of preserveLife(e, c)) {
       const gained = heal(e, target, amount);
@@ -489,12 +587,16 @@ export function doCast(e           , c           , intent                       
     return;
   }
 
-  const at = intent.targetId ?? intent.targetIds?.[0];
+  const at = intent.targetId ?? intent.targetIds?.[0], on = e.combatants.find(x => x.id === at);
+  // Where it is cast is where its target stands now, whatever becomes of them.
+  const spot = intent.at ?? (on?.position ? sightCell(on) : undefined);
   carryOutCast(e, c, s, castAt, intent);
+  showSelf(e, c, veils);
+  for (const line of payAlters(c, s, 'after')) say(e, c, 'note', line);
+  const later = ruleOf(s.name)?.again;
+  if (later && !effectOf(s.name)) lend(e, c, s, castAt, { ...(later.from && spot ? { at: spot } : {}), ...(later.same && at ? { on: at } : {}) });
   if (c.features?.shifts && charmOf(c, s.name)?.feature && isHealing(s)) {
-    e.turn.movementRemaining += Math.floor(speedOf(c, e.zones, e.map) / 2);
-    e.turn.disengaged = true;
-    say(e, c, 'note', `  ${c.name} can move half their Speed more, and nobody gets a swing at them.`);
+    stride(e, c, 'finds their feet');
   }
   if (!s.art) setOff(e, c, s.level > 0 ? 'cast' : 'cantrip', { other: at ? enemyOf(e, c, at) : undefined, slot });
 }
@@ -518,6 +620,7 @@ export function preserveLife(e           , c           )                        
 
 /** Without the friends an Evoker shapes their spell around: one, and one more for each level of it (D112). */
 export function unsculpted(c           , s           , castAt        , caught             )              {
+  if (s.only) return caught.filter(t => touches(s, t));
   if (!c.features?.sculpts || s.art || s.school !== 'Evocation') return caught;
   let spare = 1 + castAt;
   return caught.filter(t => t.side !== c.side || spare-- <= 0);
@@ -531,7 +634,23 @@ function carryOutCast(e           , c           , s           , castAt        , 
   if (s.concentration) {
     const previous = breakConcentration(c);
     if (previous) { dropConcentrationEffects(e, c, previous); say(e, c, 'note', `  ${c.name} stops concentrating on ${previous}.`); }
-    c.concentration = { spell: s.name, school: s.school, targets: [] };
+    c.concentration = { spell: s.name, school: s.school, targets: [], ...(s.altered?.steady ? { steady: true          } : {}) };
+  }
+
+  if (ruleOf(s.name)?.teleports) { teleport(e, c, s, intent.at , intent.with); return; }
+  if (ruleOf(s.name)?.wall) { raiseWall(e, c, s, castAt, intent); return; }
+  if (effectOf(s.name)) { castEffect(e, c, s, castAt, intent); return; }
+  if (s.moves && area) { moveThing(e, c, s, intent.at ?? sightCell(byId(e, intent.targetId ))); return; }
+
+  // A spell that only marks the ground does nothing to anybody as it is cast.
+  if (area && ruleOf(s.name)?.zone) {
+    const origin = isSelfCentred(s) ? sightCell(c) : intent.at ?? (intent.targetId ? sightCell(byId(e, intent.targetId)) : sightCell(c));
+    const cells = zoneCells(e, s, areaCells(e.map, area, origin, origin));
+    e.lastArea = { seq: (e.lastArea?.seq ?? 0) + 1, cells, at: origin, casterId: c.id };
+    say(e, c, 'note', `  It covers ${cells.length} squares.`, { detail: { areaCells: cells, at: origin } });
+    s = markTargets(c, s, creaturesIn(e.map, cells, living(e)));
+    placeZone(e, c, s, cells, origin, castAt);
+    return;
   }
 
   if (area) {
@@ -549,12 +668,18 @@ function carryOutCast(e           , c           , s           , castAt        , 
     const caught = isHealing(s) ? healedInArea(e, c, cells, targetCountFor(s, castAt), intent.targetIds)
       : unsculpted(c, s, castAt, creaturesIn(e.map, cells, living(e))
         .filter(t => t.id !== c.id)
-        .filter(t => !isSelfCentred(s) || t.side !== c.side));
+        .filter(t => (!isSelfCentred(s) && !s.mends) || t.side !== c.side));
+    s = markTargets(c, s, caught);
     e.lastArea = { seq: (e.lastArea?.seq ?? 0) + 1, cells, at: origin, casterId: c.id };
     say(e, c, 'note', `  It covers ${cells.length} squares.`, { detail: { areaCells: cells, at: origin } });
     resolveSpellOnTargets(e, c, s, castAt, caught, origin);
-    if (dealsItsOwnDamage(s)) batterObjects(e, c, cells, damageFor(s, castAt, c.level ?? 1));
-    const zone = placeZone(e, c, s, cells, origin, castAt);
+    if (s.mends) for (const t of healedInArea(e, c, cells, 1, intent.targetIds)) {
+      const roll = rollDamage(e.rng, plainDice(damageOf(s, castAt, c))[0]), gained = heal(e, t, roll.total);
+      say(e, c, 'damage', `  ${t.name} regains ${gained} hit points. ${t.name}: ${t.hp}/${t.maxHp}.`, { roll, detail: { target: t.id, healed: gained } });
+    }
+    if (dealsItsOwnDamage(s) && !s.mends) batterObjects(e, c, cells, plainDice(damageOf(s, castAt, c)));
+    // A bolt or a beam is over at once, though the spell goes on; so is what only gets into their heads.
+    const zone = ruleOf(s.name)?.again || ruleOf(s.name)?.gives?.order ? null : placeZone(e, c, s, cells, origin, castAt);
     // Everyone caught by the casting has had their save for this turn already.
     if (zone) for (const t of caught) zone.lastSaved[t.id] = turnStamp(e);
     return;
@@ -562,7 +687,7 @@ function carryOutCast(e           , c           , s           , castAt        , 
 
   if (isHealing(s) || boonFor(s, c)) {
     // Default to whoever most needs it, so a one-click cast is still sensible.
-    const count = targetCountFor(s, castAt);
+    const count = targetCountFor(s, castAt, c);
     const chosen = intent.targetIds?.length
       ? intent.targetIds.map(id => byId(e, id))
       : intent.targetId
@@ -582,7 +707,8 @@ function carryOutCast(e           , c           , s           , castAt        , 
   const ids = intent.targetIds?.length ? intent.targetIds : [intent.targetId ?? c.id];
   const things = ids.map(id => thingById(e, id)).filter(o => o !== undefined);
   const targets = ids.filter(id => !thingById(e, id)).map(id => byId(e, id));
-  for (const obj of things) castAtThing(e, c, s, castAt, obj);
+  // Beams that nobody else was named for all go into the thing.
+  for (const obj of things) for (let n = Math.max(1, targets.length ? 1 : beamsOf(s, castAt, c.level)); n > 0; n--) castAtThing(e, c, s, castAt, obj);
   if (!targets.length) return;
   // A friend steps across without a fight.
   if (s.swaps && targets[0]?.side === c.side) { moveAbout(e, c, s, targets); return; }
@@ -615,7 +741,7 @@ export function healedInArea(
 function validateSpellTargets(
   e           , c           , s           , castAt        , ids          ,
 )                {
-  const max = targetCountFor(s, castAt);
+  const max = targetCountFor(s, castAt, c);
   if (ids.length > max) {
     return `${s.name} can affect at most ${max} creature${max === 1 ? '' : 's'} at this level.`;
   }
@@ -630,7 +756,7 @@ function validateSpellTargets(
     if (need === 'creature' && t.side === c.side) return `${s.name} cannot target an ally.`;
     if (s.range != null && s.range > 0 && t.id !== c.id) {
       const d = creatureDistance(c, t, e.map);
-      if (d > s.range) return `${t.name} is out of range: ${d} ft, range ${s.rangeText}.`;
+      if (d > rangeFor(s, c) ) return `${t.name} is out of range: ${d} ft, range ${rangeFor(s, c)} ft.`;
     }
   }
   return null;
@@ -643,11 +769,16 @@ function validateSpellTargets(
  */
 export function creatureTargetProblem(e           , c           , s           , t           )                {
   if (!c.position || !t.position || t.id === c.id) return null;
+  if (s.only && !touches(s, t)) return `not ${/^[aeiou]/.test(s.only) ? 'an' : 'a'} ${s.only}`;
+  const own = pickProblem(e, c, s, t);
+  if (own !== undefined) return own;
   // The book's Touch is stored as a range of 0, which everywhere else means "nothing to measure".
-  const reach = /^\s*touch/i.test(s.rangeText ?? '') ? 5 : s.range;
+  const reach = /^\s*touch/i.test(s.rangeText ?? '') ? 5 : rangeFor(s, c);
   const d = creatureDistance(c, t, e.map);
   if (reach != null && reach > 0 && d > reach) return `out of range (${d} ft)`;
-  return bodySees(e.map, c        , t        , e.objects) ? null : 'no line of sight';
+  if (!bodySees(e.map, c        , t        , e.objects)) return 'no line of sight';
+  // "A creature you can see". A spell that rolls to hit may still try.
+  return t.side !== c.side && !s.attackRoll && unseenBy(c, t) ? 'cannot be seen' : null;
 }
 
 /**
@@ -664,11 +795,117 @@ export function creatureTargetProblem(e           , c           , s           , 
  * Returns a reason to refuse the cast, or null when the aim is fine.
  */
 export function areaRangeProblem(e           , c           , s           , at       )                {
-  if (!c.position || s.range == null || s.range <= 0) return null;
+  if (!c.position) return null;
+  const later = aimProblem(e, c, s, at);
+  if (later !== undefined) return later;
+  const zone = ruleOf(s.name)?.zone;
+  if (zone?.space && !canStand(e.map, at, { ...c, id: s.name, footprint: zone.space                          , speed: { walk: 30 }, band: 0 }, occupancy(e))) {
+    return `${s.name} needs an empty space ${zone.space * 5} ft across.`;
+  }
+  if (zone?.plants && !zoneCells(e, s, areaCells(e.map, areaOf(s) , at, at)).length) return `${s.name} finds no plants there.`;
+  if (s.range == null || s.range <= 0) return null;
   const d = groundDistance(e.map, c.position, c.footprint, at, 1);
   if (d > s.range) return `${s.name}'s target point is out of range: ${d} ft, range ${s.rangeText}.`;
   if (!bodySees(e.map, c        , { position: at, footprint: 1 }, e.objects)) return `${s.name} has no line of sight to that point.`;
   return null;
+}
+
+/** The squares of an area that the spell marks: only where something grows, for one that works on plants. */
+export function zoneCells(e           , s           , cells          )           {
+  return ruleOf(s.name)?.zone?.plants ? cells.filter(i => TERRAIN[e.map.cells[i]]?.plant) : cells;
+}
+
+/** One spell attack, said in the log. A miss may still do half. */
+function spellAttack(
+  e           , c           , s           , target           , dice              , fx                         ,
+) {
+  const profile = spellProfile(s, c, dice), name = castName(s);
+  sendStriker(e, c, s, target);
+  // A thing strikes from where it stands, and what burns whoever hits from close by does not reach the caster.
+  const from = attackerOf(e, c, s, target), opts = attackOptions(e, from, target, profile);
+  if (from !== c) delete opts.adjacent;
+  const r = resolveAttack(e.rng, c, target, profile, {
+    ...opts,
+    onWouldHit: ({ attackRoll, targetAc }) => shieldReaction(e, c, target, attackRoll, targetAc, profile),
+  });
+  spendMasteryRiders(e, c, target, r.hit);
+  if (r.attackRoll.rolls.length) rolledAttack(e, c, target.side !== c.side);
+  say(e, c, r.hit ? 'attack' : 'miss',
+    r.hit
+      ? `  ${name} hits ${target.name}${r.critical ? ' (critical!)' : ''} for ${r.appliedDamage}. ${target.name}: ${r.targetHpAfter}/${target.maxHp}.`
+      : `  ${name} misses ${target.name} (${r.attackRoll.total} vs AC ${effectiveAc(target, opts.cover)}).`,
+    { roll: r.attackRoll, detail: { target: target.id, damage: r.appliedDamage } });
+  if (!r.hit && !r.imaged && dice.length && (fx?.miss === 'half' || (s.level === 0 && c.features?.potent))) {
+    const { applied } = applyDamage(target, dice.map(d => ({ amount: Math.floor(rollDamage(e.rng, d).total / 2), type: d.type })));
+    say(e, c, 'damage', `  It still catches ${target.name} for ${applied}. ${target.name}: ${target.hp}/${target.maxHp}.`, { detail: { target: target.id, damage: applied } });
+    if (applied > 0) checkConcentration(e, target, applied);
+  }
+  if (r.appliedDamage > 0) checkConcentration(e, target, r.appliedDamage);
+  if (fx?.drains && r.appliedDamage > 1) {
+    const back = heal(e, c, Math.floor(r.appliedDamage / 2));
+    if (back) say(e, c, 'note', `  ${c.name} regains ${back} hit points. ${c.name}: ${c.hp}/${c.maxHp}.`, { detail: { target: c.id, healed: back } });
+  }
+  if (target.hp <= 0) markDown(e, target, c);
+  answerHurt(e, target, c, r.taken ?? 0);
+  return r;
+}
+
+/** Chromatic Orb: two damage dice alike carry it on, as many times as the slot's level, to nobody twice. */
+function leap(e           , c           , s           , castAt        , first           , dice              , fx             )       {
+  const struck = new Set([first.id]);
+  let from = first, r                                        = null;
+  // What their own type adds (Elemental Affinity) is for one roll.
+  const go = (target           ) => spellAttack(e, c, s, target, typedFor(s, c, dice, target, target === first), fx);
+  r = go(first);
+  for (let jumps = 0; jumps < castAt; jumps++) {
+    const rolled = r.hit ? r.damageRolls[0]?.rolls ?? [] : [];
+    if (new Set(rolled).size === rolled.length) return;
+    // The one closest to falling, among the other side within 30 feet.
+    const next = living(e).filter(t => t.side !== c.side && !struck.has(t.id) && t.position
+      && creatureDistance(from, t, e.map) <= 30 && bodySees(e.map, from        , t        , e.objects))
+      .sort((a, b) => a.hp - b.hp)[0];
+    if (!next) return;
+    say(e, c, 'note', `  The orb leaps to ${next.name}.`, { detail: { target: next.id } });
+    struck.add(next.id);
+    from = next;
+    r = go(next);
+  }
+}
+
+/** Ice Knife: hit or miss, everybody by the target saves or takes it. */
+function burst(e           , c           , s           , castAt        , caught             , fx             )       {
+  const b = fx.burst , more = (b.perSlot ?? 0) * Math.max(0, castAt - s.level);
+  say(e, c, 'note', `  ${s.name} bursts.`);
+  saveAndSay(e, c, {
+    ability: 'dex', dc: numbersFor(c, s.name).dc, damage: [{ count: b.count + more, die: b.die, bonus: 0, type: b.type }],
+    onSuccess: 'none', source: c.id, spell: s.name, ...marksOf(markTargets(c, s, caught)),
+  }, caught.filter(t => t.hp > 0), () => 0);
+}
+
+/** Everybody saves, and each result is said. Returns those who failed and still stand. */
+export function saveAndSay(
+  e           , c           , effect            , targets             , shelter                          ,
+)              {
+  const failed              = [];
+  for (const r of resolveSaveEffect(e.rng, effect, targets, shelter)) {
+    const target = byId(e, r.target), rule = effect.spell ? ruleOf(effect.spell) : undefined;
+    // An order with no condition of its own is worth refusing all the same.
+    const order = !r.save.success && !rule?.condition && (rule?.gives?.order || rule?.words) ? [effect.spell ] : [];
+    const saved = legendaryRescue(e, target, order.length ? { ...r, conditionsApplied: [...r.conditionsApplied, ...order] } : r) || r.save.success;
+    const bits = [`${target.name} ${saved ? 'succeeds' : 'fails'}`];
+    if (r.applied) bits.push(`takes ${r.applied}`);
+    if (r.conditionsApplied.length && !saved) bits.push(`is ${r.conditionsApplied.join(' and ')}`);
+    say(e, c, saved ? 'miss' : 'damage',
+      `  ${bits.join(', ')} (${r.save.spared ? 'spared' : r.save.automatic ? 'auto-fail' : r.save.roll.total} vs DC ${effect.dc}). `
+      + `${target.name}: ${target.hp}/${target.maxHp}.`,
+      { roll: r.save.automatic ? undefined : r.save.roll, detail: { target: target.id, damage: r.applied } });
+    if (r.applied > 0) checkConcentration(e, target, r.applied);
+    if (target.hp <= 0) markDown(e, target, c);
+    else if (!saved) failed.push(target);
+    if (target.side !== c.side) feed(e, c, 'forcedSave');
+    answerHurt(e, target, c, r.applied);
+  }
+  return failed;
 }
 
 /**
@@ -698,10 +935,24 @@ function moveAbout(e           , c           , s           , failed             
   }
 }
 
+/** Whom a beam is for once the one it was meant for is down: another of those named, or the enemy nearest to falling. */
+function nextFor(e           , c           , s           , named             )                        {
+  const open = (t           )          => t.hp > 0 && Boolean(t.position) && C.canTarget(c, t) && !creatureTargetProblem(e, c, s, t);
+  return named.find(open) ?? living(e).filter(t => t.side !== c.side && open(t) && !C.has(t, 'unconscious')).sort((a, b) => a.hp - b.hp)[0];
+}
+
+/** A hit that pushes: Large or smaller, straight away from the caster, and over an edge if there is one. */
+function driveBack(e           , c           , t           , feet        , name        )       {
+  if (t.hp <= 0 || !t.position || !c.position || tooBig(t)) return;
+  const { moved, fell } = thrown(e, c, c.position, t, feet);
+  if (moved) say(e, c, 'note', `  ${name}: ${t.name} is driven back ${moved} feet${fell ? ' and over the edge' : ''}.`, { detail: { target: t.id, shoved: moved } });
+}
+
 function resolveSpellOnTargets(
   e           , c           , s           , castAt        , targets             , middle        ,
 )       {
   if (!targets.length) { say(e, c, 'note', '  It catches nobody.'); return; }
+  if (!ruleOf(s.name)?.burst) s = markTargets(c, s, targets);
 
   // Some spells print damage that only lands under conditions this build does
   // not model -- Web's webs catching fire, Hex's rider on a later attack. The
@@ -718,8 +969,9 @@ function resolveSpellOnTargets(
     for (const d of healingFor(s, castAt, c)) {
       for (const target of targets) {
         const roll = rollDamage(e.rng, { count: d.count, die: d.die, bonus: d.bonus });
+        const most = givesAny(target, 'maxHealing') ? d.count * d.die + d.bonus : roll.total;
         const more = c.features?.lifegiver && !s.art && castAt > 0 ? 2 + castAt : 0;
-        const gained = heal(e, target, roll.total + more);
+        const gained = heal(e, target, most + more);
         say(e, c, 'damage',
           `  ${target.name} regains ${gained} hit points. ${target.name}: ${target.hp}/${target.maxHp}.`,
           { roll, detail: { target: target.id, healed: gained } });
@@ -732,6 +984,8 @@ function resolveSpellOnTargets(
     return;
   }
 
+  // Sanctuary, against what takes no attack roll. An area is not stopped by it.
+  if (!areaOf(s) && !s.attackRoll) targets = pastWards(e, c, targets);
   // A save spell.
   const effect = saveEffectFor(s, c, castAt);
   if (effect?.sure) {
@@ -746,22 +1000,10 @@ function resolveSpellOnTargets(
   if (effect) {
     const shape = areaOf(s)?.shape, source = middle && shape !== 'cone' && shape !== 'line' ? middle : sightCell(c);
     if (s.level === 0 && c.features?.potent) effect.onSuccess = 'half';
-    const failed              = [];
-    for (const r of resolveSaveEffect(e.rng, effect, targets, t => shelterFrom(e, source, t, s.name))) {
-      const target = byId(e, r.target);
-      const saved = legendaryRescue(e, target, r) || r.save.success;
-      const bits = [`${target.name} ${saved ? 'succeeds' : 'fails'}`];
-      if (r.applied) bits.push(`takes ${r.applied}`);
-      if (r.conditionsApplied.length && !saved) bits.push(`is ${r.conditionsApplied.join(' and ')}`);
-      say(e, c, saved ? 'miss' : 'damage',
-        `  ${bits.join(', ')} (${r.save.automatic ? 'auto-fail' : r.save.roll.total} vs DC ${effect.dc}). `
-        + `${target.name}: ${target.hp}/${target.maxHp}.`,
-        { roll: r.save.automatic ? undefined : r.save.roll, detail: { target: target.id, damage: r.applied } });
-      if (r.applied > 0) checkConcentration(e, target, r.applied);
-      if (target.hp <= 0) markDown(e, target);
-      else if (!saved) failed.push(target);
-      if (c.concentration) c.concentration.targets.push(target.id);
-    }
+    const failed = saveAndSay(e, c, effect, targets, t => shelterFrom(e, source, t, s.name));
+    if (c.concentration) c.concentration.targets.push(...targets.map(t => t.id));
+    if (ruleOf(s.name)?.follows === 'fail') for (const t of failed) follow(e, c, t, s, castAt);
+    spare(c, s, targets.filter(t => t.hp > 0 && !failed.includes(t)));
     moveAbout(e, c, s, failed, middle);
     return;
   }
@@ -781,52 +1023,55 @@ function resolveSpellOnTargets(
     return;
   }
 
+  // A weapon swung with a spell is a weapon attack, with all that comes with one.
+  if (ruleOf(s.name)?.swings) {
+    for (const target of targets) {
+      const p = swingAt(e, c, s, target);
+      if (p) strike(e, c, target, p, p.name ?? s.name);
+    }
+    return;
+  }
+
   // A spell attack.
   if (s.attackRoll) {
-    const dice = dealsItsOwnDamage(s) ? damageFor(s, castAt, c.level ?? 1) : [];
-    for (const target of targets) {
-      const profile = {
-        name: s.name,
-        attackType: (s.range && s.range > 5 ? 'ranged' : 'melee')                      ,
-        toHit: numbersFor(c, s.name).toHit,
-        reach: 5, range: s.range, longRange: s.range,
-        damage: dice, extra: [],
-      };
-      const r = resolveAttack(e.rng, c, target, profile, {
-        ...attackOptions(e, c, target, profile),
-        onWouldHit: ({ attackRoll, targetAc }) => shieldReaction(e, c, target, attackRoll, targetAc, profile),
-      });
-      spendMasteryRiders(e, c, target);
-      say(e, c, r.hit ? 'attack' : 'miss',
-        r.hit
-          ? `  ${s.name} hits ${target.name}${r.critical ? ' (critical!)' : ''} for ${r.appliedDamage}. ${target.name}: ${r.targetHpAfter}/${target.maxHp}.`
-          : `  ${s.name} misses ${target.name} (${r.attackRoll.total} vs AC ${target.ac}).`,
-        { roll: r.attackRoll, detail: { target: target.id, damage: r.appliedDamage } });
-      if (!r.hit && s.level === 0 && c.features?.potent && dice.length) {
-        const { applied } = applyDamage(target, dice.map(d => ({ amount: Math.floor(rollDamage(e.rng, d).total / 2), type: d.type })));
-        say(e, c, 'damage', `  It still catches ${target.name} for ${applied}. ${target.name}: ${target.hp}/${target.maxHp}.`, { detail: { target: target.id, damage: applied } });
-        if (applied > 0) checkConcentration(e, target, applied);
-      }
-      if (r.appliedDamage > 0) checkConcentration(e, target, r.appliedDamage);
-      if (target.hp <= 0) markDown(e, target);
+    const all = dealsItsOwnDamage(s) ? damageOf(s, castAt, c) : [], plain = damageFor(s, castAt, c.level ?? 1);
+    const fx = ruleOf(s.name), beams = beamsOf(s, castAt, c.level), push = s.still ? 0 : honedFor(s, c).push;
+    // Beams go round those named, one each and then again.
+    const aims = beams ? Array.from({ length: beams }, (_, i) => targets[i % targets.length]) : targets;
+    for (const [i, aim] of aims.entries()) {
+      // One that was for somebody who has fallen by now goes on to the next.
+      const target = beams && aim.hp <= 0 ? nextFor(e, c, s, targets) : aim;
+      if (!target) break;
+      // Empowered Evocation is on one damage roll, and not on each.
+      const dice = i > 0 && s.level > 0 && all.length ? plain : all;
+      if (fx?.leaps) { leap(e, c, s, castAt, target, dice, fx); continue; }
+      // Who is by the target is settled where it stands, before anybody falls.
+      const by = fx?.burst ? living(e).filter(t => t.position && (t === target || creatureDistance(target, t, e.map) <= fx.burst .feet)) : [];
+      const r = spellAttack(e, c, s, target, fx?.chooses ? typedFor(s, c, dice, target) : dice, fx);
+      if (fx?.follows === 'hit' && r.hit) follow(e, c, target, s, castAt);
+      if (fx?.burst) burst(e, c, s, castAt, by, fx);
+      if (push && r.hit) driveBack(e, c, target, push, s.name);
     }
     return;
   }
 
   // Damage with no save and no attack roll: Magic Missile and friends.
-  const dice = dealsItsOwnDamage(s) ? damageFor(s, castAt, c.level ?? 1) : [];
+  const dice = dealsItsOwnDamage(s) ? damageOf(s, castAt, c) : [];
   if (dice.length) {
     for (const target of targets) {
       const packets = dice.map(d => ({
-        amount: rollDamage(e.rng, { count: d.count, die: d.die, bonus: d.bonus }).total,
+        amount: rollDamage(e.rng, d).total,
         type: d.type,
       }));
-      const { applied } = applyDamage(target, packets);
+      shave(packets, atTable()?.damage(c, target, packets.reduce((n, p) => n + p.amount, 0)) ?? 0);
+      const { applied, taken } = applyDamage(target, packets);
       say(e, c, 'damage',
-        `  ${s.name} strikes ${target.name} for ${applied}. ${target.name}: ${target.hp}/${target.maxHp}.`,
+        `  ${castName(s)} strikes ${target.name} for ${applied}. ${target.name}: ${target.hp}/${target.maxHp}.`,
         { detail: { target: target.id, damage: applied } });
       if (applied > 0) checkConcentration(e, target, applied);
-      if (target.hp <= 0) markDown(e, target);
+      if (target.hp <= 0) markDown(e, target, c);
+      else if (ruleOf(s.name)?.follows === 'hit') follow(e, c, target, s, castAt);
+      answerHurt(e, target, c, taken);
     }
     return;
   }

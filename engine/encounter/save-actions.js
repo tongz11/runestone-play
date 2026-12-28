@@ -2,13 +2,16 @@
 // Owns picking the targets (single, multiple, or an aimed area) and resolving
 // the save against them; `legendaryRescue` and `checkConcentration` are
 // shared.ts's job, called here the same way spellcasting.ts calls them.
-import { areaCells, creaturesIn, resolveSaveEffect } from '../saves.js?v=my4ofzn0';
+import { dropWard } from '../attack.js?v=my7rbcfw';
+import { damageLessOf, typeOf } from '../effects.js?v=my7rbcfw';
+import { areaCells, creaturesIn, resolveSaveEffect } from '../saves.js?v=my7rbcfw';
                                               
-import { bodySees, creatureDistance, sightCell } from '../grid.js?v=my4ofzn0';
+import { bodySees, creatureDistance, sightCell } from '../grid.js?v=my7rbcfw';
                                        
                                                                      
-import { byId, checkConcentration, legendaryRescue, living, markDown, say, shelterFrom } from './shared.js?v=my4ofzn0';
-import { batterObjects } from './blasts.js?v=my4ofzn0';
+import { byId, checkConcentration, legendaryRescue, living, markDown, say, shelterFrom } from './shared.js?v=my7rbcfw';
+import { batterObjects } from './blasts.js?v=my7rbcfw';
+import { answerHurt } from './strike-back.js?v=my7rbcfw';
                                                          
 
 /**
@@ -32,6 +35,7 @@ export function doSaveAction(e           , c           , intent                 
     return;
   }
 
+  dropWard(c);
   if (action.type === 'action') e.turn.actionUsed = true;
   if (action.type === 'bonus_action') e.turn.bonusUsed = true;
   if (action.uses?.kind === 'recharge') action.available = false;
@@ -53,6 +57,8 @@ export function doSaveAction(e           , c           , intent                 
     conditions: (action.onFail?.conditions ?? []).map(name => ({ name })),
     onSuccess: action.onSuccess?.effect === 'none' ? 'none' : 'half',
     source: c.id,
+    sourceType: typeOf(c),
+    less: damageLessOf(c, false),
   };
 
   say(e, c, 'attack', `${c.name} uses ${action.name}`
@@ -71,7 +77,8 @@ export function doSaveAction(e           , c           , intent                 
       { roll: r.save.automatic ? undefined : r.save.roll, detail: { target: target.id, damage: r.applied } });
 
     if (r.applied > 0) checkConcentration(e, target, r.applied);
-    if (target.hp <= 0) markDown(e, target);
+    if (target.hp <= 0) markDown(e, target, c);
+    answerHurt(e, target, c, r.applied);
   }
   batter();
 

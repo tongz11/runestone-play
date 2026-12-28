@@ -1,7 +1,7 @@
 // Sprite lookup (D23). Resolution lives in the engine rather than the renderer,
 // so every front end -- the DOM grid today, a canvas later -- resolves art the
 // same way and the fallback chain exists in exactly one place.
-import { art } from './content.js?v=my4ofzn0';
+import { art } from './content.js?v=my7rbcfw';
                                              
                                             
 
@@ -23,7 +23,7 @@ import { art } from './content.js?v=my4ofzn0';
  * here means both callers agree rather than each guessing.
  */
 export function typeKeyFor(c           , monsterType         )                     {
-  if (c.side === 'party') return monsterType ?? 'humanoid';
+  if ((c.own ?? c.side) === 'party') return monsterType ?? 'humanoid';
   return monsterType;
 }
 
@@ -65,6 +65,16 @@ export function spriteFor(c           , typeKey         )                   {
     if (sheet) return { key, sheet, via };
   }
   return null;
+}
+
+/**
+ * A picture for the shape of a beast nobody has drawn: one of its own kind ("Giant Wolf Spider"
+ * is some spider), or else a wolf of its size, before the giant any Large creature falls back to.
+ */
+export function beastSprite(shape                               , footprint        )                   {
+  const sheets = art()?.sheets ?? {}, kind = shape.name.toLowerCase().split(' ').at(-1) ;
+  const key = [shape.key, ...Object.keys(sheets).filter(k => k.endsWith(`-${kind}`)), footprint > 1 ? 'srd-2024_dire-wolf' : '', 'type:beast'].find(k => sheets[k]);
+  return key ? { key, sheet: sheets[key], via: key === shape.key ? 'exact' : 'type' } : null;
 }
 
 /** Frames available for a state, falling back to idle (D23). */

@@ -11,13 +11,14 @@
 // (`saveDc`, set by `resolveSaveEffect`) before anything here existed. If a
 // condition carries no DC, there is nothing to roll against and this build
 // does not invent one (D9): it is skipped rather than offered.
-import { rollD20 } from '../dice.js?v=my4ofzn0';
-import * as C from '../conditions.js?v=my4ofzn0';
+import * as C from '../conditions.js?v=my7rbcfw';
                                                         
-import { abilityCheckBonus } from '../combatant.js?v=my4ofzn0';
-import { spellData } from '../spells.js?v=my4ofzn0';
+import { spellData } from '../spells.js?v=my7rbcfw';
+import { atTable } from '../reacts.js?v=my7rbcfw';
                                                                      
-import { say } from './shared.js?v=my4ofzn0';
+import { dropConcentrationEffects, say } from './shared.js?v=my7rbcfw';
+import { ruleOf } from '../effects.js?v=my7rbcfw';
+import { checkRoll, quickThinking } from './checks.js?v=my7rbcfw';
                                                  
 
 /** Conditions this build knows how to try to break free of. */
@@ -75,14 +76,12 @@ export function doEscape(e           , c           , condition               )  
   e.turn.actionUsed = true;
 
   const abilities = escapeAbilities(cond);
-  const bias = C.checkBias(c);
-  const mode = bias.advantage === bias.disadvantage ? 'normal' : bias.advantage ? 'advantage' : 'disadvantage';
   const attempts = abilities.map(ability => {
-    const bonus = abilityCheckBonus(c, ability, SKILL_FOR[ability]) + bias.penalty;
-    const modifiers = [{ source: LABEL_FOR[ability], value: bonus }];
-    return { ability, roll: rollD20(e.rng, modifiers, mode) };
+    return { ability, roll: checkRoll(e, c, ability, SKILL_FOR[ability]) };
   });
   const best = attempts.reduce((a, b) => (b.roll.total > a.roll.total ? b : a));
+  best.roll = quickThinking(e, c, best.roll, cond.saveDc);
+  best.roll = atTable()?.test(c, best.roll, { kind: 'check', passes: r => r.total >= cond.saveDc , need: cond.saveDc }) ?? best.roll;
   const success = best.roll.total >= cond.saveDc;
   const rolledBoth = attempts.length > 1
     ? ` (also rolled ${attempts.filter(a => a !== best).map(a => `${LABEL_FOR[a.ability]} ${a.roll.total}`).join(', ')})`
@@ -91,6 +90,12 @@ export function doEscape(e           , c           , condition               )  
   const name = condition === 'restrained' ? 'Restrained' : 'Grappled';
   if (success) {
     C.remove(c, condition);
+    // Breaking out of Ensnaring Strike's vines ends the spell.
+    const caster = cond.spell && ruleOf(cond.spell)?.escapes && e.combatants.find(x => x.id === cond.source);
+    if (caster) {
+      if (caster.concentration?.spell === cond.spell) caster.concentration = null;
+      dropConcentrationEffects(e, caster, cond.spell );
+    }
     say(e, c, 'note',
       `${c.name} escapes ${name} with a ${LABEL_FOR[best.ability]} check: ${best.roll.total} vs DC ${cond.saveDc}${rolledBoth}.`,
       { roll: best.roll, detail: { escape: true, condition, success: true } });

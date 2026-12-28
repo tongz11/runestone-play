@@ -5,7 +5,11 @@
 // lets the same engine run under Node, in a browser, and in D18's Web Worker:
 // only the two small adapters -- load-node.ts and load-web.ts -- know how bytes
 // arrive.
-import { checkCampaignContent } from './campaign-content.js?v=my4ofzn0';
+import { checkCampaignContent } from './campaign-content.js?v=my7rbcfw';
+import { packProblems,           } from './packs.js?v=my7rbcfw';
+import { effectProblems,                  } from './effects.js?v=my7rbcfw';
+import { withLater } from './again.js?v=my7rbcfw';
+import { withForms } from './forms.js?v=my7rbcfw';
                                                                                     
                                                
                                                                                    
@@ -85,6 +89,10 @@ import { checkCampaignContent } from './campaign-content.js?v=my4ofzn0';
                                                                                                                   
                              
                                
+                                                               
+                 
+                                                                                      
+                                        
                                                                                  
                     
  
@@ -147,6 +155,8 @@ import { checkCampaignContent } from './campaign-content.js?v=my4ofzn0';
  
 
 let installed                 = null;
+/** Every pack on this device, the open rules first; and the character options as the bundle has them. */
+let shelf         = [], plainOptions     , using = '';
 
 /** Drop the installed bundle so an adapter can load it again (D35). */
 export function uninstall()       { installed = null; }
@@ -157,13 +167,60 @@ export function install(bundle               )       {
     throw new Error(`engine bundle schemaVersion ${bundle.index.schemaVersion} is not supported`);
   }
   checkCampaignContent(bundle);
+  const spells = new Set([...bundle.spells, ...(bundle.campaign?.arts ?? [])].map(s => s.name));
+  for (const p of bundle.packs ?? []) {
+    const wrong = packProblems(p, name => spells.has(name));
+    if (wrong.length) throw new Error(`pack ${JSON.stringify(p?.name)}: ${wrong.join(' ')}`);
+  }
+  const amiss = effectProblems(bundle.effects ?? {}, name => spells.has(name) || Boolean(bundle.effects [name].laterUse));
+  if (amiss.length) throw new Error(`effects.json: ${amiss.join(' ')}`);
+  const later = withLater([...bundle.spells, ...(bundle.campaign?.arts ?? [])], bundle.effects ?? {});
+  shelf = withForms(bundle.packs ?? [], bundle.monsters);
+  plainOptions = bundle.characterOptions;
   installed = {
     ...bundle,
+    effects: later.effects,
     byMonsterKey: new Map(bundle.monsters.map(m => [m.key, m])),
     byMonsterName: new Map(bundle.monsters.map(m => [m.name.toLowerCase(), m])),
-    bySpellName: new Map([...bundle.spells, ...(bundle.campaign?.arts ?? [])].map(s => [s.name.toLowerCase(), s])),
+    bySpellName: new Map(later.spells.map(s => [s.name.toLowerCase(), s])),
     byItemKey: new Map([...bundle.equipment.weapons, ...bundle.equipment.armor].map(i => [i.key, i])),
   };
+  using = '';
+  if (bundle.packs) usePacks([]);
+}
+
+/** The packs there are here, in use or not. The first is the open rules. */
+export const packsHere = ()                  => shelf;
+
+/**
+ * Which packs count from now on (D129): the open rules always do, and of the others those that are named and are here.
+ * A campaign is played with the ones it was begun with, so this is asked again whenever what is being played changes.
+ */
+export function usePacks(keys                   )       {
+  const c = content(), on = shelf.filter((p, i) => !i || keys.includes(p.key)), now = on.map(p => p.key).join();
+  if (now === using) return;
+  using = now;
+  c.packs = on;
+  if (plainOptions) c.characterOptions = { ...plainOptions, classes: Object.fromEntries(Object.entries     (plainOptions.classes).map(([k, cls]) => [k, withSubclasses(cls, on)])) };
+}
+
+/** A class with the subclasses of the packs in use after its own. */
+function withSubclasses(cls     , packs        )      {
+  const more = packs.flatMap(p => p.features.filter(f => f.subclass && f.class === cls.name).map(f => ({ key: `${p.key}:${f.subclass}`, name: f.subclass, alwaysPrepared: null })));
+  const names = new Set(cls.subclasses.map((s     ) => s.name)), fresh = more.filter(s => !names.has(s.name) && Boolean(names.add(s.name)));
+  return fresh.length ? { ...cls, subclasses: [...cls.subclasses, ...fresh] } : cls;
+}
+
+/** Put a pack on this device's shelf, in place of one with the same key; or take one off it. What is in use is asked for again after. */
+export function shelve(pack      )       {
+  if (shelf[0]?.key === pack.key) throw new Error('the open rules cannot be replaced');
+  const [one] = withForms([pack], content().monsters), at = shelf.findIndex(p => p.key === pack.key);
+  shelf = at < 0 ? [...shelf, one] : shelf.map((p, i) => (i === at ? one : p));
+  using = '';
+}
+export function unshelve(key        )       {
+  shelf = shelf.filter((p, i) => !i || p.key !== key);
+  using = '';
 }
 
 export const isInstalled = ()          => installed !== null;

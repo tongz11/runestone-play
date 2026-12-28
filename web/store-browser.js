@@ -4,18 +4,13 @@
 // private browsing, a full quota or a disabled store must not crash the
 // page), and every read falls back to something playable when storage or the
 // network comes back empty.
-import { content, install, uninstall } from '../engine/content.js?v=my4ofzn0';
-import { deriveCharacter } from '../engine/character.js?v=my4ofzn0';
+import { content, install, uninstall } from '../engine/content.js?v=my7rbcfw';
+import { deriveCharacter } from '../engine/character.js?v=my7rbcfw';
+import { getJson } from '../engine/load-web.js?v=my7rbcfw';
                                                                  
 
 const NS = 'sim-web';
 const PARTY_KEY = `${NS}:party`;
-
-async function getJson(url        )               {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`could not load ${url}: HTTP ${res.status}`);
-  return res.json();
-}
 
 function readOverlay()                   {
   try {

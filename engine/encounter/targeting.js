@@ -3,22 +3,29 @@
 // and safe for `preview()` to call. Owns `attackOptions`, the one function
 // that turns distance, cover, conditions and mastery riders into advantage/
 // disadvantage -- `preview` and every attack-resolution site route through it.
-import * as C from '../conditions.js?v=my4ofzn0';
+import * as C from '../conditions.js?v=my7rbcfw';
 import {
   CELL_FEET, HIGH_GROUND_BONUS, HIGH_GROUND_LEVELS, bodyCover, bodySees, canStopAt, costMap, creatureDistance,
   TERRAIN, groundDistance, groundLevel, occupancyOf, sightCell, speedOf, xy,
-} from '../grid.js?v=my4ofzn0';
+} from '../grid.js?v=my7rbcfw';
                                                              
                                                          
-                                                                               
-import { boonDice } from '../spells.js?v=my4ofzn0';
-import { escapableConditions } from './escape.js?v=my4ofzn0';
-import { canGiveUpAttack, shoveProblem } from './unarmed.js?v=my4ofzn0';
+                                          
+                                                                   
+import { boonDice } from '../spells.js?v=my7rbcfw';
+import { escapableConditions } from './escape.js?v=my7rbcfw';
+import { canGiveUpAttack, shoveProblem } from './unarmed.js?v=my7rbcfw';
 import {
-  byId, hasVex, isSapped, living, objectAsCombatant,
-} from './shared.js?v=my4ofzn0';
-import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=my4ofzn0';
-import { lights } from './blasts.js?v=my4ofzn0';
+  behindWall, byId, hasVex, isSapped, living, objectAsCombatant,
+} from './shared.js?v=my7rbcfw';
+import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=my7rbcfw';
+import { lights } from './blasts.js?v=my7rbcfw';
+import { hardToCatch, trueEyes, typeOf } from '../effects.js?v=my7rbcfw';
+import { crosses } from './walls.js?v=my7rbcfw';
+import { followsUp, guardOf } from './strike-back.js?v=my7rbcfw';
+import { markDice } from './marks.js?v=my7rbcfw';
+import { zoneDice } from './zone-effects.js?v=my7rbcfw';
+import { asTaken, blowDice, blowOf, firstHits } from './stances.js?v=my7rbcfw';
                                                          
 
 export function occupancy(e           )            {
@@ -54,11 +61,11 @@ export function coverFor(e           , attacker           , target           )  
   if (!attacker.position || !target.position) return 'none';
   const occ = occupancy(e);
   // The attacker and target occupy their own cells; only what is between counts.
-  return bodyCover(e.map, attacker        , target        , occ, e.objects)         ;
+  return behindWall(e, sightCell(attacker), target, bodyCover(e.map, attacker        , target        , occ, e.objects))         ;
 }
 
 /** Ranged attacks have disadvantage beyond normal range and while threatened. */
-export function attackOptions(e           , attacker           , target           , p               )                {
+export function attackOptions(e           , attacker           , target           , p               , leaving = false)                {
   const cover = coverFor(e, attacker, target);
   let disadvantage = false;
   let advantage = false;
@@ -86,7 +93,9 @@ export function attackOptions(e           , attacker           , target         
 
   // Conditions on either side (§8.4): Blinded, Prone, Restrained, Frightened
   // and the rest all bend the roll, and the rules live in conditions.ts.
-  const bias = C.attackBias(attacker, target, creatureDistance(attacker, target, e.map));
+  // What they choose with this very attack counts for it (D129).
+  const taken = asTaken(e, attacker, p);
+  const bias = C.attackBias(taken, target, creatureDistance(attacker, target, e.map), p);
   if (bias.advantage) advantage = true;
   if (bias.disadvantage) disadvantage = true;
   reasons.push(...bias.reasons);
@@ -108,10 +117,21 @@ export function attackOptions(e           , attacker           , target         
   if (hasVex(e, attacker, target)) { advantage = true; reasons.push('Vex against the target'); }
   if (isSapped(e, attacker)) { disadvantage = true; reasons.push('attacker is Sapped'); }
 
+  const guard = guardOf(e, attacker, target) ?? (leaving ? hardToCatch(target) : null);
+  if (guard) { disadvantage = true; reasons.push(`target: ${guard}`); }
+
   if (e.turn.aimed && e.turn.id === attacker.id) { advantage = true; reasons.push('Steady Aim'); }
 
-  const sneak = sneakDice(e, attacker, target, p, advantage, disadvantage);
-  if (sneak) reasons.push(`Sneak Attack: +${sneak.count}d${sneak.die}`);
+  const blow = blowOf(e, attacker, p, disadvantage);
+  if (blow) {
+    if (advantage) reasons.push(`${blow.of}: no Advantage`);
+    advantage = false;
+  }
+
+  const extra = [savageThrow(e, attacker, p), sneakDice(e, attacker, target, p, advantage, disadvantage), strikeDice(e, attacker, p), ...firstHits(e, taken, target, p), blow && blowDice(attacker, p, blow), ...markDice(attacker, target), ...zoneDice(e, attacker, target)].filter(x => x !== null);
+  for (const x of extra) reasons.push(x.twice ? `${x.name}: the better of two damage rolls` : `${x.name}: +${x.count}d${x.die}`);
+  // The second of two light weapons hits without the arm behind it, unless they fight that way (D128).
+  const weak = !p.by && e.turn.id === attacker.id && e.turn.lightSwing && e.turn.attacksRemaining === 1 && !attacker.features?.pairs && !followsUp(e, attacker, target, p);
 
   const modifiers = bias.penalty ? [{ source: 'Exhaustion', value: bias.penalty }] : [];
   if (hasHighGround(e.map, attacker, target, p)) {
@@ -121,8 +141,11 @@ export function attackOptions(e           , attacker           , target         
   return {
     cover, advantage, disadvantage, modifiers: modifiers.length ? modifiers : undefined,
     autoCrit: bias.autoCrit,
-    ...(sneak ? { extra: [sneak] } : {}),
+    ...(extra.length ? { extra } : {}),
+    ...(blow ? { blow } : {}),
+    ...(weak && (p.abilityMod ?? 0) > 0 ? { less: p.abilityMod } : {}),
     bonusDice: boonDice(attacker, 'attack'),
+    ...(canReachInMelee(attacker, target, CELL_FEET, e.map) ? { adjacent: true } : {}),
     reasons,
   };
 }
@@ -134,10 +157,24 @@ export const sneakKey = (c           )         => `sneak/${c.id}`;
  * Sneak Attack (D112): a Finesse or ranged weapon, and either Advantage or a
  * friend standing by the target who can act. Disadvantage rules it out.
  */
-export function sneakDice(e           , c           , target           , p               , advantage         , disadvantage         )                    {
+export function sneakDice(e           , c           , target           , p               , advantage         , disadvantage         )               {
   if (!c.features?.sneak || !p.sneaky || disadvantage || e.turn.fired?.includes(sneakKey(c))) return null;
   const flanked = ()          => living(e).some(x => x.side === c.side && x.id !== c.id && x.position && target.position && C.canAct(x) && creatureDistance(x, target, e.map) <= CELL_FEET);
-  return advantage || flanked() ? { count: c.features.sneak, die: 6, bonus: 0, type: p.damage[0].type } : null;
+  return advantage || flanked() ? { name: 'Sneak Attack', key: sneakKey(c), count: Math.max(0, c.features.sneak - (p.tricks?.length ?? 0)), die: 6, bonus: 0, type: p.damage[0].type } : null;
+}
+
+/** Savage Attacker: the first hit of a turn with a weapon that throws dice, and nobody's hands are one. */
+function savageThrow(e           , c           , p               )               {
+  const key = `savage/${c.id}`;
+  if (!c.features?.savage || p.abilityMod === undefined || p.unarmed || !p.damage[0]?.count || e.turn.fired?.includes(key)) return null;
+  return { name: 'Savage Attacker', key, twice: true, count: 0, die: 1, bonus: 0, type: p.damage[0].type };
+}
+
+/** A cleric's Divine Strike (D128): once on each of their own turns, with a weapon. */
+function strikeDice(e           , c           , p               )               {
+  const key = `strike/${c.id}`;
+  if (!c.features?.strikes || p.abilityMod === undefined || e.turn.id !== c.id || e.turn.fired?.includes(key)) return null;
+  return { name: 'Divine Strike', key, count: c.features.strikes, die: 8, bonus: 0, type: 'radiant' };
 }
 
 const brackens = new WeakMap                        ();
@@ -156,15 +193,19 @@ function brackenOf(m           )              {
  * leaves the smoke worth nothing. Here it is only ever a hindrance (D102, a
  * house rule): the shot is at Disadvantage, whichever side of the cloud it is from.
  */
-export function smokeBetween(e           , a           , b           )                                         {
-  const smoke = e.zones.filter(z => z.obscures), bracken = brackenOf(e.map);
+export function smokeBetween(e           , a           , b           )                {
+  let smoke = e.zones.filter(z => z.obscures);
+  const bracken = brackenOf(e.map);
   if ((!smoke.length && !bracken.size) || !a.position || !b.position || creatureDistance(a, b, e.map) <= CELL_FEET) return null;
+  // Eyes that see in magical darkness, as far as they do (Devil's Sight).
+  const sees = Math.max(trueEyes(a), ...(a.traits ?? []).map(t => t.sees?.dark ?? 0));
+  if (sees && creatureDistance(a, b, e.map) <= sees) smoke = smoke.filter(z => !z.dark);
   const hidden = new Set(smoke.flatMap(z => z.cells));
   const from = sightCell(a), to = sightCell(b);
   const steps = 2 * Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) || 1;
   for (let i = 0; i <= steps; i++) {
     const x = Math.round(from.x + (to.x - from.x) * i / steps), y = Math.round(from.y + (to.y - from.y) * i / steps);
-    if (hidden.has(y * e.map.width + x)) return 'smoke or fog';
+    if (hidden.has(y * e.map.width + x)) return smoke.find(z => z.wall && z.cells.includes(y * e.map.width + x))?.spell ?? 'smoke or fog';
     if (bracken.has(y * e.map.width + x)) return 'tall bracken';
   }
   return null;
@@ -191,7 +232,7 @@ export function getLegalActions(e           , id        )                {
   const out                = [];
   if (c.hp <= 0 || e.over || e.turn.id !== id) return out;
 
-  const midAttack = e.turn.attacksRemaining > 0;
+  const midAttack = e.turn.attacksRemaining > 0, spent = e.turn.actionUsed && !e.turn.extra;
 
   for (const action of c.actions) {
     if (action.kind === 'prose') {
@@ -209,11 +250,11 @@ export function getLegalActions(e           , id        )                {
     for (const target of living(e).filter(t => t.side !== c.side)) {
       for (const [i, p] of (action.attacks ?? []).entries()) {
         const ok = inRange(e, c, target, p);
-        if (!ok.can && !midAttack && e.turn.actionUsed) continue;
+        if (!ok.can && !midAttack && spent) continue;
         out.push({
           intent: { type: 'attack', targetId: target.id, actionName: action.name, profileIndex: i },
           label: `${action.name} → ${target.name}`,
-          enabled: ok.can && (midAttack || !e.turn.actionUsed),
+          enabled: ok.can && (midAttack || !spent || followsUp(e, c, target, p)),
           reason: ok.can ? undefined : ok.why,
         });
       }
@@ -227,11 +268,11 @@ export function getLegalActions(e           , id        )                {
       for (const [i, p] of (action.attacks ?? []).entries()) {
         if (obj.hp == null && !lights([...p.damage, ...p.extra])) continue;   // straw only burns (D120)
         const ok = inRange(e, c, phantom, p);
-        if (!ok.can && !midAttack && e.turn.actionUsed) continue;
+        if (!ok.can && !midAttack && spent) continue;
         out.push({
           intent: { type: 'attack', targetId: obj.id, actionName: action.name, profileIndex: i },
           label: `${action.name} → ${obj.name}`,
-          enabled: ok.can && (midAttack || !e.turn.actionUsed),
+          enabled: ok.can && (midAttack || !spent),
           reason: ok.can ? undefined : ok.why,
         });
       }
@@ -322,6 +363,9 @@ export function inRange(
   if (!bodySees(e.map, attacker        , target        , e.objects)) {
     return { can: false, why: 'no line of sight' };
   }
+  // "Arrows, bolts, and other ordinary projectiles"; a giant's boulder is none, and a spell is none.
+  const wind = !p.magic && d > (p.reach ?? CELL_FEET) && typeOf(attacker) !== 'giant' && e.zones.find(z => z.turnsShots && crosses(e.map, sightCell(attacker), sightCell(target), z.cells));
+  if (wind) return { can: false, why: `${wind.spell} turns it aside` };
   return { can: true };
 }
 

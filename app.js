@@ -32,6 +32,8 @@ const state = {
   aoeLayer: null,
   /** Areas already fetched for the spell being aimed, keyed by cell index. */
   aimCache: new Map(),
+  /** A wall being drawn: its corners, or the middle of a closed one, and which side is which. */
+  wall: { path: [], ring: false, flip: false },
   /** The ground-seal overlay, and when each creature's seal first appeared. */
   fxLayer: null,
   sealStart: new Map(),
@@ -41,6 +43,19 @@ const state = {
   /** Who acted last, so a kill can be attributed to whoever landed it. */
   lastActorId: null,
   aimCaught: [],
+  aimMarks: new Map(),       // of those, who is spared and who saves at Disadvantage
+  alters: [],                // the ways the aimed spell is altered, by name, and whether they are shown
+  altersOpen: false,
+  /** The word picked for a spell that has a list of them (Command). */
+  word: null,
+  wordsOpen: false,
+  /** Beams that could push, asked not to. */
+  still: false,
+  /** Hit points asked of a pool (Lay On Hands): null is as many as are of use. And whether to end a condition with it. */
+  amount: null,
+  lifts: false,
+  /** The attack to go back to once a spell on the blow just landed is cast, or let go. */
+  resume: null,
   /** What the area being aimed would set off, by id (D120). */
   aimThings: [],
   aimSeq: 0,
@@ -299,9 +314,14 @@ async function act(intent) {
     // Extra Attack (D58): the same weapon stays out while swings remain, on the
     // same target if it still stands. An object's own use (D87) has no such
     // multiattack.
+    if (intent.type === 'cast' && state.resume) resumeAttack();
     const attackSpent = ((intent.type === 'attack' || intent.type === 'shove') && !(state.view.turn?.attacksRemaining > 0))
       || intent.type === 'use';
-    if (attackSpent) state.targetingWeapon = null;
+    const more = intent.by && (state.view.strikes ?? []).some(x => x.name === intent.by && x.left);
+    if (intent.by && !more) {
+      // The last of a flurry: back to the weapon if the Attack action has more in it.
+      state.targetingWeapon = state.view.turn?.attacksRemaining > 0 ? bestWay(state.view)?.tw ?? null : null;
+    } else if (attackSpent && !more) state.targetingWeapon = null;
     else if (intent.type === 'attack' && [...(state.view.combatants ?? []), ...(state.view.objects ?? [])].some(c => c.id === intent.targetId && (c.side ? c.hp > 0 : !c.broken))) {
       state.attackLock = { targetId: intent.targetId };
     } else if (intent.type === 'shove') {
@@ -343,6 +363,7 @@ async function act(intent) {
     // An instantaneous blast leaves no zone, so show where it landed.
     if (intent.type === 'cast' && !refused) flashArea(freshCastArea(state.view), { fire: Boolean(cast?.damageTypes?.includes('fire')) });
     await playHappenings(state.view, was, logBefore);
+    if (intent.type === 'attack') state.offer = true;
     await runEnemyTurns();
   } catch (err) {
     state.pendingArea = null;
@@ -350,6 +371,7 @@ async function act(intent) {
   } finally {
     state.busy = false;
     window.Board3DView?.release();
+    if (state.offer) { state.offer = false; offerStrike(); }
     render();
   }
 }
@@ -499,7 +521,8 @@ function renderGrid(v) {
 
   // Lingering areas, indexed by cell, each with its own membership set so a
   // border can be drawn only where the zone actually ends.
-  const zones = (v.zones ?? []).map(z => ({ ...z, set: new Set(z.cells) }));
+  const auras = (v.combatants ?? []).filter(c => c.aura).map(c => ({ side: c.side, aura: true, halo: c.aura.names, casterName: c.name, cells: c.aura.cells }));
+  const zones = [...(v.zones ?? []), ...auras].map(z => ({ ...z, set: new Set(z.cells) }));
   const zonesByCell = new Map();
   for (const z of zones) {
     for (const i of z.cells) {
@@ -610,6 +633,8 @@ function renderGrid(v) {
       // placed over a marker zone still reads as the louder of the two.
       for (const z of markerZonesByCell.get(i) ?? []) cell.appendChild(makeMarkerZoneOutline(v, z, i));
       for (const z of zonesByCell.get(i) ?? []) cell.appendChild(makeField(v, z, i));
+      // What stands there for a spell (D129): a sign of it, in its own square.
+      for (const z of zones) if (z.thing?.at?.x === x && z.thing.at.y === y) cell.insertAdjacentHTML('beforeend', `<i class="thing">${THING_SIGN[z.thing.kind] ?? '✦'}</i>`);
 
       const who = byCell.get(i);
 
@@ -1128,7 +1153,7 @@ function showCreatureTip(token, ev) {
   if (who.concentration) rows.push(`<div class="tip-line muted">Concentrating on ${esc(who.concentration)}</div>`);
 
   // What this creature is worth attacking with, if it is a target right now.
-  const shots = (v.targets ?? []).filter(t => t.targetId === who.id && t.enabled);
+  const shots = (v.targets ?? []).filter(t => t.targetId === who.id && t.enabled && !t.by);
   const attacks = shots.length
     ? `<ul class="tip-attacks">${shots.map(t =>
       `<li><span>${esc(t.weapon)}</span><b>${t.hitChance}%</b></li>`).join('')}</ul>`
@@ -1183,14 +1208,16 @@ function paintOdds(v) {
     for (const [id, t] of attackRows(v)) if (t.enabled || !t.thing) put(id, t.enabled ? `${t.hitChance}%` : shortNo(t.reason), t.enabled ? '' : ' fc-not');
   } else if (aim?.area) {
     for (const id of state.aimCaught ?? []) {
-      const o = spellOdds(id);
-      if (o && o.kind !== 'auto') put(id, `${o.chance}%`, living.find(c => c.id === id)?.side === 'party' ? ' fc-friend' : '');
+      const o = spellOdds(id), mark = state.aimMarks.get(id);
+      if (mark) put(id, mark.spared ? 'spared' : `${mark.chance}% ▲`, mark.spared ? ' fc-friend' : '');
+      else if (o && o.kind !== 'auto') put(id, `${o.chance}%`, living.find(c => c.id === id)?.side === 'party' ? ' fc-friend' : '');
     }
   } else if (aim && ['ally', 'creature', 'any'].includes(aim.needsTarget)) {
     for (const c of living) {
       const o = spellOdds(c.id), nth = state.aimTargets.indexOf(c.id);
       if (nth >= 0) put(c.id, String(nth + 1), ' fc-nth');
-      else if (!canBePicked(c, aim)) continue;
+      // A spell on the blow just landed is for whoever was hit, and says nothing over the rest.
+      else if (!canBePicked(c, aim) || (aim.strike && o?.enabled === false)) continue;
       else if (o && o.enabled === false) put(c.id, shortNo(o.reason), ' fc-not');
       else if (o && o.kind !== 'auto' && !aim.healing) put(c.id, `${o.chance}%`);
     }
@@ -1227,7 +1254,11 @@ function makeField(v, zone, cell) {
   return el;
 }
 
+/** What stands on the flat board for a spell. */
+const THING_SIGN = { weapon: '⚔', sphere: '●', beam: '☼' };
+
 function describeZone(z) {
+  if (z.halo) return `${z.halo.join(', ')}, around ${z.casterName}.`;
   const left = z.concentration
     ? `while ${z.casterName} concentrates`
     : `${z.roundsLeft} more round${z.roundsLeft === 1 ? '' : 's'}`;
@@ -1244,7 +1275,7 @@ function describeZone(z) {
     + (z.exempt?.length > 1 ? ` ${z.exempt.length} designated creatures are unaffected.` : '')
     + (z.ongoingEffect
       ? ` It catches anyone ${when.join(' or ')}, once a turn each.`
-      : ' Creatures caught when it was cast rolled their save;'
+      : z.thing ? '' : ' Creatures caught when it was cast rolled their save;'
         + ' this build does not apply it again to anyone entering the area.');
 }
 
@@ -1768,11 +1799,11 @@ async function previewAoeAt(x, y) {
 
   if (state.aimCache.has(cell)) { const cached = state.aimCache.get(cell); drawAoe(cached); return cached; }
 
-  const seq = ++state.aimSeq;
+  const seq = ++state.aimSeq, asked = state.alters;
   try {
-    const area = await api('/api/aim', { spell: aim.name, at: { x, y } });
-    state.aimCache.set(cell, area);
-    // A slower answer for a square the cursor has already left is stale.
+    const area = await api('/api/aim', { spell: aim.name, at: { x, y }, alter: state.alters, ...(state.with ? { with: state.with } : {}), ...wallDrawn() });
+    // A slower answer for a square the cursor has already left is stale, and so is one about the spell before it was altered.
+    if (seq === state.aimSeq || asked === state.alters) state.aimCache.set(cell, area);
     if (seq !== state.aimSeq || state.aiming !== aim || state.aimAt !== cell) return area;
     drawAoe(area);
     return area;
@@ -1891,6 +1922,7 @@ function drawAoe(area) {
   layer?.classList.toggle('out-of-range', area.inRange === false);
 
   state.aimCaught = (area.caught ?? []).map(t => t.id);
+  state.aimMarks = new Map((area.caught ?? []).filter(t => t.spared || t.harder).map(t => [t.id, t]));
   paintOdds(v);
 }
 
@@ -1912,7 +1944,7 @@ function drawAoe2D(layer, area, v) {
     return `<rect class="aoe-caught" x="${b.x + 1}" y="${b.y + 1}" width="${span - 2}" height="${span - 2}" rx="3"/>`;
   }).join('');
 
-  layer.innerHTML = fills
+  layer.innerHTML = fills + (area.hot?.length ? `<path class="aoe-edge" stroke-dasharray="4 4" d="${outlineOf(area.hot, v.map.width)}"/>` : '')
     + `<path class="aoe-edge" d="${outlineOf(area.cells, v.map.width)}"/>`
     + caught;
   layer.hidden = false;
@@ -1935,7 +1967,7 @@ async function previewAura(spell) {
 
   const seq = ++state.aimSeq;
   try {
-    const area = await api('/api/aim', { spell: spell.name, at: caster.position });
+    const area = await api('/api/aim', { spell: spell.name, at: caster.position, alter: state.alters });
     state.aimCache.set(key, area);
     if (seq !== state.aimSeq || state.aiming !== spell) return;
     drawAoe(area);
@@ -3036,6 +3068,14 @@ function ensureBoard3D(v) {
     if (b3.board.look) boardVeil.raise(b3.board, v.map.name, () => { s.renderer.shadowMap.needsUpdate = true; }); else boardVeil.lift();
     b3.marks = B.createCellMarks(b3.board);
     s.scene.add(b3.marks.root);
+    b3.things?.dispose();
+    if (b3.things) s.scene.remove(b3.things.root);
+    b3.things = B.createThings(b3.board);
+    s.scene.add(b3.things.root);
+    b3.walls?.dispose();
+    if (b3.walls) s.scene.remove(b3.walls.root);
+    b3.walls = B.createWalls(b3.board);
+    s.scene.add(b3.walls.root);
     b3.zoneNames = new Set();
     b3.fx = B.createFx();
     s.scene.add(b3.fx.root);
@@ -3252,8 +3292,19 @@ function paintOverlays3D() {
     const name = `zone:${z.id ?? n}`;
     names.add(name);
     mk.set(name, z.cells, { color: z.burning ? P.aoe : z.rubble ? P.muted : z.side === 'party' ? P.zoneParty : P.zoneEnemy, fill: z.aura ? 0.05 : z.foul ? 0.26 : 0.13, edge: 0.95, dashed: z.aura, order: 2 });
+    if (z.hot?.length) { names.add(`hot:${z.id}`); mk.set(`hot:${z.id}`, z.hot, { color: P.omen, fill: 0.1, edge: 0.5, dashed: true, order: 2 }); }
   });
+  // The ground an aura covers: a thin ring and no more, as it is there the whole fight.
+  for (const c of v.combatants ?? []) if (c.aura) {
+    names.add(`halo:${c.id}`);
+    mk.set(`halo:${c.id}`, c.aura.cells, { color: c.side === 'party' ? P.zoneParty : P.zoneEnemy, fill: 0.03, edge: 0.7, width: 0.06, dashed: true, ghost: false, order: 1 });
+  }
   b3.board.setFires?.((v.zones ?? []).filter(z => z.burning).flatMap(z => z.cells));
+  b3.things.set((v.zones ?? []).filter(z => z.thing?.at).map(z => ({ id: z.id, ...z.thing })));
+  const looks = new Map(), stand = (look, at) => looks.set(look, [...(looks.get(look) ?? []), at]);
+  for (const o of v.objects ?? []) if (o.wall && !o.broken) stand(o.wall, o.position);
+  for (const z of v.zones ?? []) if (z.wall) for (const i of z.cells) stand(z.wall, { x: i % W, y: Math.floor(i / W) });
+  if (b3.walls.set([...looks].map(([look, cells]) => ({ look, cells })))) b3.stage.renderer.shadowMap.needsUpdate = true;
   b3.board.setDown?.((v.objects ?? []).filter(o => o.holds && o.broken).map(o => o.holds));
   b3.board.setRubble?.((v.zones ?? []).filter(z => z.rubble).flatMap(z => z.cells));
   // What a thing would catch, only while it is selected, the target, or in the area being aimed (D120).
@@ -3286,6 +3337,7 @@ function paintOverlays3D() {
   const a = flashing ? null : state.aoe3D;
   const out = a?.inRange === false;
   mk.set('aoe', a?.cells ?? [], { color: P.aoe, fill: out ? 0.08 : 0.24, edge: out ? 0.55 : 1, dashed: out, order: 3 });
+  mk.set('hot', a?.hot ?? [], { color: P.omen, fill: 0.16, edge: 0.6, dashed: true, order: 3 });
   mk.set('flash', flashing ? state.flash.cells : [], { color: P.aoe, fill: 0.7, edge: 1, order: 4, ghost: false });
   if (flashing && state.flash !== b3.burstFor) {
     b3.burstFor = state.flash;
@@ -3366,7 +3418,7 @@ function paintLabels3D(v) {
     } else if (w.kind === 'wave') {
       // A war shield hung over the spot on a dashed line, with a spark where it touches the ground.
       el.className = 'b3-label b3-wave';
-      el.innerHTML = `<b>${w.text}</b>${WAR_SHIELD}<i></i><u></u>`;
+      el.innerHTML = `<b>${esc(w.text)}</b>${WAR_SHIELD}<i></i><u></u>`;
       if (!reducedMotion()) for (const part of el.querySelectorAll('svg, u')) part.animate([{ opacity: 1 }, { opacity: 0.7 }, { opacity: 1 }], { duration: 1600, iterations: Infinity, easing: 'ease-in-out' });
     } else {
       el.className = `b3-label b3-${w.kind}-label${w.warn ? ' b3-warn' : w.foe ? ' b3-foe' : ''}`;
@@ -4833,12 +4885,14 @@ async function playAttack({ actorId, targetId, ranged, actionName, hit: landed, 
   if (!actor?.position || !target?.position) return;
 
   // Whether the blow landed, read off the log line the engine just wrote.
-  const last = [...(v.log ?? [])].reverse().find(l => l.detail?.target === targetId);
+  const lines = [...(v.log ?? [])].reverse().filter(l => l.detail?.target === targetId);
+  // What followed the blow (a save, a fall) is told after it.
+  const last = lines.find(l => l.kind === 'attack' || l.kind === 'miss') ?? lines[0];
   // A strike from overwatch (D113) says for itself; other lines have followed it.
   const hit = landed ?? (last ? last.kind !== 'miss' : true);
   const damage = dealt ?? last?.detail?.damage ?? 0;
   // Bites, slams and gores lunge without the swing's rotation.
-  const noSwing = /\b(bite|slam|gore|engulf|swallow|tentacle|constrict|shove)\b/i.test(actionName ?? '');
+  const noSwing = /\b(bite|slam|gore|engulf|swallow|tentacle|constrict|shove|unarmed)\b/i.test(actionName ?? '');
 
   // The 3D board plays the same beats on its billboards and in world space:
   // frame, lunge or brace (and the arrow), then the flinch.
@@ -5408,7 +5462,7 @@ function renderZones(v) {
     row.innerHTML = `<strong>${esc(z.burning ? 'Fire' : z.rubble ? 'Fallen rock' : z.spell)}</strong>
       <span class="who ellipsis">${esc(z.burning || z.rubble ? 'on the ground' : z.casterName)}</span>
       <span class="left">${z.concentration ? 'conc.' : `${z.roundsLeft}r`}</span>`;
-    if (!z.ongoingEffect) {
+    if (!z.ongoingEffect && !z.thing) {
       const flag = document.createElement('span');
       flag.className = 'flag';
       flag.textContent = '!';
@@ -5582,6 +5636,12 @@ async function rest(kind) {
 async function beginBattle() {
   await playRunIn(state.view);
   if (state.view?.intro?.length) await playIntro(state.view.intro);
+  // Before anybody acts, whoever is Alert may change places with a friend (D129).
+  for (let ask; (ask = state.view?.trades?.[0]);) {
+    const choice = await openReactionPrompt({ kind: 'trade', reactorName: ask.name, at: ask.at, with: ask.with });
+    state.view = await api('/api/act', { type: 'trade', who: ask.id, ...(choice === 'decline' ? {} : { withId: choice }) });
+    render();
+  }
   await runEnemyTurns();
 }
 
@@ -5618,7 +5678,7 @@ function renderParty(v) {
     div.onclick = () => openSheetFor(c);
 
     const slots = c.slots
-      ? `<div class="slots">${c.slots.map((n, i) =>
+      ? `<div class="slots">${c.slots.map((n, i) => !c.maxSlots?.[i] ? '' :
           `<span class="slot-group" title="level ${i + 1}">${
             '●'.repeat(n)}${'○'.repeat((c.maxSlots?.[i] ?? 0) - n)}</span>`).join(' ')}</div>`
       : '';
@@ -6142,7 +6202,7 @@ function closeTopLayer() {
 function areaLabel(area) {
   if (!area) return null;
   const n = area.size ?? area.length ?? 0;
-  return `${n} ft ${area.shape}`;
+  return area.shape === 'around' ? `within ${n} ft` : `${n} ft ${area.shape}`;
 }
 
 /** The slot level in effect for the spell currently inspected or aimed. */
@@ -6160,7 +6220,51 @@ function effectiveCastAt(s) {
 function multiTargetCount(s) {
   if (!s) return 1;
   const opt = (s.slotOptions ?? []).find(o => o.level === effectiveCastAt(s));
-  return opt?.targets ?? s.targetCount ?? 1;
+  const more = (s.alters ?? []).filter(x => altered(x.name)).reduce((n, x) => n + (x.raises ?? 0), 0);
+  return (opt?.targets ?? s.targetCount ?? 1) + more;
+}
+
+/** Whether the aimed spell is altered this way; the entry is the name, and a damage type after it where one is picked. */
+const altered = name => state.aiming && state.alters.some(x => x.split('/')[0] === name);
+
+/** Adds a way to alter the aimed spell, or takes it off. One past what goes together takes the last one's place. */
+function pickAlter(entry) {
+  const s = state.aiming, name = entry.split('/')[0], x = s?.alters?.find(y => y.name === name), v = state.view;
+  if (!x || state.busy) return;
+  const on = state.alters.includes(entry) || (altered(name) && !entry.includes('/'));
+  if (on && s.fast === name) { showToast('The action is spent: it has to be a Bonus Action'); return; }
+  let rest = state.alters.filter(y => y.split('/')[0] !== name);
+  if (!on) {
+    const cost = y => s.alters.find(z => z.name === y.split('/')[0]).cost, alone = y => !s.alters.find(z => z.name === y.split('/')[0]).beside;
+    if (!x.beside) while (rest.filter(alone).length >= v.alters.limit) {
+      const drop = rest.find(y => alone(y) && y !== s.fast);
+      if (!drop) { showToast('One to a spell'); return; }
+      rest = rest.filter(y => y !== drop);
+    }
+    if (rest.reduce((n, y) => n + cost(y), x.cost) > v.alters.left) { showToast(`Not enough ${v.alters.pool}`); return; }
+    rest.push(x.types && !entry.includes('/') ? `${name}/${x.types[0]}` : entry);
+  }
+  state.alters = rest;
+  refreshAim();
+}
+
+/** What the aim shows was asked about another version of the spell: ask again. */
+function refreshAim() {
+  const at = state.aimLock?.at, s = state.aiming, many = isMultiTargetSpell(s);
+  // One more target makes a pick into the first of several, and the other way round.
+  if (many && state.aimLock?.targetId) { state.aimTargets = [state.aimLock.targetId]; state.aimLock = null; }
+  if (!many && s.needsTarget !== 'self' && state.aimTargets?.length) { state.aimLock = { targetId: state.aimTargets[0] }; state.aimTargets = []; }
+  state.spellPreviewKey = null;
+  state.aimCache = new Map();
+  state.aimTargets = (state.aimTargets ?? []).slice(0, multiTargetCount(s));
+  render();
+  if (at) previewAoeAt(at.x, at.y).then(area => {
+    // A shorter range may not reach there any more.
+    if (area?.inRange === false && state.aiming === s) { state.aimLock = null; clearAoe(); }
+    if (state.aiming === s) redraw();
+  });
+  if (s.selfCentred) previewAura(s);
+  ensureSpellPreview();
 }
 
 /** Whether this spell is aimed by tapping up to N creatures rather than one. */
@@ -6260,7 +6364,7 @@ function objectUseGroups(v) {
 /** End turn asks once when an action or an attack is still there to use; the card's button, or a second press, ends it. */
 function pressEndTurn(v) {
   if (state.busy || !v?.isPlayerTurn || v.over) return;
-  const unused = (!v.turn?.actionUsed && v.canDash !== false) || v.turn?.attacksRemaining > 0;
+  const unused = (!v.turn?.actionUsed && v.canDash !== false) || v.turn?.attacksRemaining > 0 || flurryLeft(v) > 0;
   if (unused && !state.endTurnArmed) {
     putAway();
     dropChoice();
@@ -6289,6 +6393,17 @@ function startAim(s) {
   state.aimLock = s.needsTarget === 'self' ? { self: true } : null;
   state.aimTargets = [];
   state.spellSlot = null;
+  state.alters = s.fast ? [s.fast] : [];
+  state.altersOpen = false;
+  state.word = s.words?.[0].name ?? null;
+  state.wordsOpen = false;
+  state.still = false;
+  state.with = null;
+  state.wall = { path: [], ring: false, flip: false };
+  state.amount = null;
+  state.lifts = false;
+  state.resume = null;
+  state.aimMarks = new Map();
   state.spellPreview = [];
   state.spellPreviewKey = null;
   // Areas are cached per aiming session; a different spell has different geometry.
@@ -6321,6 +6436,7 @@ function aimRangeReasonAt(x, y) {
 async function handleAimClick(where) {
   if (!state.aiming || state.busy) return;
   putAway();
+  if (where.at && state.aiming.wall) { await drawWallTo(where.at); return; }
   if (where.at) {
     // A finger never hovers, so the square may not have been asked about yet
     // (B3): ask before locking, and let a newer tap win over a slow answer.
@@ -6345,11 +6461,59 @@ async function lockAim(where) {
   await ensureSpellPreview();
 }
 
+/** What the aim does now, as last answered. */
+const aimAreaNow = () => state.aimCache?.get(state.aimLock?.at ? state.aimLock.at.y * state.view.map.width + state.aimLock.at.x : -1) ?? {};
+
+/** The aim is of another kind now: what was answered before is of no use. */
+function askAimAgain() {
+  const at = state.aimLock?.at;
+  state.aimCache = new Map();
+  state.aimSeq++;
+  if (at) handleAimClick({ at }); else renderCard();
+}
+
+/** The wall as drawn so far, for asking about it and for casting it. */
+const wallDrawn = () => (state.aiming?.wall && state.wall.path.length ? { path: state.wall.path, ...(state.wall.ring ? { ring: true } : {}), ...(state.wall.flip ? { flip: true } : {}) } : {});
+
+/** Each tap is one more corner of a wall, or the middle of a closed one. Once it is as long as it can be, a tap begins it anew. */
+async function drawWallTo(at) {
+  const w = state.wall, rule = state.aiming.wall, was = w.path;
+  const done = w.ring || (rule.straight ? was.length > 1 : (aimAreaNow().feet ?? 0) >= rule.feet);
+  w.path = done ? [at] : [...was, at];
+  const area = await askWall();
+  if (area?.inRange !== false) return;
+  showToast(area.reason);
+  w.path = was;
+  await askWall();
+}
+
+async function askWall() {
+  const [at] = state.wall.path;
+  state.aimCache = new Map();
+  state.aimLock = null;
+  if (!at) { clearAoe(); redraw(); return null; }
+  const area = await previewAoeAt(at.x, at.y);
+  if (area?.inRange) state.aimLock = { at, ...wallDrawn() };
+  else clearAoe();
+  redraw();
+  return area;
+}
+
+/** The buttons beside it: closed or open, the other side, one corner less. */
+async function changeWall(what) {
+  const w = state.wall;
+  if (what === 'undo') w.path = w.path.slice(0, -1);
+  if (what === 'flip') w.flip = !w.flip;
+  if (what === 'ring') { w.ring = !w.ring; w.path = w.path.slice(-1); }
+  const area = await askWall();
+  if (area?.inRange === false) { showToast(area.reason); w.path = []; await askWall(); }
+}
+
 /** Move a locked point-spell aim one square with the arrow keys. */
 function nudgeAim(dx, dy) {
   const s = state.aiming;
   const at = state.aimLock?.at;
-  if (!s || s.needsTarget !== 'point' || !at) return;
+  if (!s || s.needsTarget !== 'point' || !at || s.wall) return;
   const m = state.view.map;
   handleAimClick({ at: {
     x: Math.max(0, Math.min((m?.width ?? 1) - 1, at.x + dx)),
@@ -6380,12 +6544,13 @@ function toggleAimTarget(id) {
     return;
   }
   redraw();
+  if (state.alters.length) ensureSpellPreview();
 }
 
 function commitCast() {
   const s = state.aiming;
   if (!s) return;
-  const cast = { type: 'cast', spell: s.name, castAt: effectiveCastAt(s) };
+  const cast = { type: 'cast', spell: s.name, castAt: effectiveCastAt(s), ...(state.alters.length ? { alter: state.alters } : {}), ...(s.words ? { word: state.word } : {}), ...(s.push && state.still ? { still: true } : {}), ...(state.with ? { with: state.with } : {}), ...(s.tends ? { amount: tending(s).amount, lifts: tending(s).lifts } : {}) };
   if (s.needsTarget === 'self') { act(cast); return; }
   if (isMultiTargetSpell(s)) {
     if (!(state.aimTargets ?? []).length) return;
@@ -6394,6 +6559,35 @@ function commitCast() {
   }
   if (!state.aimLock) return;
   act({ ...cast, ...state.aimLock });
+}
+
+/** A blow has landed that a spell can ride on: put that spell up at once, on whoever was hit. Attacking on, or the cross, lets it go. */
+function offerStrike(name) {
+  const v = state.view, hit = v?.struck, was = state.resume ?? { tw: state.targetingWeapon, lock: state.attackLock };
+  const s = hit && v.isPlayerTurn && !v.over && v.combatants.some(c => c.id === hit.targetId && c.hp > 0) && strikeSpells(v).find(x => !name || x.name === name);
+  if (!s) return;
+  startAim(s);
+  state.resume = was;
+  state.aimLock = { targetId: hit.targetId };
+  redraw();
+}
+const strikeSpells = v => (v.spells ?? []).filter(s => s.strike && s.enabled);
+
+/** Back to the attack it broke into, if there is more of that to come. */
+function resumeAttack() {
+  const { tw, lock } = state.resume ?? {}, v = state.view;
+  state.resume = null;
+  if (!tw || !(v.turn?.attacksRemaining > 0)) return;
+  state.targetingWeapon = tw;
+  state.attackLock = lock && v.combatants.some(c => c.id === lock.targetId && c.hp > 0) ? lock : null;
+}
+
+/** What a touch out of a pool comes to for the one it is aimed at: the points asked for, within what they lack and what is left. */
+function tending(s) {
+  const c = state.aimLock?.targetId && onBoard(state.view, state.aimLock.targetId), room = c ? c.maxHp - Math.max(0, c.hp) : 0;
+  const ill = Boolean(c) && s.tends.left >= s.tends.cost && s.tends.lifts.some(n => c.conditions.includes(n));
+  const lifts = ill && (state.lifts || !room), most = Math.min(room, s.tends.left - (lifts ? s.tends.cost : 0));
+  return { ill, lifts, most, amount: Math.max(0, Math.min(most, state.amount ?? most)) };
 }
 
 /** Let go of where the aim is, and keep the spell and its slot. */
@@ -6412,6 +6606,7 @@ function cancelAim() {
   state.spellPreview = [];
   state.spellPreviewKey = null;
   clearAoe();
+  resumeAttack();
   render();
 }
 
@@ -6420,11 +6615,13 @@ async function ensureSpellPreview() {
   const s = state.aiming;
   if (!s) { state.spellPreview = []; return; }
   const castAtVal = effectiveCastAt(s);
-  const key = `${s.name}@${castAtVal}`;
+  // Of several picked, only the first may be hindered: then it matters who they are.
+  const targetIds = state.alters.length ? [...(state.aimTargets ?? [])] : [];
+  const key = `${s.name}@${castAtVal}@${state.alters.join()}@${targetIds.join()}`;
   if (state.spellPreviewKey === key) return;
   const seq = ++state.spellPreviewSeq;
   try {
-    const list = await api('/api/spell-preview', { spell: s.name, castAt: castAtVal });
+    const list = await api('/api/spell-preview', { spell: s.name, castAt: castAtVal, alter: state.alters, targetIds });
     if (seq !== state.spellPreviewSeq || state.aiming !== s) return;
     state.spellPreview = list;
     state.spellPreviewKey = key;
@@ -6524,15 +6721,24 @@ function cancelMove() {
  * `tw` is what `state.targetingWeapon` holds while it is chosen.
  */
 function attackWays(v) {
+  const over = v.turn?.actionUsed && !(v.turn.attacksRemaining > 0), fist = (v.targets ?? []).find(t => t.by);
+  const strikes = fist ? (v.strikes ?? []).map(x => ({ name: x.name, strike: x, tw: { actionName: fist.actionName, profileIndex: fist.profileIndex, by: x.name } })) : [];
+  // With the action gone they are all that is left to attack with.
+  if (over && strikes.length) return strikes;
   // What an item does is never proposed by itself: it may be used up.
   const cantrip = s => s.enabled && !s.item?.only && s.level === 0 && s.cost === 'action' && s.needsTarget === 'creature' && !s.area && s.high != null && !isMultiTargetSpell(s);
   return [
     ...(v.weapons ?? []).map(w => ({ name: w.name, weapon: w, tw: { actionName: w.actionName, profileIndex: w.profileIndex } })),
+    ...strikes,
     ...(v.spells ?? []).filter(cantrip).map(s => ({ name: s.name, spell: s, tw: { spell: s.name } })),
     // Only while somebody is close enough to be shoved (D124).
     ...SHOVES.filter(x => (v.shoves ?? []).some(t => t.shove === x.tw.shove && t.enabled)),
   ];
 }
+
+/** Whether a strike for the Bonus Action reaches somebody from here, and how many of those paid for are left. */
+const strikesOn = v => (v.targets ?? []).some(t => t.by && t.enabled);
+const flurryLeft = v => (strikesOn(v) ? Math.max(0, ...(v.strikes ?? []).map(x => x.left)) : 0);
 
 /** What a hand can do in place of a blow, by the SRD's Unarmed Strike (D124). */
 const SHOVES = [
@@ -6540,7 +6746,7 @@ const SHOVES = [
   { name: 'Knock down', does: 'Falls prone', tw: { shove: 'prone' } },
 ];
 
-const sameWay = (a, b) => a.spell === b.spell && a.shove === b.shove && a.objectId === b.objectId && a.actionName === b.actionName && a.profileIndex === b.profileIndex;
+const sameWay = (a, b) => a.spell === b.spell && a.shove === b.shove && a.objectId === b.objectId && a.actionName === b.actionName && a.profileIndex === b.profileIndex && a.by === b.by;
 
 /** What the engine says of every enemy for one way of attacking, by creature: a chance, or why not. */
 function attackRows(v, tw = state.targetingWeapon) {
@@ -6548,7 +6754,7 @@ function attackRows(v, tw = state.targetingWeapon) {
   const by = rows => new Map(rows.map(r => [r.targetId, r]));
   if (tw.objectId) return by((v.objectUses ?? []).filter(u => u.objectId === tw.objectId));
   if (tw.shove) return by((v.shoves ?? []).filter(t => t.shove === tw.shove));
-  if (!tw.spell) return by([...(v.targets ?? []), ...(v.thingTargets ?? [])].filter(t => t.actionName === tw.actionName && t.profileIndex === tw.profileIndex));
+  if (!tw.spell) return by([...(v.targets ?? []), ...(v.thingTargets ?? [])].filter(t => t.actionName === tw.actionName && t.profileIndex === tw.profileIndex && t.by === tw.by));
   const s = (v.spells ?? []).find(x => x.name === tw.spell);
   return by([...(v.spellTargets ?? []), ...(v.thingSpells ?? [])].filter(t => t.spell === tw.spell).map(t => ({
     ...t, hitChance: t.chance, onHit: t.thing ? t.onHit : t.chance ? (100 * t.expected) / t.chance : 0, low: s?.low, high: s?.high,
@@ -6575,8 +6781,8 @@ function mayAttack(c) {
   const v = state.view, t = v.turn;
   if (state.busy || !v.isPlayerTurn || v.over || c.side === 'party' || (c.side && c.hp <= 0)) return false;
   // A thing (D120): only once something in hand reaches it. Until then a tap says what it is.
-  if (!c.side) return Boolean(c.blast || c.holds) && !c.broken && Boolean(bestWay(v, c.id));
-  return Boolean(state.targetingWeapon) || (attackWays(v).length > 0 && (!t?.actionUsed || t.attacksRemaining > 0));
+  if (!c.side) return Boolean(c.blast || c.holds || c.wall) && !c.broken && Boolean(bestWay(v, c.id));
+  return Boolean(state.targetingWeapon) || (attackWays(v).length > 0 && (!t?.actionUsed || t.attacksRemaining > 0 || strikesOn(v)));
 }
 
 /**
@@ -6634,7 +6840,39 @@ function commitAttack() {
   if (tw.objectId) { act({ type: 'use', objectId: tw.objectId, targetId: lock.targetId }); return; }
   if (tw.shove) { act({ type: 'shove', targetId: lock.targetId, how: tw.shove }); return; }
   if (tw.spell) { act({ type: 'cast', spell: tw.spell, targetId: lock.targetId }); return; }
-  act({ type: 'attack', targetId: lock.targetId, actionName: tw.actionName, profileIndex: tw.profileIndex });
+  const row = attackLockRow(), tricks = [...tricksFor(row), ...choicesFor(row)], mastery = swapFor(row);
+  act({ type: 'attack', targetId: lock.targetId, actionName: tw.actionName, profileIndex: tw.profileIndex, ...(tw.by ? { by: tw.by } : {}), ...(tricks.length ? { tricks } : {}), ...(mastery ? { mastery } : {}) });
+}
+
+/**
+ * What a rogue adds to a Sneak Attack, and the mastery a fighter puts in place of
+ * the weapon's own (D128). Chosen on the attack card, and kept for the next blow;
+ * each counts only where this attack could use it.
+ */
+const tricksFor = row => {
+  const t = state.view.tricks;
+  return row?.sneaks && t ? (state.tricks ?? []).filter(x => t.list.some(k => k.trick === x && !k.off)).slice(0, t.most) : [];
+};
+const swapFor = row => (row?.mastery && state.view.swaps?.some(m => m.name === state.swap) && state.swap !== row.mastery ? state.swap : null);
+function pickTrick(name) {
+  const on = tricksFor(attackLockRow()), most = state.view.tricks?.most ?? 1;
+  state.tricks = on.includes(name) ? on.filter(x => x !== name) : [...on, name].slice(-most);
+  redraw();
+}
+function pickSwap(name) { state.swap = name; redraw(); }
+/** What goes with an attack and is known by name (D129): Reckless Attack, a Brutal Strike. Each hero's own, kept as the rest is. */
+const choicesFor = row => {
+  const kept = state.choices?.[state.view.activeId] ?? [];
+  return row?.choices ? (state.view.choices ?? []).map(x => x.name).filter(n => kept.includes(n) && !row.choices.off[n]) : [];
+};
+/** The same row, with the odds the engine gave for what is chosen. */
+const asChosen = row => ({ ...row, ...row?.choices?.ways[choicesFor(row).filter(n => !row.choices.lands?.[n]).join('+')] });
+function pickChoice(name) {
+  const all = state.view.choices, it = all.find(x => x.name === name), on = choicesFor(attackLockRow());
+  const next = on.includes(name) ? on.filter(n => n !== name && all.find(x => x.name === n).with !== name)
+    : [...on.filter(n => all.find(x => x.name === n).of !== it.of), ...(it.with && !on.includes(it.with) ? [it.with] : []), name];
+  state.choices = { ...state.choices, [state.view.activeId]: next };
+  redraw();
 }
 
 /** Let go of the target, and keep the weapon chosen. */
@@ -6696,6 +6934,7 @@ function closeCard() {
   else if (kind === 'end') state.endTurnArmed = false;
   else if (kind === 'move') { cancelMove(); return true; }
   else if (kind === 'aim') {
+    if (state.resume) { cancelAim(); return true; }
     if (state.aimLock?.at || state.aimLock?.targetId || state.aimTargets.length) { unlockAim(); return true; }
     state.card = fromItem(state.aiming) ? 'items' : 'spells';   // back to the list it was chosen from
     cancelAim();
@@ -6777,15 +7016,19 @@ function actionTiles(v) {
   // Cunning Action (D112) pays for these with the bonus action while there is one, and then with the action.
   // Bonus actions carry the bonus action's own mark.
   const step = v.cunning?.ready ? { bonus: true } : {}, stepOff = !step.bonus && off;
+  const free = v.cunning?.free, run = free ? { bonus: true } : step, sneak = v.cunning?.hides ? step : {};
   const tiles = [
-    { name: 'Dash', ...step, hint: `+${v.dashGain ?? 0} ft`, off: stepOff, act: { type: 'dash', ...step } },
+    { name: 'Dash', ...run, hint: free ? `+${v.dashGain ?? 0} ft, free now` : `+${v.dashGain ?? 0} ft`, off: !run.bonus && off, act: { type: 'dash', ...run } },
     { name: 'Disengage', ...step, hint: 'Walk away safely', off: stepOff, act: { type: 'disengage', ...step } },
-    { name: 'Dodge', hint: 'Harder to hit', off, act: { type: 'dodge' } },
+    { name: 'Dodge', hint: 'Harder to hit', off: off || (v.turn?.extraOnly && 'action already used'), act: { type: 'dodge' } },
     { name: 'Overwatch', hint: 'Strike who moves', off: !v.canWatch && (off || 'finish your attack first'), act: { type: 'watch' } },
   ];
+  if (v.hide) tiles.push({ name: 'Hide', ...sneak, hint: 'Out of sight', off: v.hide.why || (!sneak.bonus && off), act: { type: 'hide', ...sneak } });
   if (v.aim) tiles.push({ name: 'Steady aim', bonus: true, hint: 'Hit surer, stay put', off: !v.aim.ready && (v.aim.aimed ? 'aiming' : v.aim.moved ? 'only before moving' : 'bonus action already used'), act: { type: 'aim' } });
-  for (const s of v.spells ?? []) if (s.item?.feature) tiles.push({ name: s.name, bonus: s.cost === 'bonus', hint: s.item.uses > 1 ? `${s.item.left} of ${s.item.uses} left` : 'Once until a rest', off: !s.enabled && s.reason, spell: s.name });
+  for (const s of v.spells ?? []) if (s.item?.feature) tiles.push({ name: s.name, bonus: s.cost === 'bonus', hint: s.item.pays ?? (s.slotOptions?.[0]?.note ? (s.item.pool ? `${s.item.left} of ${s.item.uses} points` : '') : s.item.lent ? (s.cost === 'bonus' ? 'Bonus Action' : s.cost === 'free' ? 'Free, once a turn' : 'Action') : s.moving ? 'Move it to somebody new' : s.on ? 'Keep it going' : s.recharges ? 'Costs a spell slot' : s.item.uses > 1 ? `${s.item.left} of ${s.item.uses} left` : 'Once until a rest'), off: !s.enabled && s.reason, spell: s.name });
   if (v.canStand) tiles.unshift({ name: 'Stand up', hint: `${v.standCost} ft`, off: (v.turn?.movementRemaining ?? 0) < v.standCost && 'not enough movement left', act: { type: 'stand' } });
+  const held = v.combatants.find(c => c.id === v.activeId)?.concentration;
+  if (held) tiles.push({ name: 'Let go', hint: `Ends ${held}`, off: false, act: { type: 'release' } });
   for (const a of v.escapeActions ?? []) tiles.push({ name: a.name, hint: `DC ${a.dc}`, off: !a.enabled && a.reason, act: { type: 'escape', condition: a.condition } });
   for (const a of v.itemActions ?? []) tiles.push({ name: a.label, hint: a.cost, off: !a.enabled && a.reason, act: { type: a.type, itemId: a.itemId } });
   for (const a of v.saveActions ?? []) tiles.push({ name: a.name, hint: `DC ${a.dc}`, off: !a.enabled && a.reason, act: { type: 'save-action', actionName: a.name } });
@@ -6815,10 +7058,10 @@ function barHtml(v) {
     return `<div class="fc-wide">${esc(v.map.name)}</div>${again ? `<button type="button" class="fc-end primary" data-do="onward">${Icon.run}<span>Continue</span></button>` : ''}`;
   }
   if (!v.isPlayerTurn) {
-    return `<div class="fc-wide"><b>${esc(shortName(c.name))}</b>${hpHtml(c)}</div>
+    return `<div class="fc-wide"><b>${esc(shortName(c.name))}</b>${c.ordered ? `<small>${esc(c.ordered)}</small>` : hpHtml(c)}</div>
       <button type="button" class="fc-end" data-do="skip" ${state.fastForward ? 'disabled' : ''}>${Icon.end}<span>Skip</span></button>`;
   }
-  const t = v.turn ?? {}, kind = cardKind(), left = t.attacksRemaining ?? 0, done = t.actionUsed && !left;
+  const t = v.turn ?? {}, kind = cardKind(), left = t.attacksRemaining || flurryLeft(v), done = t.actionUsed && !left && !strikesOn(v);
   const cmd = (name, label, icon, key, can, count) => {
     const open = kind === name || (kind === 'aim' && name === (state.aiming?.item?.feature ? 'actions' : fromItem(state.aiming) ? 'items' : 'spells'));
     return `<button type="button" data-do="cmd:${name}" aria-pressed="${open}" ${can ? '' : 'disabled'}>${icon}<span>${label}</span><kbd>${key}</kbd>${count ? `<em aria-label="${count} left">${count}</em>` : ''}</button>`;
@@ -6826,7 +7069,7 @@ function barHtml(v) {
   const spells = spellTiles(v), items = itemTiles(v), hp = Math.max(0, c.hp);
   return `<button type="button" class="fc-me" data-do="me" aria-label="${esc(c.name)}, ${hp} of ${c.maxHp} health. Show on the board">
       <b>${hp}<small>/${c.maxHp}</small></b>${hpHtml(c)}
-      <span class="fc-pips"><span title="Action">${Icon.pip.action(!t.actionUsed || left > 0)}</span><span title="Bonus action">${Icon.pip.bonus(!t.bonusUsed)}</span><span title="Reaction">${Icon.pip.reaction(!t.reactionUsed)}</span></span></button>
+      <span class="fc-pips"><span title="Action">${Icon.pip.action(!t.actionUsed || t.attacksRemaining > 0)}</span><span title="Bonus action">${Icon.pip.bonus(!t.bonusUsed)}</span><span title="Reaction">${Icon.pip.reaction(!t.reactionUsed)}</span></span></button>
     ${(v.weapons ?? []).length ? cmd('attack', 'Attack', Icon.sword, 1, !done, left) : '<span></span>'}
     ${cmd('actions', 'Actions', Icon.run, 2, actionTiles(v).some(a => !a.off))}
     ${spells.length ? cmd('spells', 'Spells', Icon.spark, 3, spells.some(s => s.enabled)) : items.length ? '' : '<span></span>'}
@@ -6865,11 +7108,16 @@ function faceHtml(c, cls = '') {
 
 const COVER_WORD = { 2: 'Half cover', 5: 'Three-quarters cover' };
 /** The engine's reasons for a chance, in the two or three words there is room for: `[words, helps]`. */
-function shortReason(r) {
+function shortReason(r, mode) {
   if (/is within reach$/.test(r)) return ['Enemy beside you', false];
   if (/^long range/.test(r)) return ['Long shot', false];
   if (/^high ground/i.test(r)) return ['High ground', true];
   if (/^Vex/.test(r)) return ['Vexed', true];
+  if (/better of two/.test(r)) return [r, true];
+  if (/^Steady Aim|: \+\d+d\d+$/.test(r)) return [r, true];
+  // Something on one of the two: the way the roll bends says whether it helps.
+  const on = /^(?:attacker|target): (.+)$/.exec(r);
+  if (on) return [on[1], mode !== 'disadvantage'];
   if (/Prone and distant/.test(r)) return ['Lying down, far off', false];
   if (/Prone and adjacent/.test(r)) return ['Lying down', true];
   if (/critical$/.test(r)) return ['Helpless: critical', true];
@@ -6883,7 +7131,7 @@ const whys = list => (list.length ? `<div class="fc-whys">${list.slice(0, 3).joi
 const reasonsHtml = t => whys([
   ...(t.cover ? [why(COVER_WORD[t.cover] ?? 'Cover', false, Icon.cover)] : []),
   ...(t.push ? [why(t.push.text, t.push.helps, Icon.down)] : []),
-  ...(t.reasons ?? []).map(r => why(...shortReason(r))),
+  ...(t.reasons ?? []).map(r => why(...shortReason(r, t.mode))),
 ]);
 /** What stands in the way of something that otherwise simply happens (D116). */
 const notesHtml = o => whys((o?.notes ?? []).map(n => why(n.text, n.helps)));
@@ -6903,13 +7151,61 @@ const heading = (title, sub = '') => `<div class="fc-line"><div class="fc-grow">
 /** A creature about to be hit or helped: the chance large, then the name and what it comes to. */
 const oddsHtml = (big, c, sub, hit, reasons = '') => `<div class="fc-odds">${big ? `<span class="fc-big">${big}</span>` : ''}<div class="fc-grow">${titled(esc(boardName(c)), sub)}</div></div>${lossHtml(c, hit)}${reasons}`;
 /** What a thing does when it goes. Whom it catches is the red ground's to show; the flat board, which has none, says it. */
-const thingDoes = c => (c.holds ? 'The bridge falls' : `${c.blast.says && /flame|fire|burn/i.test(c.blast.says) || c.hp == null ? 'Burns' : c.blast.at ? 'Falls' : 'Goes off'}: ${c.blast.damage}`);
+const thingDoes = c => (c.wall ? (c.hp == null ? 'Destroys it' : `${c.hp} of ${c.maxHp} HP a panel`) : c.holds ? 'The bridge falls' : `${c.blast.says && /flame|fire|burn/i.test(c.blast.says) || c.hp == null ? 'Burns' : c.blast.at ? 'Falls' : 'Goes off'}: ${c.blast.damage}`);
 function thingSub(v, c) {
   if (board3dActive()) return esc(thingDoes(c));
   const caught = (c.caught ?? []).map(id => v.combatants.find(x => x.id === id)).filter(Boolean), pals = caught.filter(x => x.side === 'party'), foes = caught.length - pals.length;
   return dotted([esc(thingDoes(c)), foes ? `<span class="fc-foes">${foes} foe${foes === 1 ? '' : 's'}</span>` : '', pals.length ? `<b class="fc-hurts">hits ${esc(pals.map(boardName).join(', '))}</b>` : '']);
 }
-const chipRow = (label, chips) => `<div class="fc-chips" role="group" aria-label="${label}">${chips.join('')}</div>`;
+const chipRow = (label, chips) => `<div class="fc-chips" role="group" aria-label="${esc(label)}">${chips.join('')}</div>`;
+/** How many words are offered before the rest wait behind "More". */
+const FEW = 4;
+/** The words of a spell like Command, one of them picked, and what that one does. */
+const wordsHtml = s => (s.words ? chipRow('off' in s.words[0] ? 'Shape' : 'Word', [...s.words.filter((w, i) => state.wordsOpen || s.words.length <= FEW || i < FEW || w.name === state.word).map(w => `<button type="button" data-do="word:${esc(w.name)}" data-read="word:${esc(w.name)}" aria-pressed="${w.name === state.word}"${w.off ? ' class="dim"' : ''}>${esc(w.name)}</button>`), ...(s.words.length > FEW && !state.wordsOpen ? ['<button type="button" data-do="words:">More</button>'] : [])]) : '');
+/** Whether each beam that hits pushes, for whoever can choose. */
+const pushHtml = s => (s.push ? chipRow('Push', [`<button type="button" data-do="still:" aria-pressed="${!state.still}">Push ${s.push} ft</button>`]) : '');
+/** Who is hit by how many beams: they go round those picked, in order. */
+function beamsHtml(s) {
+  const ids = state.aimTargets, n = multiTargetCount(s);
+  return ids.map((id, i) => {
+    const times = Math.floor(n / ids.length) + (i < n % ids.length ? 1 : 0), o = spellOdds(id);
+    return `${esc(called(id))} ×${times}${o?.chance ? ` ${o.chance}%` : ''}`;
+  }).join(', ');
+}
+/**
+ * The ways to alter the spell being aimed, folded into one chip beside its slots. Open, the
+ * slots give way to them: each with its cost, and the damage types once a change of type is on.
+ */
+function altersHtml(v, s, slots) {
+  const all = v.alters ? s.alters ?? [] : [], on = state.alters.map(x => x.split('/')), short = name => name.replace(/ Spell$/, '');
+  if (!all.length) return slots.length ? chipRow('Slot', slots) : '';
+  const chosen = on.map(([name, type]) => (type ? `${short(name)}: ${type}` : short(name))).join(', ');
+  const fold = `<button type="button" data-do="alters:" aria-expanded="${state.altersOpen}" aria-pressed="${on.length > 0}">${esc(chosen || v.alters.label)} <small>${v.alters.left} pts ${state.altersOpen ? '▴' : '▾'}</small></button>`;
+  if (!state.altersOpen) return chipRow('Slot', [fold, ...slots]);
+  const typed = all.find(x => x.types && on.some(([name]) => name === x.name));
+  return chipRow(v.alters.label, [fold, ...all.map(x => `<button type="button" data-do="alter:${esc(x.name)}" data-read="alter:${esc(x.name)}" aria-pressed="${on.some(([name]) => name === x.name)}" ${x.off && s.fast !== x.name ? 'disabled' : ''}>${esc(short(x.name))} <small>${x.cost}</small></button>`)])
+    + (typed ? chipRow('Damage type', typed.types.map(t => `<button type="button" data-do="alter:${esc(typed.name)}/${esc(t)}" aria-pressed="${state.alters.includes(`${typed.name}/${t}`)}">${esc(t)}</button>`)) : '');
+}
+
+/** What can be added to this blow: a rogue's Cunning Strikes, a fighter's choice of mastery (D128). */
+function extrasHtml(v, t) {
+  const chip = (what, name, words, on, off) => `<button type="button" data-do="${what}:${esc(name)}" data-read="${what}:${esc(name)}" aria-pressed="${on}" ${off ? 'disabled' : ''}>${esc(words)}</button>`;
+  const tricks = t.sneaks && v.tricks ? v.tricks.list : [], on = tricksFor(t), swap = swapFor(t);
+  // Those that go with another way of striking are not shown with this one.
+  const also = t.choices ? v.choices.filter(x => !/^only with /.test(t.choices.off[x.name] ?? '')) : [], picked = choicesFor(t);
+  return (also.length ? chipRow('With this attack', also.map(x => chip('choice', x.name, x.name.replace(/ (Attack|Blow)$/, ''), x.on || picked.includes(x.name), t.choices.off[x.name]))) : '')
+    + (tricks.length ? chipRow('Cunning Strike', tricks.map(x => chip('trick', x.trick, `${TRICKS[x.trick].name} −1d6`, on.includes(x.trick), x.off))) : '')
+    + (v.swaps && t.mastery ? chipRow('Mastery', [...new Set([t.mastery, ...v.swaps.map(m => m.name)])].map(m => chip('swap', m, m, (swap ?? t.mastery) === m))) : '');
+}
+/** What is chosen to happen if it hits: how likely it is to take hold, and what that costs. */
+const landsHtml = t => whys(choicesFor(t).flatMap(n => { const x = t.choices.lands?.[n]; return x ? [why(dotted([`${n} ${x.chance}%`, x.cost ?? '', x.push?.text ?? '']), x.push?.helps ?? true)] : []; }));
+const TRICKS = {
+  poison: { name: 'Poison', save: 'CON', text: 'They are Poisoned for as long as they keep failing the save at the end of their turns: Disadvantage on attack rolls and ability checks.' },
+  trip: { name: 'Trip', save: 'DEX', text: 'They fall Prone. Nothing bigger than Large can be tripped.' },
+  withdraw: { name: 'Withdraw', text: 'After the blow you have half your Speed more to walk, and nobody gets a swing at you for leaving.' },
+  stealth: { name: 'Stay hidden', text: 'The attack does not give you away, if you end the turn behind good cover.' },
+};
+
 const dotted = parts => parts.filter(Boolean).join(' · ');
 
 /** "DEX save", for what is resisted rather than aimed. */
@@ -6918,6 +7214,15 @@ const saveWord = o => (o?.kind === 'save' ? `${String(o.ability).toUpperCase()} 
 const CARD = {
   react(v) {
     const a = state.reactionAsk, who = v.combatants.find(c => c.name === a.reactorName), foe = v.combatants.find(c => c.name === a.sourceName);
+    if (a.kind === 'feature') {
+      return `<div class="fc-line">${faceHtml(who, 'fc-large')}<div class="fc-grow">${titled(esc(a.head), esc(`${partyName(a.reactorName)} · ${a.ask}`))}</div></div>
+      <div class="fc-line fc-two"><button type="button" class="fc-no" data-do="react:decline">${esc(a.no)}</button>${go(esc(a.yes), 'react:cast')}</div>`;
+    }
+    if (a.kind === 'trade') {
+      return `<div class="fc-line">${faceHtml(who, 'fc-large')}<div class="fc-grow">${titled('Change places?', esc(`${partyName(a.reactorName)} · goes at ${a.at}`))}</div></div>
+      <div class="fc-line fc-two">${a.with.map(x => `<button type="button" data-do="react:${esc(x.id)}">${esc(partyName(x.name))} · ${x.at}</button>`).join('')}</div>
+      <div class="fc-line fc-two"><button type="button" class="fc-no" data-do="react:decline">Keep</button></div>`;
+    }
     const from = esc(foe ? boardName(foe) : a.sourceName), shield = a.kind === 'shield', left = Math.max(0, a.slotsLeft);
     const head = shield ? `${from} hits ${esc(partyName(a.reactorName))}` : `${from} casts ${esc(a.spell)}`;
     const ask = `${shield ? 'Block it with Shield' : 'Stop it with Counterspell'}? ${left} slot${left === 1 ? '' : 's'} left`;
@@ -6929,6 +7234,7 @@ const CARD = {
   move(v) {
     const m = state.moveLock, me = v.combatants.find(c => c.id === v.activeId), out = [];
     for (const p of (m.provokes ?? []).slice(0, 2)) out.push(why(`${called(p.id) || p.name} may strike`, false));
+    for (const w of m.through ?? []) out.push(why(w, false));
     const cover = (m.coverShields ?? []).filter(s => s.cover && s.cover !== 'none');
     if (cover.length) out.push(why(`Cover from ${cover.length === 1 ? called(cover[0].enemyId) : cover.length}`, true, Icon.cover));
     const up = climbTo(v, m.to);
@@ -6938,55 +7244,85 @@ const CARD = {
   },
 
   attack(v) {
-    const tw = state.targetingWeapon, t = attackLockRow();
+    const tw = state.targetingWeapon;
+    let t = attackLockRow();
     const target = state.attackLock && onBoard(v, state.attackLock.targetId);
-    const all = v.attacksPerAction ?? 1, left = v.turn?.attacksRemaining ?? 0;
-    const count = !tw.objectId && !tw.spell && all > 1 ? `${(left ? all - left : 0) + 1} of ${all}` : '';
+    const all = (target && t?.swings) || (v.attacksPerAction ?? 1), left = v.turn?.attacksRemaining ?? 0;
+    const blows = tw.by && (v.strikes ?? []).find(x => x.name === tw.by);
+    const count = blows ? dotted([blows.count > 1 ? `${(blows.left ? blows.count - blows.left : 0) + 1} of ${blows.count}` : '', blows.pool ? esc(blows.pool) : ''])
+      : !tw.objectId && !tw.spell && all > 1 ? `${(left ? all - left : 0) + 1} of ${all}` : '';
     // For a thing, only what would do something to it.
     const ways = tw.objectId ? [] : attackWays(v), chips = !target ? ways : ways.filter(w => (target.side && !w.tw.shove) || attackRows(v, w.tw).has(target.id)), mine = w => sameWay(w.tw, tw);
-    const top = chips.length > 1 ? chipRow('Weapon', chips.map(w => `<button type="button" data-do="weapon:${ways.indexOf(w)}" data-read="weapon:${ways.indexOf(w)}" aria-pressed="${mine(w)}">${esc(w.name)}</button>`)) : '';
+    const top = chips.length > 1 ? chipRow('Weapon', chips.map(w => `<button type="button" data-do="weapon:${ways.indexOf(w)}" data-read="weapon:${ways.indexOf(w)}" aria-pressed="${mine(w)}">${esc(w.name)}${w.strike ? `<span class="fc-bonus" title="Bonus action">${Icon.pip.bonus(true)}</span>` : ''}</button>`)) : '';
     if (!target) {
       const name = tw.objectId ? objectUseGroups(v).find(o => o.objectId === tw.objectId)?.objectName : chips.find(mine)?.name;
       return top + line(titled(esc(name ?? tw.actionName ?? ''), dotted(['Pick a target', count])));
     }
     if (!t?.enabled) return top + line(oddsHtml('–', target, esc(shortNo(t?.reason)), 0), go('Attack', 'attack', false));
-    return top + line(oddsHtml(`${t.hitChance}%`, target, t.thing ? thingSub(v, target) : dotted([t.shove ? SHOVES.find(x => x.tw.shove === t.shove).does : `${span(t)} damage`, saveWord(t), count]), t.onHit, reasonsHtml(t)), go(t.shove ? 'Shove' : 'Attack', 'attack'));
+    t = asChosen(t);
+    // Each Cunning Strike gives up one of the Sneak Attack's dice.
+    const n = tricksFor(t).length;
+    if (n) t = { ...t, low: t.low - n, high: t.high - 6 * n, onHit: Math.max(0, t.onHit - 3.5 * n) };
+    return top + extrasHtml(v, t) + line(oddsHtml(`${t.hitChance}%`, target, t.thing ? thingSub(v, target) : dotted([t.shove ? SHOVES.find(x => x.tw.shove === t.shove).does : `${span(t)} damage`, saveWord(t), count]), t.onHit, landsHtml(t) + reasonsHtml(t)), go(t.shove ? 'Shove' : 'Attack', 'attack'));
   },
 
   aim(v) {
-    const s = state.aiming, at = effectiveCastAt(s), opts = (s.slotOptions ?? []).filter(o => o.left > 0);
+    const s = state.aiming, at = effectiveCastAt(s), opts = (s.slotOptions ?? []).filter(o => o.left > 0 || o.free);
     // A slot is a choice only for a spell that gains from it.
     const gains = opts.length > 1 && opts.some(o => o.dice !== opts[0].dice || o.targets !== opts[0].targets);
-    const top = gains ? chipRow('Slot', opts.map(o => `<button type="button" data-do="slot:${o.level}" aria-pressed="${o.level === at}">Level ${o.level} <small>${o.left} left</small></button>`)) : '';
-    const name = esc(thingName(s)), roll = spellSpan(s), amount = roll ? `${roll} ${s.healing ? 'healed' : 'damage'}` : '';
+    const slots = gains || opts[0]?.note ? opts.map(o => `<button type="button" data-do="slot:${o.level}" aria-pressed="${o.level === at}">Level ${o.level} <small>${o.note ? esc(o.note) : (o.free ? 'free' : `${o.left} left`)}</small></button>`) : [];
+    const rides = s.strike && state.resume ? strikeSpells(v) : [];
+    const top = (rides.length > 1 ? chipRow('On this blow', rides.map(x => `<button type="button" data-do="ride:${esc(x.name)}" data-read="spell:${esc(x.name)}" aria-pressed="${x.name === s.name}">${esc(x.name)}</button>`)) : '') + wordsHtml(s) + altersHtml(v, s, slots);
+    const name = esc(thingName(s)), roll = span((state.alters.length && state.spellPreview?.find(o => o.high != null)) || null) || spellSpan(s), amount = roll ? `${roll} ${s.healing ? 'healed' : 'damage'}` : '';
     const cast = on => go(fromItem(s) ? 'Use' : 'Cast', 'cast', on);
+    if (opts[0]?.note) return top + line(titled(name, 'Which slot, and what it comes to in points'), cast(true));
+    // A shape to take: which one, and what it is like, or why there is no room for it.
+    const shape = s.words?.some(w => 'off' in w) && s.words.find(w => w.name === state.word);
+    if (shape) return top + line(titled(esc(shape.name), esc(shape.off ?? shape.card)), go('Change', 'cast', !shape.off));
     if (s.needsTarget === 'self') return top + line(titled(name, dotted([s.selfCentred || s.area ? 'All around you' : 'On yourself', amount])), cast(true));
     if (s.needsTarget === 'point') {
-      if (!state.aimLock?.at) return top + line(titled(name, 'Pick a square'), cast(false));
-      if (!s.area) return top + line(titled(name, 'To this square'), cast(true));
+      if (s.wall) {
+        const w = state.wall, area = aimAreaNow(), hit = (state.aimLock ? area.caught ?? [] : []).map(t => v.combatants.find(c => c.id === t.id)).filter(Boolean);
+        const foes = hit.filter(c => c.side !== 'party').length, pals = hit.filter(c => c.side === 'party'), chip = (what, text, on) => `<button type="button" data-do="wall:${what}"${on === undefined ? '' : ` aria-pressed="${on}"`}>${text}</button>`;
+        const chips = [s.wall.ring && chip('ring', 'Ring', w.ring), s.wall.sides && chip('flip', 'Other side', w.flip), w.path.length > 1 && chip('undo', 'Undo')].filter(Boolean);
+        return top + (chips.length ? chipRow('Wall', chips) : '') + line(titled(name, !state.aimLock ? (w.ring ? 'Tap its middle' : 'Tap where it starts') : dotted([w.ring ? 'Ring' : `${area.feet} of ${s.wall.feet} ft`,
+          foes ? `<span class="fc-foes">${area.pushes ? 'pushes ' : ''}${foes} foe${foes === 1 ? '' : 's'}</span>` : '', pals.length ? `<b class="fc-hurts">${area.pushes ? 'pushes' : 'hits'} ${esc(pals.map(boardName).join(', '))}</b>` : '', w.path.length === 1 && !w.ring ? 'tap its end' : ''])), cast(Boolean(state.aimLock)));
+      }
+      const along = s.friends?.length ? chipRow('Bring', s.friends.map(f => `<button type="button" data-do="with:${f.id}" aria-pressed="${state.with === f.id}">${esc(called(f.id))}</button>`)) : '';
+      if (!state.aimLock?.at) return top + along + line(titled(name, 'Pick a square'), cast(false));
+      const { warn } = aimAreaNow();
+      if (!s.area) return top + along + line(titled(name, warn ? `<b class="fc-hurts">${esc(warn)}</b>` : 'To this square'), cast(true));
       // Those reached only by what it sets off stand on red ground, which the flat board has none of.
       const things = state.aimThings ?? [], after = !things.length || board3dActive() ? [] : things.flatMap(id => onBoard(v, id)?.caught ?? []);
       const caught = [...new Set([...(state.aimCaught ?? []), ...after])].map(id => v.combatants.find(c => c.id === id)).filter(Boolean);
-      const foes = caught.filter(c => c.side !== 'party').length, pals = caught.filter(c => c.side === 'party');
+      const foes = caught.filter(c => c.side !== 'party').length, pals = caught.filter(c => c.side === 'party' && !state.aimMarks.get(c.id)?.spared);
+      const harder = caught.find(c => state.aimMarks.get(c.id)?.harder), spared = caught.filter(c => state.aimMarks.get(c.id)?.spared);
       const proud = caught.filter(c => spellOdds(c.id)?.refuses).map(boardName);
       return top + line(titled(name, dotted([`<span class="fc-foes">${foes} foe${foes === 1 ? '' : 's'}</span>`,
         (state.aimThings ?? []).length ? `<b class="fc-foes">sets off ${esc(state.aimThings.map(called).join(', '))}</b>` : '',
         proud.length ? esc(`${proud.join(', ')} shrugs it off`) : '',
-        pals.length ? `<b class="fc-hurts">hits ${esc(pals.map(boardName).join(', '))}</b>` : '', roll, saveWord(spellOdds(caught[0]?.id))])), cast(true));
+        pals.length ? `<b class="fc-hurts">hits ${esc(pals.map(boardName).join(', '))}</b>` : '', spared.length ? esc(`spares ${spared.map(boardName).join(', ')}`) : '', harder ? esc(`${boardName(harder)} at Disadvantage`) : '', roll, saveWord(spellOdds(caught[0]?.id))])), cast(true));
     }
     const friend = s.needsTarget === 'ally';
     if (isMultiTargetSpell(s)) {
       const n = state.aimTargets.length;
+      if (s.beams) return top + pushHtml(s) + line(titled(name, dotted([n ? beamsHtml(s) : `${multiTargetCount(s)} beams: pick targets`, amount && `${amount} each`])), cast(n > 0));
       return top + line(titled(name, dotted([`${n} of ${multiTargetCount(s)}`, n ? esc(state.aimTargets.map(called).join(', ')) : friend ? 'Pick friends' : 'Pick targets'])), cast(n > 0));
     }
     const target = state.aimLock?.targetId && onBoard(v, state.aimLock.targetId);
     if (!target) return top + line(titled(name, friend ? 'Pick a friend' : 'Pick a target'), cast(false));
+    if (s.tends) {
+      const t = tending(s), step = n => `<button type="button" data-do="amount:${n}" ${n < 0 ? (t.amount <= 0 ? 'disabled' : '') : t.amount >= t.most ? 'disabled' : ''}>${n < 0 ? '−' : '+'}${Math.abs(n)}</button>`;
+      const row = chipRow('How much', [step(-5), step(-1), step(1), step(5), ...(t.ill ? [`<button type="button" data-do="lifts:" aria-pressed="${t.lifts}">End ${esc(s.tends.lifts.join(', '))} <small>${s.tends.cost}</small></button>`] : [])]);
+      return row + line(oddsHtml('', target, dotted([name, `<b>${t.amount}</b> healed`, `${s.tends.left - t.amount - (t.lifts ? s.tends.cost : 0)} left`])), cast(t.amount > 0 || t.lifts));
+    }
     const o = spellOdds(target.id);
+    if (s.strike && state.resume && o?.enabled !== false) return top + line(oddsHtml('', target, dotted([`<b>${v.struck?.critical ? 'Critical hit' : 'Hit'}</b>`, name, spellSpan(s) ? `+${spellSpan(s)} damage` : '']), o?.expected ?? 0), cast(true));
     if (o?.enabled === false) return top + line(oddsHtml('–', target, esc(shortNo(o.reason)), 0), cast(false));
     if (o?.thing) return top + line(oddsHtml(`${o.chance}%`, target, thingSub(v, target), o.onHit, reasonsHtml(o)), cast(true));
     const hits = o && !s.healing && o.kind !== 'auto' && o.kind !== 'sure';
     const hit = o && !s.healing && o.chance ? Math.round((100 * o.expected) / o.chance) : 0;
-    return top + line(oddsHtml(hits ? `${o.chance}%` : '', target, dotted([name, amount, saveWord(o)]), hit, hits ? reasonsHtml(o) : notesHtml(o)), cast(true));
+    return top + pushHtml(s) + line(oddsHtml(hits ? `${o.chance}%` : '', target, dotted([name, amount, saveWord(o)]), hit, hits ? reasonsHtml(o) : notesHtml(o)), cast(true));
   },
 
   items(v) {
@@ -6995,10 +7331,12 @@ const CARD = {
 
   spells(v) {
     const list = spellTiles(v), me = v.combatants.find(c => c.id === v.activeId);
+    // Where every slot is of one level, they are the slots for all that is below it too.
+    const only = me?.maxSlots?.filter(Boolean).length === 1 ? me.maxSlots.length : 0;
     return [...new Set(list.map(s => s.level))].sort((a, b) => a - b).map(level => {
-      const max = me?.maxSlots?.[level - 1] ?? 0, left = me?.slots?.[level - 1] ?? 0;
+      const from = level && level < only ? only : level, max = me?.maxSlots?.[from - 1] ?? 0, left = me?.slots?.[from - 1] ?? 0;
       const dots = level ? `<span class="fc-dots">${'<i class="fc-on"></i>'.repeat(left)}${'<i></i>'.repeat(Math.max(0, max - left))}</span>` : '';
-      return `<div class="fc-row"><div class="fc-lvl" title="${level ? `Level ${level}: ${left} of ${max} slots left` : 'Free'}"><b>${level || '∞'}</b>${dots}</div>
+      return `<div class="fc-row"><div class="fc-lvl" title="${level ? `Level ${from}: ${left} of ${max} slots left` : 'Free'}"><b>${level || '∞'}</b>${dots}</div>
         <div class="fc-tiles">${list.filter(s => s.level === level).map(s => tile(s.name, spellHint(s), `spell:${s.name}`, !s.enabled && s.reason, `spell:${s.name}`)).join('')}</div></div>`;
     }).join('');
   },
@@ -7006,7 +7344,7 @@ const CARD = {
   actions: v => `<div class="fc-tiles">${actionTiles(v).map((a, i) => tile(a.name, `${esc(a.hint)}${a.bonus ? `<span class="fc-bonus" title="Bonus action">${Icon.pip.bonus(true)}</span>` : ''}`, `action:${i}`, a.off, a.spell && `spell:${a.spell}`)).join('')}</div>`,
 
   end(v) {
-    const left = v.turn?.attacksRemaining ?? 0;
+    const left = v.turn?.attacksRemaining || flurryLeft(v);
     return line(titled(left ? `${left} attack${left === 1 ? '' : 's'} left` : 'Action not used'), go('End turn', 'cmd:end'));
   },
 
@@ -7014,7 +7352,7 @@ const CARD = {
     const c = lookedAt(), b = x => `<b>${x}</b>`, hp = c.hp != null ? `HP ${b(`${Math.max(0, c.hp)}/${c.maxHp}`)}` : '';
     // A thing, not a creature (D87).
     if (!c.side) return heading(esc(c.name), dotted([c.broken ? 'Broken' : '', hp, c.ac != null ? `AC ${b(c.ac)}` : '', esc(c.use?.attack?.damage ?? ''), (c.blast || c.holds) && !c.broken ? thingSub(v, c) : '']));
-    const now = dotted([c.conditionText, c.concentration ? `Holding ${c.concentration}` : '', c.dodging ? 'Dodging' : '', c.watching ? 'On overwatch' : '', c.legendaryResistances ? `Will shrug off ${c.legendaryResistances} more` : '', c.id === v.activeId && v.turn?.disengaged ? 'Disengaged' : '',
+    const now = dotted([c.conditionText, [...new Set(c.boons ?? [])].join(', '), c.concentration ? `Holding ${c.concentration}` : '', c.aura ? `${c.aura.names.join(', ')}: ${c.aura.feet} ft` : '', c.dodging ? 'Dodging' : '', c.watching ? 'On overwatch' : '', c.legendaryResistances ? `Will shrug off ${c.legendaryResistances} more` : '', c.id === v.activeId && v.turn?.disengaged ? 'Disengaged' : '',
       c.heals ? (c.heals.stopped ? 'Burned: will not heal next turn' : `Heals ${c.heals.amount} a turn${c.heals.stops.length ? `, unless hit by ${c.heals.stops.join(' or ')}` : ''}`) : '']);
     return `<div class="fc-line">${faceHtml(c, 'fc-large')}<div class="fc-grow">${titled(esc(c.name), dotted([hp + (c.temporaryHp ? ` +${c.temporaryHp}` : ''), `AC ${b(c.ac)}`, c.speed != null ? `Move ${c.speed}` : '', c.strikes ? `${esc(c.strikes.name)} ${span(c.strikes)}` : '']))}${now ? `<div class="fc-now">${esc(now)}</div>` : ''}</div>
       ${c.characterKey || c.monsterKey ? '<button type="button" class="fc-sheet" data-do="sheet">Sheet</button>' : ''}${cross()}</div>`;
@@ -7051,7 +7389,7 @@ function spellSpan(s) {
 /** The few words under a spell's name: what it comes to, or whom it is for, and a triangle if it is a bonus action. */
 function spellHint(s) {
   const n = multiTargetCount(s), roll = spellSpan(s);
-  const words = roll ? `${roll}${s.healing ? ' healed' : ''}${s.area ? ' area' : ''}`
+  const words = roll ? `${s.beams && n > 1 ? `${n} × ` : ''}${roll}${s.healing ? ' healed' : ''}${s.area ? ' area' : ''}`
     : s.area ? 'Area' : s.needsTarget === 'self' ? 'You' : n > 1 ? `${n} ${s.needsTarget === 'ally' ? 'friends' : 'targets'}`
       : s.needsTarget === 'ally' ? 'A friend' : s.needsTarget === 'point' ? `${s.range || 30} ft` : '';
   return `${esc(words)}${s.cost === 'bonus' ? `<span class="fc-bonus" title="Bonus action">${Icon.pip.bonus(true)}</span>` : ''}`;
@@ -7083,6 +7421,11 @@ function renderCard() {
   box.dataset.kind = kind ?? '';
   write($('cardBody'), kind ? CARD[kind](v) : '');
   if (state.cardWas !== kind) { state.cardWas = kind; box.scrollTop = 0; }
+  // A row longer than a phone is wide shows what is chosen in it.
+  for (const row of $('cardBody').querySelectorAll('.fc-chips')) {
+    const on = row.querySelector('[aria-pressed="true"]'), past = on ? on.offsetLeft + on.offsetWidth - row.offsetLeft - row.clientWidth : 0;
+    if (past > row.scrollLeft) row.scrollLeft = past + 8;
+  }
   if (!ultrawideMQ.matches) $('logBody').hidden = kind !== 'log';
   $('menuBody').hidden = kind !== 'menu';
   $('helpBody').hidden = kind !== 'help';
@@ -7162,7 +7505,20 @@ const DOES = {
   cast: () => commitCast(),
   hover: el => { state.moveLock.hover = el.checked; },
   weapon: i => switchWeapon(attackWays(state.view)[Number(i)].tw),
+  trick: name => pickTrick(name),
+  swap: name => pickSwap(name),
+  choice: name => pickChoice(name),
   slot: level => setSpellSlot(Number(level)),
+  alters: () => { state.altersOpen = !state.altersOpen; renderCard(); },
+  alter: entry => pickAlter(entry),
+  word: name => { state.word = name; renderCard(); },
+  words: () => { state.wordsOpen = true; renderCard(); },
+  still: () => { state.still = !state.still; renderCard(); },
+  wall: what => changeWall(what),
+  with: id => { state.with = state.with === id ? null : id; askAimAgain(); },
+  ride: name => offerStrike(name),
+  amount: n => { const t = tending(state.aiming); state.amount = Math.max(0, Math.min(t.most, t.amount + Number(n))); renderCard(); },
+  lifts: () => { state.lifts = !state.lifts; renderCard(); },
   spell: name => { const s = (state.view.spells ?? []).find(x => x.name === name); if (s && !state.busy) startAim(s); },
   action: i => {
     const a = actionTiles(state.view)[Number(i)];
@@ -7185,9 +7541,26 @@ const DOES = {
 function readThing(what) {
   const v = state.view, at = what.indexOf(':'), name = what.slice(at + 1);
   if (what.startsWith('face:')) { lookAt(name); showCreature(name); return; }
-  if (what.startsWith('weapon:')) {
+  if (what.startsWith('trick:')) {
+    const t = TRICKS[name], x = v.tricks;
+    state.read = { title: t.name, sub: 'Cunning Strike', facts: ['Costs 1d6 of the Sneak Attack', t.save ? `${t.save} save, DC ${x.dc}` : ''].filter(Boolean), text: t.text };
+  } else if (what.startsWith('choice:')) {
+    const x = v.choices.find(c => c.name === name);
+    state.read = { title: x.name, sub: x.of === x.name ? '' : x.of, facts: [], text: `${x.card}.` };
+  } else if (what.startsWith('alter:')) {
+    const x = state.aiming?.alters?.find(y => y.name === name);
+    if (!x) return;
+    state.read = { title: x.name, sub: v.alters.label, facts: [`${x.cost} ${v.alters.pool}`, x.off ?? ''].filter(Boolean), text: `${x.card}.` };
+  } else if (what.startsWith('word:')) {
+    const w = state.aiming?.words?.find(y => y.name === name);
+    if (!w) return;
+    state.read = { title: w.name, sub: state.aiming.name, facts: w.off ? [w.off] : [], text: `${w.card}.` };
+  } else if (what.startsWith('swap:')) {
+    state.read = { title: name, sub: 'Weapon mastery', facts: [], text: v.swaps.find(m => m.name === name)?.text ?? attackLockRow()?.masteryText ?? '' };
+  } else if (what.startsWith('weapon:')) {
     const way = attackWays(v)[Number(name)], w = way.weapon;
     if (way.spell) { readThing(`spell:${way.name}`); return; }
+    if (way.strike) { state.read = { title: way.name, sub: 'Bonus action', facts: way.strike.pool ? [way.strike.pool] : [], text: `${way.strike.card}.` }; state.overlay = 'read'; render(); return; }
     state.read = way.does ? {
       title: way.name, sub: 'In place of one attack', facts: ['Reach 5 ft', 'STR or DEX save', 'Up to one size bigger than you'],
       text: way.tw.shove === 'push' ? 'Pushes them 5 feet away from you: off a ledge, into the water, out of cover. No damage of its own.'

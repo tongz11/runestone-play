@@ -5,14 +5,14 @@
 // round ending with the zone held (`hold`).
 import {
   describeCondition,
-} from '../scenario.js?v=my4ofzn0';
+} from '../scenario.js?v=my7rbcfw';
                                                                                             
-import { occupiedCells } from '../grid.js?v=my4ofzn0';
+import { occupiedCells } from '../grid.js?v=my7rbcfw';
                                              
-import { living, say } from './shared.js?v=my4ofzn0';
-import { areaCells } from '../saves.js?v=my4ofzn0';
-import { hurt } from './sure.js?v=my4ofzn0';
-import { callOnWork, moreToCome } from './waves.js?v=my4ofzn0';
+import { living, say } from './shared.js?v=my7rbcfw';
+import { areaCells } from '../saves.js?v=my7rbcfw';
+import { hurt } from './sure.js?v=my7rbcfw';
+import { callOnWork, moreToCome } from './waves.js?v=my7rbcfw';
                                                  
 
 /** Runtime progress for one condition, parallel to its position in its list. */
@@ -56,13 +56,14 @@ function statusOf(e           , cond                    , tracker               
         return { done: down === targets.length, progress: `${down}/${targets.length} down` };
       }
       const side = cond.side ?? 'enemy';
-      const group = e.combatants.filter(c => c.side === side);
-      const down = group.filter(c => c.hp <= 0).length;
+      // Whoever has been turned against their own is out of it too.
+      const group = e.combatants.filter(c => (c.own ?? c.side) === side);
+      const down = group.filter(c => c.hp <= 0 || c.own).length;
       return { done: group.length > 0 && down === group.length && !(side === 'enemy' && moreToCome(e)), progress: `${down}/${group.length} down` };
     }
     case 'party-down': {
-      const group = e.combatants.filter(c => c.side === 'party');
-      const down = group.filter(c => c.hp <= 0).length;
+      const group = e.combatants.filter(c => (c.own ?? c.side) === 'party');
+      const down = group.filter(c => c.hp <= 0 || c.own).length;
       return { done: group.length > 0 && down === group.length, progress: `${down}/${group.length} down` };
     }
     case 'protect': {
@@ -182,7 +183,7 @@ export function evaluateScenarioEnd(e           )       {
   if (e.over || !e.objectives || !e.objectiveProgress) return;
 
   const defeatEval = evaluateList(e, e.objectives.defeat, e.objectiveProgress.defeat);
-  const partyWiped = living(e, 'party').length === 0;
+  const partyWiped = !living(e, 'party').some(c => !c.own);
   if (defeatEval.met || partyWiped) {
     e.over = true;
     e.winner = 'enemy';

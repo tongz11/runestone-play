@@ -31,6 +31,24 @@ export const PLACES = { head: 1, eyes: 1, neck: 1, cloak: 1, arms: 1, hands: 1, 
                                                                                                                 
                 
                 
+                                                                                                                 
+                
+                 
+                                                                                                                   
+                
+               
+                 
+                                                                
+                
+                                                                       
+                                           
+                                                                                                                                
+                
+                                                                                                                                        
+               
+              
+                                                                                                                                   
+               
  
 
                         
@@ -39,11 +57,30 @@ export const PLACES = { head: 1, eyes: 1, neck: 1, cloak: 1, arms: 1, hands: 1, 
                  
                                                       
                   
+                                                                                                                                    
+                                             
+                                                                                           
+                                                                  
+     
+                                                                                                                     
+                                                                                                                 
+                                                    
+     
+                                              
+                           
+     
+                                                                                                                             
+                                                                                                                                   
+     
+                                                                     
+                      
                                                                     
                                   
                                                                  
                  
                         
+                           
+              
                                                     
                        
                    
@@ -113,14 +150,17 @@ export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'you']    
                 
  
 
-                                                                                           
+                                                                                                           
 
 /** `feature` marks what somebody can do themselves, written the same way (features.ts). */
                                                                                                            
 
 /** What somebody wears that goes off by itself. */
-export const triggersFrom = (worn        )                => worn.flatMap(({ item, power, weapon }) =>
-  (power.when ?? []).map(t => ({ ...t, item, ...(weapon ? { weapon: item } : {}), left: t.uses ?? null })));
+export const triggersFrom = (worn        )                => worn.flatMap(({ item, power, weapon, feature }) =>
+  (power.when ?? []).map(t => ({ ...t, item, ...(weapon ? { weapon: item } : {}), ...(feature ? { feature: true          } : {}), left: t.uses ?? null })));
+
+/** Whether it can go off now: what somebody carries is part of the form while they are a beast (forms.ts). */
+export const awake = (c           , t             )          => t.left !== 0 && (!c.shape || Boolean(t.feature));
 
 /** A spell an item is ready to cast for somebody on the board. */
                         
@@ -140,6 +180,23 @@ export const triggersFrom = (worn        )                => worn.flatMap(({ ite
                     
                 
                 
+                
+                 
+                                                                                                                   
+                
+               
+                 
+                
+                                           
+                
+               
+              
+                                                     
+               
+                                
+                
+                                                                                                                                                   
+                                                            
  
 
 /** What a weapon with this power does on a hit besides damage. */
@@ -154,42 +211,63 @@ export function riderOf(p       )                    {
 
 const PLAIN_DC = 13, PLAIN_HIT = 5;
 
-export const charmOf = (c           , spell        )               => c.charms?.[spell] ?? null;
+export const charmOf = (c           , spell        )               =>
+  c.charms?.[spell] ?? c.boons?.find(b => b.lends?.name === spell)?.lends .charm ?? null;
 
 /** Whether an item will pay for this spell, cast at its own level. */
 export const charmReady = (c           , spell        )          => {
   const charm = charmOf(c, spell);
-  return charm !== null && (charm.left === null || charm.left > 0);
+  return charm !== null && (charm.left === null || charm.left >= (charm.cost ?? 1) || insteadOf(c, charm) !== null);
 };
+
+/** The other pool that pays for this now that its own uses are gone, or null. */
+export function insteadOf(c           , charm       )               {
+  const by = charm.left !== null && charm.left < (charm.cost ?? 1) ? charm.instead : undefined;
+  return (by && Object.values(c.charms ?? {}).find(x => x.pool === by.pool && (x.left ?? 0) >= by.cost)) ?? null;
+}
+
+/** Take one use, off everything that shares it. */
+export function spendCharm(c           , charm       , n = charm.cost ?? 1)       {
+  if (charm.left === null) return;
+  const other = n > 0 ? insteadOf(c, charm) : null;
+  if (other) { spendCharm(c, other, charm.instead .cost); return; }
+  charm.left -= n;
+  if (charm.pool) for (const other of Object.values(c.charms ?? {})) if (other.pool === charm.pool) other.left = charm.left;
+}
 
 /** The save DC and attack bonus this spell has when this creature casts it. */
 export function numbersFor(c           , spell        )                                {
   const charm = charmOf(c, spell);
   // Read whether or not a cast is left: a Web goes on asking for saves after the item is spent.
   if (charm?.only) return { dc: charm.dc, toHit: charm.toHit };
-  return { dc: c.spellSaveDc ?? 10, toHit: c.spellAttackBonus ?? 0 };
+  const more = (c.boons ?? []).reduce((n, b) => n + (b.gives?.casting?.dc ?? 0), 0);
+  return { dc: (c.spellSaveDc ?? 10) + more, toHit: c.spellAttackBonus ?? 0 };
 }
 
 /** The spells somebody's items carry, by name. Two items with the same spell add up. */
 export function charmsFrom(
-  worn        , own          , numbers                                             ,
+  worn        , own          , numbers                                                                                ,
 )                        {
   const known = new Set(own.map(s => s.toLowerCase()));
   const out                        = {};
   for (const { item, power, usedUp, feature } of worn) for (const s of power.spells ?? []) {
     const had = out[s.spell];
+    const mod = s.by && numbers.mods?.[s.by], by = mod === undefined ? undefined : (numbers.pb ?? 2) + mod;
     const uses = s.uses == null || had?.uses === null ? null : (had?.uses ?? 0) + s.uses;
     out[s.spell] = {
       ...(usedUp || had?.usedUp ? { usedUp: true } : {}),
-      ...(feature ? { feature: true, plus: s.plus ?? 0, back: s.back ?? 0 } : {}),
+      ...(feature ? { feature: true, plus: s.plus ?? 0, back: s.back ?? 0, ...(s.pool ? { pool: s.pool } : {}), ...(s.times ? { times: s.times } : {}),
+        ...(s.cost !== undefined ? { cost: s.cost } : {}), ...(s.die ? { die: s.die } : {}), ...(s.least ? { least: s.least } : {}), ...(s.flat ? { flat: s.flat } : {}),
+        ...(s.instead ? { instead: s.instead } : {}), ...(s.seldom ? { seldom: true } : {}), ...(s.opens ? { opens: true } : {}), ...(s.most ? { most: true } : {}) } : {}),
       ...(usedUp || feature ? (had?.kept ? { kept: had.kept } : {}) : { kept: (had?.kept ?? 0) + (s.uses ?? 0) }),
       item: !had || had.item === item ? item : `${had.item}, ${item}`,
       left: uses,
       uses,
       self: Boolean(s.self) && (!had || had.self),
       only: !known.has(s.spell.toLowerCase()),
-      dc: Math.max(had?.dc ?? 0, s.dc ?? numbers.dc ?? PLAIN_DC),
-      toHit: Math.max(had?.toHit ?? 0, s.toHit ?? numbers.toHit ?? PLAIN_HIT),
+      dc: Math.max(had?.dc ?? 0, s.dc ?? (by === undefined ? undefined : 8 + by) ?? numbers.dc ?? PLAIN_DC),
+      toHit: Math.max(had?.toHit ?? 0, s.toHit ?? by ?? numbers.toHit ?? PLAIN_HIT),
+      ...(mod === undefined ? {} : { mod }),
     };
   }
   return out;
@@ -197,7 +275,17 @@ export function charmsFrom(
 
 /** An hour's rest gives back some of what somebody can do themselves, and nothing an item does. */
 export function shortRestCharms(c           )       {
-  for (const charm of Object.values(c.charms ?? {})) if (charm.back && charm.left !== null) charm.left = Math.min(charm.uses , charm.left + charm.back);
+  delete c.risen;
+  for (const charm of Object.values(c.charms ?? {})) if (charm.back && charm.left !== null) {
+    if (charm.seldom && (charm.rested || charm.uses  - charm.left < charm.back)) continue;
+    if (charm.seldom) charm.rested = true;
+    charm.left = Math.min(charm.uses , charm.left + charm.back);
+  }
+}
+
+/** Some pools come back to a minimum as a fight starts (D129). */
+export function atLeast(c           )       {
+  for (const charm of Object.values(c.charms ?? {})) if (charm.least && charm.left !== null) charm.left = Math.max(charm.left, Math.min(charm.least, charm.uses ));
 }
 
 /** A new fight: whatever is worn is ready again, and what was used up stays used up (D116). */
@@ -206,12 +294,14 @@ export function readyItems(c           )       {
     if (charm.feature || charm.left === null || !charm.kept) continue;
     charm.left = Math.min(charm.left, charm.uses  - charm.kept) + charm.kept;
   }
-  for (const t of c.triggers ?? []) t.left = t.uses ?? null;
+  for (const t of c.triggers ?? []) if (!t.feature) t.left = t.uses ?? null;
 }
 
 /** A morning's rest: every item is ready again. */
 export function refreshCharms(c           )       {
-  for (const charm of Object.values(c.charms ?? {})) charm.left = charm.uses;
+  delete c.risen;
+  if (c.features?.eager) c.inspired = true;
+  for (const charm of Object.values(c.charms ?? {})) { charm.left = charm.uses; delete charm.rested; }
   for (const t of c.triggers ?? []) t.left = t.uses ?? null;
 }
 
@@ -222,7 +312,9 @@ const list = (xs          )         => (xs.length < 2 ? xs.join('') : `${xs.slic
 export function describeArt(a     )         {
   const where = [a.range > 5 && `${a.range} ft away`, a.shape && `${a.shape.size}-ft ${a.shape.type}`].filter(Boolean).join(', ');
   const what = [
-    a.sure && a.damage && `${a.damage} ${a.damageTypes[0]}`, !a.sure && a.damage && `heals ${a.damage}`,
+    a.sure && a.damage && `${a.damage} ${a.damageTypes[0]}`, a.save && `${a.save[0].toUpperCase()}${a.save.slice(1)} save`, a.save && a.damage && `${a.damage} ${a.damageTypes[0]}`, !a.sure && !a.save && a.damage && `heals ${a.damage}`,
+    a.card,
+    a.intercedes && 'any Cleric spell of level 5 or lower, without a slot',
     a.push && (a.push.feet > 0 ? `thrown ${a.push.feet} ft` : `dragged ${-a.push.feet} ft ${a.push.from === 'you' ? 'to you' : 'to the middle'}`),
     a.inflicts && `${a.inflicts.name[0].toUpperCase()}${a.inflicts.name.slice(1)} for ${a.inflicts.rounds === 1 ? 'a turn' : `${a.inflicts.rounds} turns`}`,
     a.swaps && 'trade places', a.surges && 'one more action this turn', a.preserves && 'friends within 30 ft healed, up to half their health', !a.sure && !a.damage && a.shape && `smoke nobody sees through, ${a.duration}`, a.sure && a.duration !== 'instantaneous' && `and again to whoever enters or ends a turn there, ${a.duration}`,

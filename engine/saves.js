@@ -4,16 +4,18 @@
 // breath, a Fireball, a Hold Person -- is the same shape: pick an area, find who
 // is in it, roll a save each, apply damage and conditions by outcome.
                                     
-import { rollD20, rollDamage } from './dice.js?v=my4ofzn0';
-import { applyDamage } from './attack.js?v=my4ofzn0';
-import { boonDice } from './spells.js?v=my4ofzn0';
-import * as C from './conditions.js?v=my4ofzn0';
+import { averageDice, luckOdds, lucky, rethrow, rollD20, rollDamage } from './dice.js?v=my7rbcfw';
+import { atTable } from './reacts.js?v=my7rbcfw';
+import { applyDamage, damageMultiplier, weaken } from './attack.js?v=my7rbcfw';
+import { boonDice } from './spells.js?v=my7rbcfw';
+import { defensesOf, meanSigned, rollSigned } from './effects.js?v=my7rbcfw';
+import * as C from './conditions.js?v=my7rbcfw';
 import {
   CELL_FEET, hasLineOfSight, idx, inBounds, occupiedCells, sightCell, xy,
-} from './grid.js?v=my4ofzn0';
+} from './grid.js?v=my7rbcfw';
                                            
              
-                                                                            
+                                                                                           
                     
 
 // ------------------------------------------------------------ saving throws
@@ -25,6 +27,10 @@ import {
                    
                                                                  
                       
+                                                     
+                
+                                            
+                                               
                     
  
 
@@ -34,8 +40,18 @@ export function rollSave(
   ability         ,
   dc        ,
   extra             = [],
+  /** Not worth something that comes back only with a night's sleep: being knocked over. */
+  minor = false,
+  /** What failing it would put on them. */
+  against                  = [],
+  /** Advantage the thing being saved against gives. */
+  eased = false,
+  /** Disadvantage it gives: Heightened Spell. */
+  harder = false,
 )             {
-  const bias = C.saveBias(c, ability);
+  const bias = C.saveBias(c, ability, against);
+  bias.advantage ||= eased;
+  bias.disadvantage ||= harder;
 
   if (bias.autoFail) {
     return {
@@ -51,32 +67,51 @@ export function rollSave(
   const mods             = [{ source: ability.toUpperCase(), value: c.saves[ability] }, ...extra];
   if (bias.penalty) mods.push({ source: 'Exhaustion', value: bias.penalty });
   // Bless and friends add a die to every save while they last.
-  for (const die of boonDice(c, 'save')) mods.push({ source: `1d${die}`, value: rng.roll(die) });
+  for (const die of boonDice(c, 'save')) mods.push(rollSigned(rng, die));
+  mods.push(...bias.flat);
 
   const mode = bias.advantage === bias.disadvantage ? 'normal'
     : bias.advantage ? 'advantage' : 'disadvantage';
-  const roll = rollD20(rng, mods, mode);
-  return { combatant: c.id, roll, dc, success: roll.total >= dc, reasons: bias.reasons };
+  let roll = lucky(rng, c, rollD20(rng, mods, mode)), again                     ;
+  // Both are taken by the engine itself, like Uncanny Dodge: what comes back every turn first.
+  if (roll.total < dc && c.inspired) {
+    c.inspired = false;
+    again = 'Heroic Inspiration';
+    roll = rethrow(rng, roll);
+  }
+  const nerve = { source: 'Indomitable', value: c.level ?? 0 };
+  if (roll.total < dc && c.unbowed && !minor && 20 + roll.total - roll.kept[0] + nerve.value >= dc) {
+    c.unbowed--;
+    again = 'Indomitable';
+    roll = rollD20(rng, [...mods, nerve], mode);
+  }
+  // A die they were given, or somebody's reaction (D129).
+  if (roll.total < dc && atTable()) roll = atTable() .test(c, roll, { kind: 'save', passes: r => r.total >= dc, need: dc, minor, against });
+  return { combatant: c.id, roll, dc, success: roll.total >= dc, ...(again ? { again } : {}), reasons: bias.reasons };
 }
 
 /** Probability of failing a save, for the AI's expected-value maths (D12). */
-export function saveFailChance(c           , ability         , dc        , shelter = 0)         {
-  const bias = C.saveBias(c, ability);
+export function saveFailChance(c           , ability         , dc        , shelter = 0, against                  = [], eased = false, harder = false)         {
+  const bias = C.saveBias(c, ability, against);
+  bias.advantage ||= eased;
+  bias.disadvantage ||= harder;
   if (bias.autoFail) return 1;
-  const boon = boonDice(c, 'save').reduce((s, d) => s + (d + 1) / 2, 0);
+  const boon = boonDice(c, 'save').reduce((s, d) => s + meanSigned(d), 0) + bias.flat.reduce((s, m) => s + m.value, 0);
   const need = dc - c.saves[ability] - bias.penalty - boon - (ability === 'dex' ? shelter : 0);
   const p = Math.min(0.95, Math.max(0.05, (21 - need) / 20));   // chance to succeed
   const success = bias.advantage === bias.disadvantage ? p
     : bias.advantage ? 1 - (1 - p) ** 2 : p ** 2;
-  return 1 - success;
+  return Math.max(0, 1 - success - luckOdds(c, p, bias.advantage === bias.disadvantage ? 'normal' : bias.advantage ? 'advantage' : 'disadvantage'));
 }
 
 // ------------------------------------------------------------ area templates
 
-                                                                                                             
+                                                                                                                        
 
                        
                    
+                                                                              
+                  
                                                    
                 
                    
@@ -132,6 +167,14 @@ export function areaCells(
       const sy = uy >= 0 ? 0 : -(inCells - 1);
       for (let y = 0; y < inCells; y++) {
         for (let x = 0; x < inCells; x++) consider(origin.x + sx + x, origin.y + sy + y);
+      }
+      break;
+    }
+    case 'around': {
+      // Everything within `size` of something two squares across, or `across`, whose corner the origin is.
+      const wide = (area.across ?? 2) - 1;
+      for (let y = origin.y - inCells; y <= origin.y + wide + inCells; y++) {
+        for (let x = origin.x - inCells; x <= origin.x + wide + inCells; x++) consider(x, y);
       }
       break;
     }
@@ -192,6 +235,14 @@ export function creaturesIn(
                   
                                                                                         
                  
+                                                                                       
+                      
+                  
+                                                                                                   
+                    
+                                       
+               
+                    
  
 
                                    
@@ -214,23 +265,27 @@ export function resolveSaveEffect(
   const out                     = [];
 
   for (const t of targets) {
-    const save             = effect.sure
-      ? { combatant: t.id, roll: { notation: 'sure', rolls: [], kept: [], modifiers: [], total: 0, mode: 'normal' }, dc: 0, success: false, automatic: true, reasons: [] }
-      : rollSave(rng, t, effect.ability, effect.dc, effect.ability === 'dex' && shelter(t) ? [{ source: 'Cover', value: shelter(t) }] : []);
+    const spared = effect.spared?.includes(t.id);
+    const save             = effect.sure || spared
+      ? { combatant: t.id, roll: { notation: 'sure', rolls: [], kept: [], modifiers: [], total: 0, mode: 'normal' }, dc: 0, success: Boolean(spared), automatic: true, ...(spared ? { spared: true          } : {}), reasons: [] }
+      : rollSave(rng, t, effect.ability, effect.dc, effect.ability === 'dex' && shelter(t) ? [{ source: 'Cover', value: shelter(t) }] : [], false, effect.conditions?.map(x => x.name), effect.eased, effect.hindered === t.id);
     const packets                 = [];
     // Evasion (D112) is about what a made save would halve.
     const evades = Boolean(t.features?.evasion) && effect.ability === 'dex' && (effect.onSuccess ?? 'half') === 'half' && C.canAct(t);
 
-    if (effect.damage?.length) {
-      for (const d of effect.damage) {
-        const r = rollDamage(rng, { count: d.count, die: d.die, bonus: d.bonus });
-        let amount = r.total;
+    if (effect.damage?.length && !spared) {
+      for (const [i, d] of effect.damage.entries()) {
+        // One reaction to a damage roll, taken off its first part, and none for a blow that will not land.
+        const lands = !save.success || (!evades && (effect.onSuccess ?? 'half') !== 'none');
+        const r = rollDamage(rng, lands ? d : { count: d.count, die: d.die, bonus: d.bonus });
+        let amount = i || !lands ? r.total : r.total - (atTable()?.damage(effect.source, t, r.total) ?? 0);
         if (save.success) {
           if ((effect.onSuccess ?? 'half') === 'none' || evades) amount = 0;
           else amount = Math.floor(amount / 2);
         } else if (evades) amount = Math.floor(amount / 2);
         if (amount > 0) packets.push({ amount, type: d.type });
       }
+      weaken(rng, packets, effect.less ?? []);
     }
 
     const { applied } = packets.length
@@ -247,7 +302,9 @@ export function resolveSaveEffect(
           rounds: cond.rounds,
           saveAbility: effect.ability,
           saveDc: effect.dc,
+          ...(effect.hindered === t.id ? { harder: true          } : {}),
           spell: effect.spell,
+          ...(effect.sourceType ? { from: effect.sourceType } : {}),
         });
         if (ok) conditionsApplied.push(cond.name);
       }
@@ -268,17 +325,16 @@ export function resolveSaveEffect(
 
 /** Expected damage from a save effect against one target, for AI scoring (D12). */
 export function previewSaveEffect(effect            , target           , shelter = 0)         {
-  const fail = effect.sure ? 1 : saveFailChance(target, effect.ability, effect.dc, shelter);
+  if (effect.spared?.includes(target.id)) return 0;
+  const fail = effect.sure ? 1 : saveFailChance(target, effect.ability, effect.dc, shelter, effect.conditions?.map(x => x.name), effect.eased, effect.hindered === target.id);
+  const defenses = defensesOf(target);
   const onSuccess = (effect.onSuccess ?? 'half') === 'half' ? 0.5 : 0;
 
   let average = 0;
   for (const d of effect.damage ?? []) {
-    const mean = d.count * ((d.die + 1) / 2) + d.bonus;
-    const mult = target.defenses.immunities.includes(d.type) ? 0
-      : target.defenses.resistances.includes(d.type) ? 0.5
-        : target.defenses.vulnerabilities.includes(d.type) ? 2 : 1;
-    average += mean * mult;
+    average += averageDice(d) * damageMultiplier(d.type, defenses);
   }
+  for (const die of effect.less ?? []) average = Math.max(Math.min(1, average), average - (die + 1) / 2);
   return average * (fail + (1 - fail) * onSuccess);
 }
 

@@ -5,20 +5,26 @@
 // engine's own reasons.
 import {
   abandonMission, buy, campaignLost, claimRewards, deserializeCampaign, equip, fieldMember, finishFight, healFatigue,
-  member, missionProblems, newCampaign, nextFight, restBetweenFights, sell, sellPrice, serializeCampaign, startMission,
-  attunedTo, copyPrice, copySpell, libraryFor, onSaleFrom, stash, unequip, FATIGUE,
-} from './engine/campaign-state.js?v=my4ofzn0';
+  emptyCampaign, member, missionProblems, newCampaign, nextFight, restBetweenFights, sell, sellPrice, serializeCampaign, startMission,
+  attunedTo, copyPrice, copySpell, libraryFor, missingFrom, packsGone, packsOf, onSaleFrom, savantFree, stash, unequip, FATIGUE,
+} from './engine/campaign-state.js?v=my7rbcfw';
                                                                             
 import {
-  customOffer, foundCampaign, hire, hireCustom, levelUp, offers, PARTY_SIZE, setParty, setPlaying,
-} from './engine/roster.js?v=my4ofzn0';
+  choosePick, customOffer, foundCampaign, hire, hireCustom, levelUp, offers, PARTY_SIZE, recallers, recallSpell, setParty, setPlaying,
+} from './engine/roster.js?v=my7rbcfw';
                                                       
-import { FIRST, gearFor, HIRE_CLASSES, LAST, looksFor, worth } from './engine/hires.js?v=my4ofzn0';
-import { art, campaignContent, characterOptions, item, mission, spell, ware } from './engine/content.js?v=my4ofzn0';
-import { usedUp } from './engine/campaign-content.js?v=my4ofzn0';
+import { choicesFor, make } from './engine/making.js?v=my7rbcfw';
+                                                 
+import { FIRST, gearFor, LAST, looksFor, worth } from './engine/hires.js?v=my7rbcfw';
+import { hireClasses, optionsFor } from './engine/classes.js?v=my7rbcfw';
+import { featCalled, featOffers, kinFeats, originOf } from './engine/feats.js?v=my7rbcfw';
+                                                   
+import { art, campaignContent, characterOptions, content, item, mission, packsHere, spell, ware } from './engine/content.js?v=my7rbcfw';
+import { usedUp } from './engine/campaign-content.js?v=my7rbcfw';
                                                                
-import { ATTUNED, BELT, describeArt, describePower } from './engine/magic.js?v=my4ofzn0';
-import { deriveCharacter } from './engine/character.js?v=my4ofzn0';
+import { ATTUNED, BELT, describeArt, describePower } from './engine/magic.js?v=my7rbcfw';
+import { picksOwed, pickSlots } from './engine/picks.js?v=my7rbcfw';
+import { deriveCharacter } from './engine/character.js?v=my7rbcfw';
                                                           
                                                        
                                                 
@@ -58,6 +64,15 @@ function numbers(sheet              ) {
   };
 }
 
+function featsView(c          , m        ) {
+  const def = { ...fieldMember(c, m), abilities: m.def.abilities };
+  const line = (t           )         => [t.ability && `+${featCalled(t.feat)?.raises?.by ?? 1} ${t.ability.toUpperCase()}`, t.list, ...(t.cantrips ?? []), t.spell, ...(t.skills ?? []).map(k => characterOptions().skills.find((s     ) => s.key === k)?.name ?? k)].filter(Boolean).join(', ');
+  return {
+    feats: (def.feats ?? []).map(t => ({ name: t.feat, chose: line(t), card: featCalled(t.feat)?.card ?? null })),
+    offers: m.owed.some(o => o.kind === 'ability-increase') ? featOffers(def) : [], origin: originOf(def), kinFeats: kinFeats(def),
+  };
+}
+
 function memberView(c          , m        ) {
   const worn = (id        ) => {
     const w = ware(c.items.find(o => o.id === id) .item);
@@ -67,6 +82,13 @@ function memberView(c          , m        ) {
     key: m.def.key, name: m.def.name, ...numbers(fieldMember(c, m)),
     look: m.look, sprite: spriteOf(m.look),
     fatigue: m.fatigue, gone: FATIGUE.gone, owed: m.owed,
+    picks: pickSlots(fieldMember(c, m)), undecided: picksOwed(fieldMember(c, m)),
+    // `feats` is what they have, `offers` what an increase could be taken as, and `origin` the one their background still owes them.
+    ...featsView(c, m),
+    subclass: m.def.subclass ?? null, missing: missingFrom(m),
+    // What a pack other than the open rules gives them, for their page: there is no book to look it up in.
+    added: (content().packs ?? []).slice(1).flatMap(p => p.features).filter(f => f.class === m.def.class && (!f.subclass || f.subclass === m.def.subclass) && f.level <= fieldMember(c, m).level)
+      .map(f => ({ name: f.name, card: f.card ?? '', missing: f.missing ?? null })),
     inParty: c.party.includes(m.def.key), caster: Boolean(m.def.spellcasting),
     book: m.def.spellcasting?.book ? { written: m.def.spellcasting.book.length, free: m.def.spellcasting.free ?? 0 } : null,
     gear: {
@@ -78,6 +100,12 @@ function memberView(c          , m        ) {
       attuned: attunedTo(c, m).length, attunedMost: ATTUNED, beltMost: BELT,
     },
   };
+}
+
+/** What the player may still change about somebody they are making. */
+function choicesView(c          , want        ) {
+  const made = make(c, want);
+  return made.ok ? choicesFor(made) : null;
 }
 
 function offerView(o       ) {
@@ -166,6 +194,7 @@ export function createCampaignRoutes(table       ) {
       phase: phaseOf(c), seed: c.seed, level: c.level, gold: c.gold, over: campaignLost(c), lately,
       prices: { heal: healPrice, hire: hirePrice, gear: gearAllowance }, partySize: PARTY_SIZE,
       party: c.party, playing: c.playing,
+      packs: c.packs ?? [], packsGone: packsGone(c),
       roster: c.roster.map(m => memberView(c, m)),
       missions: campaignContent().missions.map(m => ({
         key: m.key, name: m.name, level: m.level, brief: m.brief, fights: m.fights.length,
@@ -179,7 +208,7 @@ export function createCampaignRoutes(table       ) {
         ahead: m.requires.some(k => !c.missions[k]?.clears),
       })),
       active: a && {
-        mission: mission(a.missionKey).name, fight: a.run.index + 1, fights: a.run.plans.length, rested: a.rested,
+        mission: mission(a.missionKey).name, fight: a.run.index + 1, fights: a.run.plans.length, rested: a.rested, recall: recallers(c),
         party: a.run.party.map(x => ({ name: x.name, hp: Math.max(0, x.hp), maxHp: x.maxHp, dead: Boolean(x.deathSaves?.dead) })),
       },
       rewards: rewardsView(c), story: storyView(c),
@@ -207,6 +236,10 @@ export function createCampaignRoutes(table       ) {
   /** What the first screen needs to offer the four heroes and somebody new. */
   function setup() {
     const { heroes, settings } = campaignContent();
+    const priced = (base        ) => {
+      const w = campaignContent().items.find(x => x.base === base && !x.rarity) ;
+      return { key: base, name: w.name, price: w.price, detail: wareDetail(w), needsStr: item(base).strength_score_required ?? null };
+    };
     return {
       gearAllowance: settings.gearAllowance, partySize: PARTY_SIZE,
       heroes: heroes.map(h => ({
@@ -215,13 +248,12 @@ export function createCampaignRoutes(table       ) {
       })),
       species: Object.values     (characterOptions().species).map(s => s.name),
       names: { first: FIRST, last: LAST },
-      classes: Object.fromEntries(HIRE_CLASSES.map(cls => {
-        const gear = gearFor(cls);
-        const priced = (base        ) => {
-          const w = campaignContent().items.find(x => x.base === base && !x.rarity) ;
-          return { key: base, name: w.name, price: w.price, detail: wareDetail(w), needsStr: item(base).strength_score_required ?? null };
-        };
-        return [cls, { armor: gear.armor.map(priced), shield: gear.shield, weapons: gear.weapons.map(priced), looks: looksFor(cls).map(k => ({ key: k, sprite: spriteOf({ sprite: k }) })) }];
+      // Everything plain there is to carry: a Protector may have more of it than their class.
+      wares: Object.fromEntries(campaignContent().items.filter(w => w.base && !w.rarity).map(w => [w.base, priced(w.base )])),
+      classes: Object.fromEntries(hireClasses().map(cls => {
+        const gear = gearFor(cls), { primaryAbility, hitDie, saveProficiencies, skills, armorTraining, weapons } = optionsFor(cls);
+        const facts = { main: primaryAbility, die: hitDie, saves: saveProficiencies, skills: skills.choose, armor: armorTraining, weapons: weapons.categories, only: weapons.restriction };
+        return [cls, { facts, subclasses: optionsFor(cls).subclasses.map((s     ) => s.name), armor: gear.armor.map(priced), shield: gear.shield, weapons: gear.weapons.map(priced), looks: looksFor(cls).map(k => ({ key: k, sprite: spriteOf({ sprite: k }) })) }];
       })),
     };
   }
@@ -234,11 +266,13 @@ export function createCampaignRoutes(table       ) {
     const before         = [];
     const people = slots.map((slot, i) => {
       const alone = r.ok ? r : foundCampaign({ seed, slots: 'custom' in slot ? [...before, slot] : [slot] });
+      const soFar = !('custom' in slot) || !alone.ok ? null : before.length ? foundCampaign({ seed, slots: [...before] }) : { ok: true         , campaign: emptyCampaign(seed) };
+      const choices = soFar?.ok && 'custom' in slot ? choicesView(soFar.campaign, slot.custom) : null;
       before.push(alone.ok ? slot : 'hero' in slot ? { hero: slot.hero } : { custom: { name: `Nobody ${i}`, class: slot.custom.class } });
       if (!alone.ok) return { ok: false, reasons: alone.reasons };
       const m = r.ok ? r.campaign.roster[i] : alone.campaign.roster.at(-1) , def = fieldMember(alone.campaign, m);
       const weapons = def.weapons.map(w => w.key);
-      return { ok: true, name: def.name, ...numbers(def), look: m.look, sprite: spriteOf(m.look), armor: def.armor, shield: def.shield, weapons, worth: worth(def.armor, def.shield, weapons), caster: Boolean(def.spellcasting) };
+      return { ok: true, name: def.name, ...numbers(def), look: m.look, sprite: spriteOf(m.look), armor: def.armor, shield: def.shield, weapons, choices, worth: worth(def.armor, def.shield, weapons), caster: Boolean(def.spellcasting) };
     });
     return { ready: r.ok, reasons: r.ok ? [] : r.reasons, people };
   }
@@ -253,8 +287,8 @@ export function createCampaignRoutes(table       ) {
   /** The library: every wizard on the roster, and what each could copy next. */
   function library(c          ) {
     return c.roster.filter(m => m.def.spellcasting?.book).map(m => ({
-      key: m.def.key, name: m.def.name, look: m.look, sprite: spriteOf(m.look), written: m.def.spellcasting .book, free: m.def.spellcasting .free ?? 0,
-      spells: libraryFor(c, m.def.key).map(s => ({ ...s, price: copyPrice(m, s.level) })),
+      key: m.def.key, name: m.def.name, look: m.look, sprite: spriteOf(m.look), written: m.def.spellcasting .book, free: m.def.spellcasting .free ?? 0, savant: savantFree(c, m),
+      spells: libraryFor(c, m.def.key).map(s => ({ ...s, price: copyPrice(c, m, s) })),
     }));
   }
 
@@ -285,11 +319,21 @@ export function createCampaignRoutes(table       ) {
 
   const save = ()                => campaign && serializeCampaign(campaign, campaign.active?.fighting ? table.fight() : null);
 
+  /** Every pack on this device, for the screen that switches them on. */
+  const packList = () => packsHere().map((p, i) => ({ key: p.key, name: p.name, credit: p.credit ?? null, always: !i, own: Boolean(p.own),
+    // What is in it. The open rules are what everybody has, and are not read out.
+    lines: i ? [
+      ...p.features.map(f => ({ name: f.name, who: `${f.subclass ?? f.class}, level ${f.level}`, card: f.card ?? null, missing: f.missing ?? null })),
+      ...(p.feats ?? []).map(f => ({ name: f.name, who: `${f.kind} feat`, card: f.card, missing: f.missing ?? null })),
+    ] : [],
+  }));
+
   /** Answers a campaign route, or null when the path is somebody else's. */
   function handle(method        , path        , body     )               {
     const post = method === 'POST', b = body ?? {};
     switch (path) {
       case '/api/campaign/setup': return ok(setup());
+      case '/api/campaign/packs': return ok({ packs: packList() });
       case '/api/campaign/people': return ok(campaignContent().people.lines);
       case '/api/campaign/state': return view();
       case '/api/campaign/save':
@@ -323,6 +367,7 @@ export function createCampaignRoutes(table       ) {
         const r = restBetweenFights(home());
         return r.ok ? put(r, { rest: r.lines }) : refuse(r.reasons);
       }
+      case '/api/mission/recall': return put(recallSpell(home(), String(b.key), String(b.out), String(b.into)));
       case '/api/mission/abandon': return put(abandonMission(home()));
       case '/api/rewards/claim': {
         const was = home().rewards, r = claimRewards(home(), b.pick === undefined ? undefined : String(b.pick));
@@ -343,7 +388,7 @@ export function createCampaignRoutes(table       ) {
       }
       case '/api/hire/preview': {
         const r = customOffer(home(), b);
-        return r.ok ? ok({ offer: offerView(r.offer) }) : refuse(r.reasons);
+        return r.ok ? ok({ offer: { ...offerView(r.offer), choices: choicesView(home(), b) } }) : refuse(r.reasons);
       }
       case '/api/hire/take': {
         const r = b.custom ? hireCustom(home(), b.custom) : hire(home(), String(b.key));
@@ -354,8 +399,9 @@ export function createCampaignRoutes(table       ) {
       case '/api/party/equip':
         return put(b.off ? unequip(home(), String(b.key), String(b.id)) : equip(home(), String(b.key), String(b.id)));
       case '/api/party/heal': return put(healFatigue(home(), String(b.key)));
+      case '/api/party/choose': return put(choosePick(home(), String(b.key), b.kind, Array.isArray(b.answers) ? b.answers.map(String) : []));
       case '/api/party/level-up':
-        return put(levelUp(home(), String(b.key), { increases: b.increases, cantrips: b.cantrips, prepared: b.prepared }));
+        return put(levelUp(home(), String(b.key), { increases: b.increases, feats: b.feats, cantrips: b.cantrips, prepared: b.prepared, found: b.found }));
     }
     return null;
   }
@@ -363,12 +409,14 @@ export function createCampaignRoutes(table       ) {
   return {
     handle, load, save, view,
     get campaign() { return campaign; },
+    /** The packs its campaign is played with. */
+    get packs()           { return packsOf(campaign); },
     /** A roster member's sheet at the campaign's level, for the sheet and the spellbook. */
     sheet(key        )                                           {
       const m = campaign?.roster.find(x => x.def.key === key);
       return m ? { def: fieldMember(campaign , m), look: m.look } : null;
     },
-    prepare(key        , wanted                                              )          {
+    prepare(key        , wanted                                                                )          {
       const r = levelUp(home(), key, wanted);
       if (r.ok) campaign = r.campaign;
       return r;

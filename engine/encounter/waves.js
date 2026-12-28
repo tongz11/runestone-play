@@ -3,19 +3,20 @@
 // get ready for it. When the round turns over it is there, and runs to the
 // nearest cover -- through whatever overwatch was set for it. It acts after
 // everybody else, so nobody is struck by somebody they had no turn to answer.
-import { combatantFromMonster, resetIds } from '../combatant.js?v=my4ofzn0';
-import { parseEnemyList } from '../enemies.js?v=my4ofzn0';
-import { monster } from '../content.js?v=my4ofzn0';
-import { CELL_FEET, canStand, canStopAt, costMap, creatureDistance, groundLevel, idx, inBounds, occupancyOf, pathTo, xy } from '../grid.js?v=my4ofzn0';
+import { combatantFromMonster, resetIds } from '../combatant.js?v=my7rbcfw';
+import { parseEnemyList } from '../enemies.js?v=my7rbcfw';
+import { monster } from '../content.js?v=my7rbcfw';
+import { CELL_FEET, canStand, canStopAt, costMap, creatureDistance, groundLevel, idx, inBounds, occupancyOf, pathTo, xy } from '../grid.js?v=my7rbcfw';
                                                     
                                                 
                                                  
-import { living, markDown, say } from './shared.js?v=my4ofzn0';
-import { coverFor } from './targeting.js?v=my4ofzn0';
-import { watchersStrike } from './movement.js?v=my4ofzn0';
-import { zonesEntered } from './zone-effects.js?v=my4ofzn0';
-import { sweeps } from './shove.js?v=my4ofzn0';
-import { inOmen } from './omens.js?v=my4ofzn0';
+import { living, markDown, say } from './shared.js?v=my7rbcfw';
+import { coverFor } from './targeting.js?v=my7rbcfw';
+import { watchersStrike } from './movement.js?v=my7rbcfw';
+import { zonesEntered } from './zone-effects.js?v=my7rbcfw';
+import { sweeps } from './shove.js?v=my7rbcfw';
+import { inOmen } from './omens.js?v=my7rbcfw';
+import { spreadAuras } from '../auras.js?v=my7rbcfw';
 
 /** Where one lot of reinforcements has got to. */
                             
@@ -105,6 +106,7 @@ function arrive(e           , g           )       {
       e.combatants.push(c);
       e.order.push(c.id);
       runIn(e, c, n % 2 === 0);
+      spreadAuras(e);
     }
   }
 }

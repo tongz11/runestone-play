@@ -45,10 +45,13 @@
     if (e.key === 'Escape') { e.preventDefault(); leave(); }
   }
 
+  const taken = list => new Set((list ?? []).filter(s => s.prepared).map(s => s.name.toLowerCase()));
+
   /** The two counters, recomputed from the working set on every change. */
   function counts() {
     const { book, chosen } = state;
-    const cantrips = book.cantrips.filter(s => chosen.has(s.name.toLowerCase())).length;
+    const cantrips = book.cantrips
+      .filter(s => !s.alwaysPrepared && chosen.has(s.name.toLowerCase())).length;
     // A subclass's grants ride along free and are not counted, matching the
     // engine's own rule.
     const prepared = book.spells
@@ -66,6 +69,13 @@
     // Under is as wrong as over for cantrips, which are known exactly.
     c.classList.toggle('sb2-over', n.cantrips !== book.cantripsKnown);
     p.classList.toggle('sb2-over', n.prepared > book.preparedLimit);
+    // Spells a feature teaches from other lists sit at the end of the list, so the counter goes to them.
+    const f = $(scrim, '#sb2-f');
+    f.hidden = !book.found;
+    if (book.found) {
+      f.innerHTML = `${esc(book.found.name)} <b>${state.found.size}</b> / ${book.found.count}`;
+      f.classList.toggle('sb2-over', state.found.size !== book.found.count);
+    }
   }
 
   function matches(spell, query) {
@@ -77,13 +87,23 @@
   }
 
   function paintList() {
-    const { book, chosen, scrim, query } = state;
+    const { book, scrim, query } = state;
     const list = $(scrim, '#sb2-list');
     list.textContent = '';
 
-    const all = [...book.cantrips, ...book.spells].filter(s => matches(s, query));
-    let level = -1;
-    for (const spell of all) {
+    const all = [...book.cantrips, ...book.spells].filter(s => matches(s, query))
+      .map(s => [s, state.chosen]);
+    const found = (book.found?.spells ?? []).filter(s => matches(s, query)).map(s => [s, state.found]);
+    let level = -1, section = false;
+    for (const [spell, chosen] of [...all, ...found]) {
+      if (chosen === state.found && !section) {
+        section = true;
+        level = -1;
+        const title = document.createElement('li');
+        title.className = 'sb2-level sb2-found';
+        title.textContent = `${book.found.name}: choose ${book.found.count}`;
+        list.appendChild(title);
+      }
       if (spell.level !== level) {
         level = spell.level;
         const head = document.createElement('li');
@@ -115,10 +135,10 @@
       mark.disabled = spell.alwaysPrepared;
       mark.setAttribute('aria-pressed', on ? 'true' : 'false');
       mark.title = spell.alwaysPrepared
-        ? `${spell.name} is always prepared by your subclass`
+        ? `${spell.name} is always prepared ${spell.discovered ? 'by ' + book.found.name : 'by your subclass'}`
         : on ? `Unprepare ${spell.name}` : `Prepare ${spell.name}`;
       mark.setAttribute('aria-label', mark.title);
-      mark.onclick = () => { if (!spell.alwaysPrepared) toggle(spell); };
+      mark.onclick = () => { if (!spell.alwaysPrepared) toggle(spell, chosen); };
       row.appendChild(mark);
 
       const name = document.createElement('button');
@@ -151,10 +171,13 @@
     }
   }
 
-  function toggle(spell) {
-    const key = spell.name.toLowerCase(), { book, chosen } = state;
+  function toggle(spell, chosen) {
+    const key = spell.name.toLowerCase(), { book } = state;
     if (chosen.has(key)) chosen.delete(key);
-    else {
+    else if (chosen === state.found) {
+      if (chosen.size >= book.found.count) { note(`Only ${book.found.count} from ${book.found.name}. Take one off first.`, true); return; }
+      chosen.add(key);
+    } else {
       // Too many is refused at the tap, not when saving (B18).
       const n = counts();
       if (spell.level === 0 && n.cantrips >= book.cantripsKnown) { note(`Only ${book.cantripsKnown} cantrips. Take one off first.`, true); return; }
@@ -199,8 +222,8 @@
 
   async function save() {
     const { book, chosen } = state;
-    const pick = list => list
-      .filter(s => chosen.has(s.name.toLowerCase()))
+    const pick = (list, of = chosen) => list
+      .filter(s => of.has(s.name.toLowerCase()))
       .map(s => s.name);
 
     note('Saving…');
@@ -209,20 +232,19 @@
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          cantrips: pick(book.cantrips),
+          cantrips: pick(book.cantrips.filter(s => !s.alwaysPrepared)),
           // Always-prepared spells are the engine's to add back; sending them
           // would be the panel asserting a rule it does not own.
           prepared: pick(book.spells.filter(s => !s.alwaysPrepared)),
+          ...(book.found ? { found: pick(book.found.spells, state.found) } : {}),
         }),
       });
       const body = await res.json();
       if (!res.ok) { note(body.error ?? 'The book refused that.', true); return false; }
 
       state.book = body.book;
-      state.chosen = new Set(
-        [...body.book.cantrips, ...body.book.spells]
-          .filter(s => s.prepared).map(s => s.name.toLowerCase()),
-      );
+      state.chosen = taken([...body.book.cantrips, ...body.book.spells]);
+      state.found = taken(body.book.found?.spells);
       state.dirty = false;
       paintList();
       paintBudgets();
@@ -262,7 +284,9 @@
             <div class="sb2-budgets">
               <span class="sb2-budget" id="sb2-c"></span>
               <span class="sb2-budget" id="sb2-p"></span>
+              <button type="button" class="sb2-budget" id="sb2-f" hidden></button>
             </div>
+            ${book.rule ? `<p class="sb2-sub">${esc(book.rule)}</p>` : ''}
             <div class="sb2-filter">
               <input type="search" id="sb2-q" placeholder="Search by name, school or text" aria-label="Search spells">
             </div>
@@ -288,14 +312,13 @@
       reading: null,
       dirty: false,
       onSaved: opts.onSaved,
-      chosen: new Set(
-        [...book.cantrips, ...book.spells].filter(s => s.prepared)
-          .map(s => s.name.toLowerCase()),
-      ),
+      chosen: taken([...book.cantrips, ...book.spells]),
+      found: taken(book.found?.spells),
     };
 
     $(scrim, '#sb2-close').onclick = leave;
     $(scrim, '#sb2-save').onclick = save;
+    $(scrim, '#sb2-f').onclick = () => $(scrim, '.sb2-found')?.scrollIntoView({ block: 'start' });
     $(scrim, '#sb2-q').oninput = e => { state.query = e.target.value.trim(); paintList(); };
     // Clicking the darkened page behind the book shuts it; clicking the book
     // does not, or every mark would close it.

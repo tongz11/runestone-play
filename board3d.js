@@ -7629,6 +7629,7 @@
       });
     }
     for (const o of (view && view.objects) || []) {
+      if (o.wall) continue;   // walls.js draws those
       out.push({
         id: o.id, name: o.name, kind: 'object', side: 'object', blast: Boolean(o.blast), falls: Boolean(o.blast && o.blast.at),
         x: o.position.x, y: o.position.y, footprint: o.footprint || 1,
@@ -10684,7 +10685,7 @@
   };
 
   /** What a weapon's name puts in her hands. The first that matches wins. */
-  const HANDS = [[/musket/i, 'musket'], [/pistol/i, 'pistol'], [/greatsword|greataxe|glaive|halberd/i, 'greatsword'], [/maul|greatclub/i, 'maul'], [/hammer/i, 'hammer'], [/mace|morningstar|flail|club/i, 'mace'], [/staff/i, 'staff'], [/hand crossbow/i, 'handcrossbow'], [/heavy crossbow/i, 'heavycrossbow'], [/crossbow/i, 'crossbow'], [/longbow/i, 'longbow'], [/bow\b/i, 'shortbow'], [/javelin|dart|spear|sling|hand ?axe/i, null], [/dagger|dirk|knife/i, 'dagger'], [/./, 'sword']];
+  const HANDS = [[/unarmed/i, null], [/musket/i, 'musket'], [/pistol/i, 'pistol'], [/greatsword|greataxe|glaive|halberd/i, 'greatsword'], [/maul|greatclub/i, 'maul'], [/hammer/i, 'hammer'], [/mace|morningstar|flail|club/i, 'mace'], [/staff/i, 'staff'], [/hand crossbow/i, 'handcrossbow'], [/heavy crossbow/i, 'heavycrossbow'], [/crossbow/i, 'crossbow'], [/longbow/i, 'longbow'], [/bow\b/i, 'shortbow'], [/javelin|dart|spear|sling|hand ?axe/i, null], [/dagger|dirk|knife/i, 'dagger'], [/./, 'sword']];
   function loadoutFor(weapon, before) {
     for (const [is, name] of HANDS) if (is.test(weapon || '')) return name || before || 'sword';
     return before || 'sword';
@@ -11366,6 +11367,139 @@
   }
 
   NS.createCellMarks = createCellMarks;
+})();
+
+;
+// --- board3d/things.js
+/**
+ * What a spell has put on the board (D129, 2d): a floating blade, a ball of fire, a shaft of
+ * light, a pack. One plain shape each, enough to see where it is; the area it reaches is
+ * drawn by marks.js like every other.
+ *
+ *   const things = Board3D.createThings(board);  scene.add(things.root);
+ *   things.set([{ id, kind, across, at: { x, y } }]);   // again and again; only a change rebuilds
+ */
+(() => {
+  const NS = window.Board3D || (window.Board3D = {});
+  const COLOR = { weapon: 0xcfe3ff, sphere: 0xff7a2a, beam: 0xdfe8ff, pack: 0xa8d8a0, spirit: 0x9fd0ff, hound: 0xc9b8ff, fey: 0xf0a8e0 };
+
+  const see = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false });
+  const mesh = (geometry, material, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); return m; };
+
+  /** A ghost of a beast or a spirit: a body and a head of light. */
+  const ghost = (color, s, x, z) => [
+    mesh(new THREE.SphereGeometry(0.26 * s, 12, 8).scale(1.5, 0.8, 0.8), see(color, 0.7), x, 0.34 * s, z),
+    mesh(new THREE.SphereGeometry(0.16 * s, 10, 8), see(color, 0.9), x + 0.4 * s, 0.56 * s, z),
+  ];
+  const SHAPE = {
+    weapon: c => [
+      mesh(new THREE.BoxGeometry(0.1, 0.8, 0.04), see(c, 0.95), 0, 1, 0),
+      mesh(new THREE.BoxGeometry(0.4, 0.07, 0.08), see(0xffd884, 0.95), 0, 0.58, 0),
+      mesh(new THREE.BoxGeometry(0.07, 0.24, 0.07), see(0xffd884, 0.95), 0, 0.45, 0),
+    ],
+    sphere: c => [
+      mesh(new THREE.SphereGeometry(0.4, 16, 12), see(c, 0.92), 0, 0.42, 0),
+      mesh(new THREE.SphereGeometry(0.5, 16, 12), see(0xffc060, 0.3), 0, 0.42, 0),
+    ],
+    beam: c => [mesh(new THREE.CylinderGeometry(1.45, 1.45, 4, 24, 1, true), Object.assign(see(c, 0.2), { side: THREE.DoubleSide }), 0, 2, 0)],
+    pack: c => [[-0.5, -0.4], [0.35, -0.1], [-0.3, 0.45]].flatMap(([x, z]) => ghost(c, 1, x, z)),
+    hound: c => ghost(c, 1.1, 0, 0),
+    spirit: c => [mesh(new THREE.ConeGeometry(0.7, 1.8, 14), see(c, 0.5), 0, 0.9, 0), mesh(new THREE.SphereGeometry(0.34, 12, 10), see(c, 0.8), 0, 1.9, 0)],
+  };
+  SHAPE.fey = SHAPE.spirit;
+
+  NS.createThings = board => {
+    const root = new THREE.Group();
+    root.name = 'board3d:things';
+    let shown = '';
+    const clear = () => {
+      root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      root.clear();
+    };
+    function set(list) {
+      const key = JSON.stringify(list);
+      if (key === shown) return;
+      shown = key;
+      clear();
+      for (const t of list) {
+        const g = new THREE.Group();
+        g.add(...(SHAPE[t.kind] || SHAPE.spirit)(COLOR[t.kind] || 0xffffff));
+        // After the river and the marks on the ground, which are see-through too.
+        g.children.forEach((m, i) => { m.renderOrder = 7 + i * 0.01; });
+        g.position.copy(board.cellToWorld(t.at.x, t.at.y, t.across));
+        root.add(g);
+      }
+    }
+    return { root, set, dispose: clear };
+  };
+})();
+
+;
+// --- board3d/walls.js
+/**
+ * The walls a spell raises (D129, stage 4): stone, ice and force stand, fire, thorns, wind and blades are
+ * seen through more or less. One shape to a square, so a wall can lose a panel and be drawn again.
+ *
+ *   const walls = Board3D.createWalls(board);  scene.add(walls.root);
+ *   walls.set([{ look, cells: [{ x, y }] }]);   // again and again; only a change rebuilds
+ */
+(() => {
+  const NS = window.Board3D || (window.Board3D = {});
+  const solid = (color, more) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...more });
+  const light = (color, opacity) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+  const box = (w, h, d, y) => new THREE.BoxGeometry(w, h, d).translate(0, y ?? h / 2, 0);
+  const cone = (r, h) => new THREE.ConeGeometry(r, h, 7).translate(0, h / 2, 0);
+  /** Several of the same thing about a square, each a little different: `[x, z, turn, lean, size]`. */
+  const ABOUT = [[-0.3, -0.25, 0.4, 0.2, 1], [0.28, -0.3, 1.9, -0.25, 0.8], [0, 0.05, 3, 0.1, 1.15], [-0.25, 0.3, 4.4, -0.15, 0.85], [0.3, 0.28, 5.5, 0.3, 0.95]];
+  const ONE = [[0, 0, 0, 0, 1]];
+
+  const LOOK = {
+    stone: () => [[box(0.98, 1.25, 0.98), solid(0x8d8a84), ONE], [box(1.02, 0.1, 1.02, 1.28), solid(0x75726c), ONE]],
+    ice: () => [[box(0.98, 1.2, 0.98), solid(0x9fd4f2, { transparent: true, opacity: 0.72, roughness: 0.15 }), ONE], [cone(0.2, 0.5).translate(0, 1.15, 0), solid(0xd8f1ff, { roughness: 0.2 }), ABOUT.slice(0, 3)]],
+    force: () => [[box(1, 1.3, 1), light(0x8fb8ff, 0.2), ONE], [box(1, 0.05, 1, 1.3), light(0xcfe0ff, 0.55), ONE]],
+    fire: () => [[cone(0.3, 1.25), light(0xff6a1a, 0.5), ABOUT], [cone(0.16, 0.8), light(0xffd35a, 0.7), ABOUT]],
+    thorns: () => [[box(0.09, 1.2, 0.09), solid(0x4d3a22), ABOUT], [cone(0.3, 0.85).translate(0, 0.2, 0), solid(0x3f5a2a), ABOUT]],
+    wind: () => [[new THREE.TorusGeometry(0.34, 0.03, 5, 14).rotateX(Math.PI / 2), light(0xe8f4ff, 0.55), [[0, 0, 0, 0.2, 1, 0.3], [0, 0, 1, -0.2, 1.15, 0.75], [0, 0, 2, 0.15, 1.3, 1.2]]]],
+    blades: () => [[box(0.1, 0.75, 0.03), light(0xdfe6f2, 0.85), ABOUT.map(([x, z, a, , s], i) => [x, z, a, 0.9, s, 0.2 + i * 0.16])]],
+    air: () => [[box(1, 0.45, 1), light(0xbfe6ff, 0.3), ONE]],
+  };
+
+  NS.createWalls = board => {
+    const root = new THREE.Group();
+    root.name = 'board3d:walls';
+    let shown = '';
+    const clear = () => {
+      root.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+      root.clear();
+    };
+    /** True when something changed, and the shadows with it. */
+    function set(list) {
+      const key = JSON.stringify(list);
+      if (key === shown) return false;
+      shown = key;
+      clear();
+      const at = new THREE.Object3D();
+      at.rotation.order = 'YXZ';
+      for (const w of list) for (const [geometry, material, places] of (LOOK[w.look] || LOOK.force)()) {
+        const all = new THREE.InstancedMesh(geometry, material, w.cells.length * places.length);
+        w.cells.forEach((c, n) => places.forEach(([x, z, turn, lean, size, up = 0], k) => {
+          at.position.copy(board.cellToWorld(c.x, c.y, 1)).add(new THREE.Vector3(x, up, z));
+          at.rotation.set(lean, places === ONE ? 0 : turn + c.x * 1.7 + c.y * 2.3, 0);
+          at.scale.setScalar(size);
+          at.updateMatrix();
+          all.setMatrixAt(n * places.length + k, at.matrix);
+        }));
+        const glows = material.type === 'MeshBasicMaterial';
+        all.castShadow = all.receiveShadow = !glows;
+        // After the river and the marks on the ground, which are see-through too.
+        if (material.transparent) all.renderOrder = 8;
+        all.frustumCulled = false;
+        root.add(all);
+      }
+      return true;
+    }
+    return { root, set, dispose: clear };
+  };
 })();
 
 ;

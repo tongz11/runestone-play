@@ -13,13 +13,15 @@
  * The only new thing is the adapter that lets those draft-shaped functions read
  * a saved character.
  */
-import { characterOptions, spell as spellRecord } from './content.js?v=my4ofzn0';
-import { alwaysPreparedFor, maxSpellLevel, spellsFor } from './build.js?v=my4ofzn0';
+import { characterOptions, spell as spellRecord } from './content.js?v=my7rbcfw';
+import { alwaysPreparedFor, maxSpellLevel, spellsFor } from './build.js?v=my7rbcfw';
                                                  
                                                    
-import { abilityMod } from './character.js?v=my4ofzn0';
-import { rules } from './content.js?v=my4ofzn0';
-import { hasResolvableEffect, playable } from './spells.js?v=my4ofzn0';
+import { abilityMod } from './character.js?v=my7rbcfw';
+import { picksOf } from './picks.js?v=my7rbcfw';
+import { chosenAlways, chosenKnows, classRow, discoverable, discoveriesOf, discoveryOf } from './classes.js?v=my7rbcfw';
+import { rules } from './content.js?v=my7rbcfw';
+import { hasResolvableEffect, playable } from './spells.js?v=my7rbcfw';
                                              
                                             
 
@@ -40,6 +42,8 @@ import { hasResolvableEffect, playable } from './spells.js?v=my4ofzn0';
                     
                                                                           
                           
+                                                                           
+                    
  
 
                             
@@ -68,6 +72,10 @@ import { hasResolvableEffect, playable } from './spells.js?v=my4ofzn0';
                                                 
      
                                                  
+                                                                                          
+                                                                          
+                                                                
+                      
  
 
 /**
@@ -153,6 +161,8 @@ export function spellbookFor(def              )            {
     spells: [],
     caster: Boolean(casting),
     book: null,
+    found: null,
+    rule: classRow(def.class)?.changes === 'level' ? 'After setting out, one prepared spell and one cantrip can be replaced with each level.' : null,
   };
   if (!casting) return base;
 
@@ -165,9 +175,11 @@ export function spellbookFor(def              )            {
     : cls.casterType === 'HALF' ? rules().spellSlots.half
       : cls.casterType === 'PACT' ? rules().spellSlots.pact
         : null;
-  base.slots = slotTable?.[def.level] ?? [];
+  const row           = slotTable?.[def.level] ?? [];
+  base.slots = cls.casterType === 'PACT' ? Array.from({ length: row[1] ?? 0 }, (_, i) => (i + 1 === row[1] ? row[0] : 0)) : row;
 
-  base.cantripsKnown = casting.cantripsByLevel?.[def.level] ?? 0;
+  // A Thaumaturge knows one more (D128).
+  base.cantripsKnown = (casting.cantripsByLevel?.[def.level] ?? 0) + (picksOf(def).order === 'thaumaturge' ? 1 : 0) + chosenKnows(def);
   base.preparedLimit = casting.preparedByLevel?.[def.level] ?? 0;
   base.maxLevel = maxSpellLevel(draft);
 
@@ -181,16 +193,28 @@ export function spellbookFor(def              )            {
     try { return spellRecord(name); } catch { return null; }
   };
 
+  const taught = discoveryOf(def);
+  const learned = new Set([...(taught ? discoveriesOf(def) : []), ...chosenAlways(def)]);
+  /** A spell a feature taught is locked in the class's own list, and counts for nothing there. */
+  const locked = (e                )                 => (learned.has(e.name) ? { ...e, prepared: true, alwaysPrepared: true, discovered: true } : e);
+  if (taught) {
+    base.found = {
+      name: taught.name,
+      count: taught.count,
+      spells: discoverable(def).map(s => entryFor(s, learned.has(s.name), false)).sort((a, b) => a.level - b.level || a.name.localeCompare(b.name)),
+    };
+  }
+
   for (const opt of spellsFor(draft, 'cantrip')) {
     const raw = lookup(opt.name);
-    if (raw) base.cantrips.push(entryFor(raw, chosenCantrips.has(opt.name.toLowerCase()), false));
+    if (raw) base.cantrips.push(locked(entryFor(raw, chosenCantrips.has(opt.name.toLowerCase()), false)));
   }
   for (const opt of spellsFor(draft, 'prepared')) {
     const raw = lookup(opt.name);
     if (!raw) continue;
     const always = granted.has(opt.name.toLowerCase());
     if (written && !always && !written.has(opt.name.toLowerCase())) continue;
-    base.spells.push(entryFor(raw, always || chosenSpells.has(opt.name.toLowerCase()), always));
+    base.spells.push(locked(entryFor(raw, always || chosenSpells.has(opt.name.toLowerCase()), always)));
   }
   return base;
 }
@@ -200,7 +224,7 @@ export const FIRST_PAGES = 6, PAGES_A_LEVEL = 2;
 
 /** A wizard's book as a campaign starts it: what they have prepared, and what is left of the free ones to choose. */
 export function newBook(def              )                                          {
-  if (def.class !== 'Wizard' || !def.spellcasting) return null;
+  if (!classRow(def.class)?.book || !def.spellcasting) return null;
   const book = [...def.spellcasting.prepared];
   return { book, free: Math.max(0, FIRST_PAGES + PAGES_A_LEVEL * (def.level - 1) - book.length) };
 }
@@ -231,11 +255,19 @@ export function unwritten(def              )                   {
  */
 export function prepare(
   def              ,
-  next                                              ,
+  next                                                                ,
 )                {
-  const book = spellbookFor(def);
+  const found = next.found && [...new Set(next.found)];
+  // What is taught decides what is locked and free below, so it is read as it will be.
+  const book = spellbookFor(found && def.spellcasting ? { ...def, spellcasting: { ...def.spellcasting, found } } : def);
   const errors           = [];
   if (!book.caster) return { def, errors: [`${def.name} does not cast spells.`] };
+  if (found) {
+    if (!book.found) return { def, errors: [`${def.name} has no spells to learn that way.`] };
+    const can = new Set(book.found.spells.map(s => s.name));
+    for (const name of found) if (!can.has(name)) errors.push(`${name} cannot be learned with ${book.found.name}.`);
+    if (found.length !== book.found.count) errors.push(`${book.found.name}: choose ${book.found.count}; ${found.length} chosen.`);
+  }
 
   const byName = (list                  ) =>
     new Map(list.map(e => [e.name.toLowerCase(), e]));
@@ -255,8 +287,9 @@ export function prepare(
     if (!entry) errors.push(book.book ? `${name} is not in ${def.name}'s spellbook.` : `${name} is not on the ${def.class} list at level ${def.level}.`);
   }
 
-  if (cantrips.length !== book.cantripsKnown) {
-    errors.push(`A ${def.class} of level ${def.level} knows exactly ${book.cantripsKnown} cantrips; ${cantrips.length} chosen.`);
+  const own = cantrips.filter(n => !legalCantrips.get(n.toLowerCase())?.alwaysPrepared);
+  if (own.length !== book.cantripsKnown) {
+    errors.push(`A ${def.class} of level ${def.level} knows exactly ${book.cantripsKnown} cantrips; ${own.length} chosen.`);
   }
 
   // The subclass's grants ride along free, so they are not counted against the
@@ -266,11 +299,21 @@ export function prepare(
     errors.push(`A ${def.class} of level ${def.level} prepares at most ${book.preparedLimit} spells; ${counted.length} chosen.`);
   }
 
+  // One replaced a level, counted against the lists as they were when the level came (D129).
+  const was = def.spellcasting?.was;
+  if (was) {
+    const kept = new Set([...cantrips, ...prepared, ...(found ?? def.spellcasting?.found ?? [])]);
+    const gone = (list                      , now             ) => (list ?? []).filter(n => !now.has(n)).length;
+    if (gone(was.cantrips, kept) > 1) errors.push(`A ${def.class} replaces one cantrip with each level.`);
+    if (gone(was.prepared, kept) > 1) errors.push(`A ${def.class} replaces one prepared spell with each level.`);
+    if (found && gone(was.found, new Set(found)) > 1) errors.push(`${book.found .name}: one spell can be replaced with each level.`);
+  }
+
   if (errors.length) return { def, errors };
 
   // Always-prepared spells are stored too, so the combatant can cast them
   // without the caller having to re-derive the subclass's grants.
-  const granted = book.spells.filter(e => e.alwaysPrepared).map(e => e.name);
+  const granted = book.spells.filter(e => e.alwaysPrepared && !e.discovered).map(e => e.name);
   const merged = [...new Set([...prepared, ...granted])];
 
   return {
@@ -281,6 +324,7 @@ export function prepare(
         ability: (def.spellcasting?.ability ?? book.ability)       ,
         cantrips,
         prepared: merged,
+        ...(found ? { found } : {}),
       },
     },
     errors: [],

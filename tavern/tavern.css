@@ -41,6 +41,15 @@
 .cards, .loot { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; } .loot li { padding: 10px 14px; background: var(--panel); border-radius: 8px; border: 1px solid var(--line); }
 #adv .hp { position: relative; width: 150px; height: 24px; border-radius: 6px; overflow: hidden; background: #14100c; text-align: center; font-size: 14px; } #adv .hp i { position: absolute; inset: 0 auto 0 0; background: #4d7a42; } #adv .hp span { position: relative; line-height: 24px; }
 
+/* Who is being made, over every step; and short facts, each with its name */
+.a-who { display: flex; gap: 12px; align-items: center; } .a-who .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; } #adv .a-face { padding: 4px; line-height: 0; border-radius: 50%; } .a-face .tv-face { width: 56px; height: 56px; }
+.a-facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 14px; padding: 10px 12px; border-radius: 8px; background: var(--raise); font-size: 15px; } .a-facts b { color: var(--gold); font-weight: 600; max-width: 38vw; } #adv .a-name { font-size: 14px; }
+/* Making a character: the steps stay in reach while the line-up scrolls away, and the six scores have a button either side */
+#adv .a-stage.making { position: relative; } #adv .a-steps { position: sticky; top: 0; z-index: 4; margin: 0 -14px; padding: 8px 14px; background: var(--panel); }
+.a-step { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 122px; } #adv .a-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(74px, 1fr)); gap: 6px; } #adv .a-steps button { padding: 6px 0; min-width: 0; font-size: 13px; }
+.a-scores { display: flex; flex-direction: column; gap: 6px; } .a-scores > div { display: grid; grid-template-columns: 1fr 44px 30px 44px 64px; gap: 6px; align-items: center; text-align: center; } .a-scores .grow { text-align: left; } .a-main { display: block; font-size: 12px; color: var(--gold); } #adv .a-scores button { min-width: 44px; padding: 0; font-size: 20px; } .a-total { color: var(--soft); font-size: 14px; } .a-total b { color: var(--ink); font-size: 18px; }
+.a-ask, .a-about { display: flex; flex-direction: column; gap: 8px; } .a-about { padding: 10px 12px; border-radius: 8px; background: var(--raise); } #adv .a-about p { margin: 0; white-space: pre-line; } .a-left { color: var(--gold); font-weight: 650; } .a-by { min-width: 26px; font-weight: 650; }
+
 /* The room and what is over it */
 #advHall { position: absolute; inset: 0; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .tv-canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; display: block; } .tv-canvas:active { cursor: grabbing; }
@@ -79,7 +88,7 @@
 .a-kit { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; background: rgba(0, 0, 0, .18); } .a-place { display: grid; grid-template-columns: 84px 1fr; gap: 6px 10px; align-items: start; padding: 8px 10px; } .a-place + .a-place { border-top: 1px solid var(--line); }
 .a-place-name { display: flex; flex-direction: column; gap: 4px; padding-top: 10px; font-size: 14px; } .a-worn { display: flex; flex-wrap: wrap; gap: 6px; } #adv .a-slot { padding: 6px 12px; text-align: left; } #adv .a-slot.magic { color: var(--gold); } #adv .a-empty { border-style: dashed; background: none; color: var(--soft); }
 .a-chosen { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 10px; padding: 10px 0 4px; } #adv .a-chosen > .row { flex-wrap: nowrap; } #adv .card .a-tell { flex: 1; } #adv .a-tell { padding: 0; border: 0; background: none; text-align: left; min-height: 44px; }
-.owed { padding: 12px; border-radius: 10px; border: 1px solid #6f9560; background: rgba(77, 122, 66, .2); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.owed { padding: 12px; border-radius: 10px; border: 1px solid #6f9560; background: rgba(77, 122, 66, .2); display: flex; flex-direction: column; gap: 8px; align-items: flex-start; } .owed.settled { border-color: var(--line); background: none; }
 
 /* What belongs to a run is no use in a campaign, and the shared dialogs sit over the tavern. */
 .in-campaign #menuRunParty, .in-campaign #menuEditorLink, .in-campaign #menuBuilderLink { display: none; }
@@ -101,3 +110,4 @@
 }
 @media (max-height: 480px) and (max-width: 940px) { #adv .tv-open .tv-dock button { grid-auto-flow: row; gap: 0; font-size: 12px; line-height: 1.1; } }
 @media (hover: hover) and (pointer: fine) { .tv-zone { display: none; } }
+#adv .a-packs { display: grid; gap: 10px; }

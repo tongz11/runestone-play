@@ -1,13 +1,16 @@
 // Builds runtime combatants (§12). Party members and monsters converge on one
 // shape here so that nothing downstream -- resolution, scoring, the UI -- has to
 // branch on which side a creature is on.
-import { monster } from './content.js?v=my4ofzn0';
-import { castingOf, freshUses } from './monster-spells.js?v=my4ofzn0';
-import { deriveCharacter } from './character.js?v=my4ofzn0';
+import { content, item, monster, spell } from './content.js?v=my7rbcfw';
+import { castingOf, freshUses } from './monster-spells.js?v=my7rbcfw';
+import { deriveCharacter } from './character.js?v=my7rbcfw';
                                                        
-import { featuresOf } from './features.js?v=my4ofzn0';
-import { charmsFrom, triggersFrom } from './magic.js?v=my4ofzn0';
-import { ABILITIES, FOOTPRINT } from './types.js?v=my4ofzn0';
+import { featuresOf } from './features.js?v=my7rbcfw';
+import { featuresFor } from './packs.js?v=my7rbcfw';
+import { picksOf } from './picks.js?v=my7rbcfw';
+import { charmsFrom, triggersFrom } from './magic.js?v=my7rbcfw';
+import { alwaysOf, chosenAlways, discoveriesOf } from './classes.js?v=my7rbcfw';
+import { ABILITIES, FOOTPRINT } from './types.js?v=my7rbcfw';
              
                                                                                             
                     
@@ -64,7 +67,8 @@ function regenerationOf(m     )                                  {
 
 export function combatantFromMonster(
   nameOrKey        ,
-  opts                                                                 = {},
+  /** `id` is for a stat block that is only read, and must not count as one more creature. */
+  opts                                                                              = {},
 )            {
   const m = monster(nameOrKey);
   // A stat block's spellcasting, read off the printed text (D56). Without this
@@ -72,7 +76,7 @@ export function combatantFromMonster(
   // AI reads `spells` and `cantrips`, and nothing filled them in.
   const casting = castingOf(m);
   return {
-    id: nextId(m.name.toLowerCase().replace(/\s+/g, '-')),
+    id: opts.id ?? nextId(m.name.toLowerCase().replace(/\s+/g, '-')),
     name: opts.label ?? m.name,
     side: opts.side ?? 'enemy',
     sourceKey: m.key,
@@ -91,6 +95,7 @@ export function combatantFromMonster(
     ...(['beast', 'ooze', 'plant'].includes(m.type) || (m.type === 'dragon' && FOOTPRINT[(m.size ?? 'medium')                ] > 1) || m.abilities.int < 6 ? { handless: true          } : {}),
     saves: { ...m.saves }                 ,
     skills: { ...m.skills },
+    ...(m.senses?.blindsight || m.senses?.truesight ? { seesTrue: Math.max(m.senses.blindsight ?? 0, m.senses.truesight ?? 0) } : {}),
     defenses: {
       immunities: m.defenses.immunities                ,
       resistances: m.defenses.resistances                ,
@@ -150,10 +155,29 @@ export function combatantFromCharacter(
     });
   }
 
-  const own = [...(c.spellcasting?.prepared ?? []), ...(c.spellcasting?.cantrips ?? [])];
-  const triggers = triggersFrom(c.worn ?? []);
-  const { features, does } = featuresOf(c.class, c.subclass, c.level);
-  const charms = charmsFrom([...does, ...(c.worn ?? [])], own, { dc: c.spellSaveDc, toHit: c.spellAttackBonus });
+  // Spells a feature taught from another list are theirs like the rest (classes.ts).
+  const found = c.spellcasting ? discoveriesOf(c) : [];
+  const cantrips = [...new Set([...(c.spellcasting?.cantrips ?? []), ...found.filter(n => spell(n).level === 0)])];
+  const prepared = [...new Set([...(c.spellcasting?.prepared ?? []), ...(c.spellcasting ? alwaysOf(c) : []), ...found.filter(n => spell(n).level > 0)])];
+  // What a choice always has ready, and no spell list knows of (Eldritch Smite, the spells of a Druid's land).
+  if (c.spellcasting) for (const n of chosenAlways(c)) {
+    const at = spell(n).level === 0 ? cantrips : prepared;
+    if (!at.includes(n)) at.push(n);
+  }
+  const own = [...prepared, ...cantrips];
+  const picks = picksOf(c);
+  const { features, does, reacts = [], traits, choices, strikes, alters } = featuresOf(c.class, c.subclass, c.level, picks, c.mods);
+  const forms = featuresFor(content().packs ?? [], c.class, c.subclass, c.level, picks).flatMap(f => f.form ?? []);
+  const triggers = triggersFrom([...does, ...(c.worn ?? [])]);
+  const charms = charmsFrom([...does, ...(c.worn ?? [])], own, { dc: c.spellSaveDc, toHit: c.spellAttackBonus, pb: c.proficiencyBonus, mods: c.mods });
+  // A reaction with uses of its own is counted and rested like anything else they can do.
+  for (const { name, costs } of reacts) if (costs?.uses !== undefined) {
+    charms[name] = { item: name, left: costs.uses, uses: costs.uses, back: costs.back ?? 0, feature: true, self: true, only: true, dc: 0, toHit: 0 };
+  }
+  // So is what can be done once a long rest as a fight starts.
+  for (const t of traits ?? []) if (t.primes) charms[t.name] = { item: t.name, left: 1, uses: 1, back: 0, feature: true, self: true, only: true, dc: 0, toHit: 0 };
+  // Neither is anything they could choose to cast.
+  const byItself = new Set([...reacts, ...(traits ?? []).filter(t => t.primes)].map(x => x.name));
 
   return {
     id: nextId(c.key),
@@ -167,13 +191,13 @@ export function combatantFromCharacter(
     maxHp: c.maxHp,
     hp: c.maxHp,
     temporaryHp: 0,
-    speed: { walk: c.speed ?? 30 },
+    speed: { walk: c.speed ?? 30, ...(features.climbs ? { climb: c.speed ?? 30 } : {}) },
     band: 0,
     // Every SRD player species is Small or Medium, so one cell.
     size: 'medium',
     footprint: 1,
     saves: { ...c.saves },
-    skills: Object.fromEntries(c.skills.map(s => [s, c.proficiencyBonus])),
+    skills: Object.fromEntries(c.skills.map(s => [s, c.proficiencyBonus * (picks.expertise.includes(s) ? 2 : 1)])),
     defenses: { immunities: [], resistances: [...(c.resistances ?? [])], vulnerabilities: [], conditionImmunities: [] },
     conditions: [],
     actions,
@@ -182,6 +206,10 @@ export function combatantFromCharacter(
     initiative: null,
     deathSaves: { successes: 0, failures: 0, stable: false, dead: false },
     level: c.level,
+    ...(c.armor ? { armored: true } : {}),
+    ...(c.armor && item(c.armor).category === 'heavy' ? { heavy: true } : {}),
+    ...(c.shield ? { shielded: true } : {}),
+    ...(c.bareAc ? { bareAc: c.bareAc } : {}),
     identity: { class: c.class, subclass: c.subclass, species: c.species },
     spellSlots: c.spellSlots.length ? [...c.spellSlots] : undefined,
     slotsUsed: c.spellSlots.length ? c.spellSlots.map(() => 0) : undefined,
@@ -189,9 +217,17 @@ export function combatantFromCharacter(
     spellAttackBonus: c.spellAttackBonus,
     ...(Object.keys(charms).length ? { charms } : {}),
     ...(triggers.length ? { triggers } : {}),
+    ...(reacts.length ? { reacts } : {}),
+    ...(traits ? { traits } : {}),
+    ...(choices ? { choices } : {}),
+    ...(strikes ? { strikes } : {}),
+    ...(alters ? { alters } : {}),
+    ...(forms.length ? { forms } : {}),
     ...(Object.keys(features).length ? { features } : {}),
-    spells: [...(c.spellcasting?.prepared ?? []), ...Object.keys(charms).filter(s => charms[s].only)],
-    cantrips: c.spellcasting?.cantrips ?? [],
+    ...(features.indomitable ? { unbowed: features.indomitable } : {}),
+    ...(features.eager ? { inspired: true } : {}),
+    spells: [...prepared, ...Object.keys(charms).filter(s => charms[s].only && !byItself.has(s))],
+    cantrips,
     concentration: null,
   };
 }
@@ -220,7 +256,8 @@ export const isDown = (c           )          => c.hp <= 0;
  */
 export function abilityCheckBonus(c           , ability                     , skillKey         )         {
   const raw = skillKey ? c.skills[skillKey] : undefined;
-  if (raw == null) return c.mods[ability];
+  // Jack of All Trades: a check that uses a skill they have not learned (D129).
+  if (raw == null) return c.mods[ability] + (skillKey && c.features?.jack ? Math.floor((c.proficiencyBonus ?? 0) / 2) : 0);
   return c.identity?.class ? c.mods[ability] + raw : raw;
 }
 

@@ -1,30 +1,35 @@
 // Who is in the campaign (D98): founding the party, hiring, choosing who goes,
 // and what a new level asks of each of them. Same shape as campaign-state.ts: a
 // campaign in, a new one or the reasons out.
-import { Rng } from './rng.js?v=my4ofzn0';
-import { campaignContent } from './content.js?v=my4ofzn0';
+import { Rng } from './rng.js?v=my7rbcfw';
+import { campaignContent } from './content.js?v=my7rbcfw';
                                                    
                                           
-import { errorsOf, toCharacterDef, validate } from './build.js?v=my4ofzn0';
+import { toCharacterDef } from './build.js?v=my7rbcfw';
                                                  
-import { HIRE_CLASSES, lookOf, looksFor, makeHire, worth } from './hires.js?v=my4ofzn0';
+import { lookOf, makeHire } from './hires.js?v=my7rbcfw';
+import { answer, make, overAllowance } from './making.js?v=my7rbcfw';
+                                          
+import { strangersAre } from './newcomers.js?v=my7rbcfw';
+                                            
                                                   
-                                                  
-import { prepare, spellbookFor } from './spellbook.js?v=my4ofzn0';
+import { prepare, spellbookFor } from './spellbook.js?v=my7rbcfw';
+import { featuresOf } from './features.js?v=my7rbcfw';
+                                           
+import { kinFeats, originOf, takeFeat, withOrigin } from './feats.js?v=my7rbcfw';
+                                            
 import {
   AWAY, choicesAt, emptyCampaign, enlist, fieldMember, member, no, sellPrice, withMember, yes,
-} from './campaign-state.js?v=my4ofzn0';
+} from './campaign-state.js?v=my7rbcfw';
                                                                          
 
 export const PARTY_SIZE = 4;
+
 /** More than anyone needs, and few enough to list. */
 export const ROSTER_SIZE = 12;
 /** Strangers at the bar at any one time, besides those with a written story. */
 const STRANGERS = 3;
 const WRITTEN = 2;
-
-/** A character the player asked for: what they settled, and whose picture they borrow. */
-                                                                                        
 
 /** Somebody at the bar who would come along. */
                         
@@ -59,9 +64,10 @@ export function offers(c          )          {
   const { people } = campaignContent();
   const rng = new Rng(c.seed);
   const offer = (draft                , seed        , extra                )        => {
-    const sheet = toCharacterDef(draft);
+    const sheet = withOrigin(toCharacterDef(draft));
     return { key: sheet.key, price: priceFor(sheet), sheet, look: lookOf(seed, sheet.class             ), ...extra };
   };
+  const among = strangersAre(c);
   const written = people.written.filter(h => !c.met.includes(h.key)).slice(0, WRITTEN).map(h => {
     const { seed } = rng.fork(h.key);
     const draft = makeHire(seed, c.level, { name: h.name, class: h.class             , species: h.species });
@@ -69,19 +75,20 @@ export function offers(c          )          {
   });
   const strangers = Array.from({ length: STRANGERS }, (_, i) => {
     const { seed } = rng.fork(`stranger-${c.sorties}-${i}`);
-    return offer(makeHire(seed, c.level), seed, {});
+    return offer(makeHire(seed, c.level, { among }), seed, {});
   }).filter(o => !c.met.includes(o.key));
   return [...written, ...strangers];
 }
 
 /** Somebody new joins at the campaign's level, so the increases they missed on the way are theirs to spend. */
-function join(c          , sheet              , look      )          {
+function join(c          , sheet              , look      , cantrips = 0)          {
   const joined = enlist(c, { ...sheet, look });
   if (!joined.ok) return joined;
   const owed               = [];
   for (let level = campaignContent().heroes[0].level + 1; level <= c.level; level++) {
     owed.push(...choicesAt(sheet.class, level).filter(x => x.kind === 'ability-increase'));
   }
+  if (cantrips) owed.push({ level: c.level, kind: 'cantrip', count: cantrips });
   const next = withMember(joined.campaign, sheet.key, m => ({ ...m, owed }));
   return yes({
     ...next,
@@ -105,28 +112,9 @@ export function hire(c          , key        )          {
   return paid.ok ? join(paid.campaign, who.sheet, who.look) : paid;
 }
 
-/** Turn what a player asked for into a sheet, or say what is wrong with it. */
-function customSheet(c          , want        )                                                                                   {
-  const name = String(want.name ?? '').trim();
-  if (!name) return no('they need a name');
-  if (name.length > 28) return no('that name is too long');
-  if (!HIRE_CLASSES.includes(want.class)) return no(`nobody can be hired as ${JSON.stringify(want.class)}`);
-  if (want.sprite && !looksFor(want.class).includes(want.sprite)) return no('that look does not suit them');
-  const { seed } = new Rng(c.seed).fork(`custom-${c.met.length}`);
-  const draft = { ...makeHire(seed, c.level, { ...want, name }), key: `custom-${c.met.length + 1}` };
-  const wrong = [...errorsOf(validate(draft)).map(i => i.message), ...overAllowance(draft.armor, draft.shield, draft.weapons.map(w => w.key))];
-  if (wrong.length) return no(...wrong);
-  return { ok: true, sheet: toCharacterDef(draft), look: want.sprite ? { sprite: want.sprite } : lookOf(seed, want.class) };
-}
-
-function overAllowance(armor               , shield         , weapons          )           {
-  const most = campaignContent().settings.gearAllowance, cost = worth(armor, shield, weapons);
-  return cost > most ? [`their gear is worth ${cost} gold, and nobody starts with more than ${most}`] : [];
-}
-
 /** What a made-to-order hire would look like and cost, before anyone pays. */
 export function customOffer(c          , want        )                                                                {
-  const made = customSheet(c, want);
+  const made = make(c, want);
   if (!made.ok) return made;
   const fits = enlist(c, { ...made.sheet, look: made.look });
   if (!fits.ok) return fits;
@@ -134,10 +122,11 @@ export function customOffer(c          , want        )                          
 }
 
 export function hireCustom(c          , want        )          {
-  const made = customOffer(c, want);
+  const made = customOffer(c, want), whole = make(c, want);
   if (!made.ok) return made;
+  if (!whole.ok) return whole;
   const paid = pay(c, made.offer.price);
-  return paid.ok ? join(paid.campaign, made.offer.sheet, made.offer.look) : paid;
+  return paid.ok ? join(paid.campaign, whole.sheet, whole.look, whole.cantrips) : paid;
 }
 
 // --------------------------------------------------------------- the start
@@ -150,9 +139,9 @@ export function foundCampaign(opts                                 )          {
   for (const slot of opts.slots) {
     let joined         ;
     if ('custom' in slot) {
-      const made = customSheet(c, slot.custom);
+      const made = make(c, slot.custom);
       if (!made.ok) return no(...made.reasons.map(r => `${slot.custom.name || 'Somebody new'}: ${r}`));
-      joined = join(c, made.sheet, made.look);
+      joined = join(c, made.sheet, made.look, made.cantrips);
     } else {
       const hero = heroes.find(h => h.key === slot.hero);
       if (!hero) throw new Error(`no hero called ${JSON.stringify(slot.hero)}`);
@@ -192,11 +181,51 @@ export function setPlaying(c          , key        )          {
 
 // ------------------------------------------------------------------ levels
 
+/** Answer a question somebody's class asks: a Fighting Style, a Divine Order, Expertise (D128). */
+export function choosePick(c          , key        , kind                  , answers          )          {
+  if (c.active) return no(AWAY);
+  const made = answer(fieldMember(c, member(c, key)), kind, answers);
+  if ('problem' in made) return no(made.problem);
+  return yes(withMember(c, key, m => ({
+    ...m,
+    def: { ...m.def, picks: made.picks, ...(made.training.length ? { training: [...new Set([...(m.def.training ?? []), ...made.training])] } : {}) },
+    owed: made.cantrips > 0 ? [...m.owed, { level: c.level, kind: 'cantrip'         , count: made.cantrips }] : m.owed,
+  })));
+}
+
+/** Who can still put one prepared spell in place of another at this rest, and which (Memorize Spell, D128). */
+export function recallers(c          )                                                                 {
+  const a = c.active;
+  if (!a?.rested || a.fighting) return [];
+  const recalls = (x                              )          => Boolean(featuresOf(x.identity?.class ?? '', x.identity?.subclass, x.level ?? 0).features.recalls);
+  return a.run.party.filter(x => x.hp > 0 && recalls(x) && !a.recalled?.includes(x.id)).flatMap(x => {
+    const m = c.roster.find(r => r.def.name === x.name);
+    if (!m) return [];
+    const own = spellbookFor(fieldMember(c, m)).spells.filter(s => !s.alwaysPrepared);
+    const into = own.filter(s => !s.prepared).map(s => s.name);
+    return into.length ? [{ key: m.def.key, name: x.name, out: own.filter(s => s.prepared).map(s => s.name), into }] : [];
+  });
+}
+
+export function recallSpell(c          , key        , out        , into        )          {
+  const who = recallers(c).find(r => r.key === key), a = c.active;
+  if (!a || !who) return no('nobody can change a spell now');
+  if (!who.out.includes(out) || !who.into.includes(into)) return no('that spell cannot be changed');
+  const swap = (list          ) => list.map(s => (s === out ? into : s)), run = structuredClone(a.run), x = run.party.find(p => p.name === who.name) ;
+  x.spells = swap(x.spells ?? []);
+  const next = withMember({ ...c, active: { ...a, run, recalled: [...(a.recalled ?? []), x.id] } }, key, m => ({ ...m, def: { ...m.def, spellcasting: { ...m.def.spellcasting , prepared: swap(m.def.spellcasting .prepared) } } }));
+  return yes(next);
+}
+
 /** What the player decided: one entry for each increase, and the whole list of spells when it changes. */
                                
                                                  
+                                                                                                                                        
                       
                       
+                      
+                                                                        
+                   
  
 
 const HIGHEST = 20;
@@ -208,9 +237,10 @@ const HIGHEST = 20;
 export function levelUp(c          , key        , choices              )          {
   if (c.active) return no(AWAY);
   const m = member(c, key);
-  const increases = choices.increases ?? [];
+  const increases = choices.increases ?? [], feats = choices.feats ?? [];
   const due = m.owed.filter(o => o.kind === 'ability-increase');
-  if (increases.length > due.length) return no(`${m.def.name} has ${due.length || 'no'} ability increase${due.length === 1 ? '' : 's'} to spend`);
+  const instead = feats.filter(f => f?.from !== 'background' && f?.from !== 'species').length;
+  if (increases.length + instead > due.length) return no(`${m.def.name} has ${due.length || 'no'} ability increase${due.length === 1 ? '' : 's'} to spend`);
 
   const abilities = { ...m.def.abilities };
   for (const one of increases) {
@@ -223,12 +253,21 @@ export function levelUp(c          , key        , choices              )        
   const over = Object.entries(abilities).find(([a, n]) => n > HIGHEST && n !== m.def.abilities[a           ]);
   if (over) return no(`no ability goes above ${HIGHEST}`);
 
-  const spentOn = new Set(due.slice(0, increases.length));
+  const spentOn = new Set(due.slice(0, increases.length + instead));
   let next = withMember(c, key, x => ({ ...x, def: { ...x.def, abilities }, owed: x.owed.filter(o => !spentOn.has(o)) }));
+  for (const want of feats) {
+    // Raised by nothing they wear: a feat asks for their own scores.
+    const now = { ...fieldMember(next, member(next, key)), abilities: member(next, key).def.abilities }, own = want?.from === 'background' ? originOf(now) : null;
+    if (want?.from === 'background' && (own?.name !== want.feat || (own.lists && !own.lists.some(l => l.name === want.list)))) return no(`${m.def.name}'s background does not teach that`);
+    if (want?.from === 'species' && !kinFeats(now).some(o => o.name === want.feat)) return no(`${m.def.name}'s people do not teach that`);
+    const made = takeFeat(now, want);
+    if ('problem' in made) return no(made.problem);
+    next = withMember(next, key, x => ({ ...x, def: { ...x.def, ...made.def } }));
+  }
 
-  if (choices.cantrips || choices.prepared) {
+  if (choices.cantrips || choices.prepared || choices.found) {
     const sheet = fieldMember(next, member(next, key));
-    const { def, errors } = prepare(sheet, { cantrips: choices.cantrips, prepared: choices.prepared });
+    const { def, errors } = prepare(sheet, { cantrips: choices.cantrips, prepared: choices.prepared, found: choices.found });
     if (errors.length) return no(...errors);
     const book = spellbookFor(def);
     const left = book.preparedLimit - book.spells.filter(s => s.prepared && !s.alwaysPrepared).length;

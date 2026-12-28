@@ -8,10 +8,11 @@
 // flyers clear boulders but not walls.
 // D100: the ground may have levels, 5 ft each. A map without them is flat, and
 // every function here then answers exactly as it did before levels existed.
-import { rawMap } from './content.js?v=my4ofzn0';
+import { rawMap } from './content.js?v=my7rbcfw';
                                                      
                                                    
-import { effectiveSpeed } from './conditions.js?v=my4ofzn0';
+import { effectiveSpeed } from './conditions.js?v=my7rbcfw';
+import { flySpeed, givesAny, jumpTimes, speedWith } from './effects.js?v=my7rbcfw';
 // Type-only: Zone is plain data (D33) and this stays erased at compile time,
 // so it draws no runtime edge back into zones.ts or the encounter/* modules
 // that build one -- grid.ts still imports nothing engine-shaped (D24).
@@ -36,6 +37,8 @@ export const CELL_FEET = 5;
                     
                                                                                            
                      
+                                                              
+               
  
 
 // Authoring vocabulary for the string-art maps in sim/content/maps.
@@ -44,9 +47,9 @@ export const TERRAIN                          = {
   ',': { glyph: ',', name: 'rubble', height: 'none', cost: 2, blocksSight: false, cover: 'none' },
   // The half-blocked square: thick enough to slow you and to shelter you, not
   // thick enough to stop you. Flyers clear it, so it costs them nothing.
-  '*': { glyph: '*', name: 'overgrowth', height: 'none', cost: 2, blocksSight: false, cover: 'half' },
+  '*': { glyph: '*', name: 'overgrowth', height: 'none', cost: 2, blocksSight: false, cover: 'half', plant: true },
   // Taller than a person (D110): it stops no arrow, but nobody can see what they are shooting at.
-  'f': { glyph: 'f', name: 'bracken', height: 'none', cost: 2, blocksSight: false, cover: 'none', obscures: true },
+  'f': { glyph: 'f', name: 'bracken', height: 'none', cost: 2, blocksSight: false, cover: 'none', obscures: true, plant: true },
   '#': { glyph: '#', name: 'wall', height: 'full', cost: Infinity, blocksSight: true, cover: 'total' },
   'o': { glyph: 'o', name: 'boulder', height: 'low', cost: Infinity, blocksSight: false, cover: 'half' },
   // Low, not full: a canopy stops anything walking but a flyer clears it.
@@ -138,6 +141,13 @@ export function letDown(m           , cells          , to        )            {
   return { ...m, levels, cells: glyphs, sightCache: new Map() };
 }
 
+/** A map with other glyphs on some squares: a wall that a spell raised, or the ground again once it is gone. */
+export function withGlyphs(m           , changes                    )            {
+  const cells = [...m.cells];
+  for (const [i, glyph] of changes) cells[i] = glyph;
+  return { ...m, cells, sightCache: new Map() };
+}
+
 /** The ladders again, as a map file has them: for drawing. */
 export function laddersOf(m           )                                         {
   const n = m.cells.length, side                         = { '0,-1': 'n', '1,0': 'e', '0,1': 's', '-1,0': 'w' };
@@ -219,7 +229,7 @@ export function climbCost(
   return footprint === 1 && m.ladders?.has(idx(m, from.x, from.y) * m.cells.length + idx(m, to.x, to.y)) ? Math.abs(up) * 2 - 1 : Infinity;
 }
 
-export const climbs = (c           )          => (c.speed.climb ?? 0) > 0;
+export const climbs = (c           )          => (c.speed.climb ?? 0) > 0 || givesAny(c, 'climb');
 
 // ------------------------------------------------------------------ jumping
 
@@ -231,7 +241,9 @@ export const climbs = (c           )          => (c.speed.climb ?? 0) > 0;
                                                       
 export function jumperOf(c           )                {
   if (movementClass(c) !== 'ground' || c.footprint !== 1) return null;
-  const run = Math.floor((c.abilities?.str ?? 0) / CELL_FEET), stand = Math.floor((c.abilities?.str ?? 0) / 2 / CELL_FEET);
+  // A Thief's Second-Story Work jumps with Dexterity (D128).
+  const legs = Math.max(c.abilities?.str ?? 0, c.features?.climbs ? c.abilities.dex : 0) * jumpTimes(c);
+  const run = Math.floor(legs / CELL_FEET), stand = Math.floor(legs / 2 / CELL_FEET);
   return run > 0 ? { run, stand } : null;
 }
 
@@ -276,7 +288,7 @@ function leapsOf(m           )                                                  
                                                              
 
 export function movementClass(c           )                {
-  if (c.speed.fly) return 'flying';
+  if (flySpeed(c)) return 'flying';
   if (c.speed.swim && !c.speed.walk) return 'swimming';
   return 'ground';
 }
@@ -305,15 +317,15 @@ function combatantInZone(m           , z      , c           )          {
  */
 export function speedOf(c           , zones         = [], m            )         {
   const cls = movementClass(c);
-  const base = cls === 'flying' ? (c.speed.fly ?? 0)
+  const base = cls === 'flying' ? flySpeed(c)
     : cls === 'swimming' ? (c.speed.swim ?? 0)
       : (c.speed.walk ?? 0);
   // Restrained, Grappled, and anything Incapacitated (Paralyzed, Petrified,
   // Stunned, Unconscious among them) pin this at 0 -- previously a rule
   // written in conditions.ts (`effectiveSpeed`) with no caller anywhere in
   // the engine (D63), so a Restrained goblin still walked away from the web.
-  let speed = effectiveSpeed(c, base);
-  if (speed > 0 && m) {
+  let speed = speedWith(c, effectiveSpeed(c, base));
+  if (speed > 0 && m && !givesAny(c, 'freeMove')) {
     const halved = zones.some(z => z.slowsOthers && !z.exempt.includes(c.id) && combatantInZone(m, z, c));
     if (halved) speed = Math.floor(speed / 2);
   }
@@ -425,24 +437,32 @@ export function footprintFits(
  * (`enterCost`'s own rule), so it never applies to them.
  */
 function zoneCostAt(zones        , cell        , moverId        , cls               )         {
-  if (cls === 'flying' || !zones.length) return 1;
+  if (!zones.length) return 1;
+  let cost = 1;
   for (const z of zones) {
-    if (z.difficultTerrain && !z.exempt.includes(moverId) && z.cells.includes(cell)) return 2;
+    // A wall is as high as anybody here flies.
+    if (cls === 'flying' && !z.wall) continue;
+    if (z.difficultTerrain && !z.exempt.includes(moverId) && z.cells.includes(cell)) cost = Math.max(cost, z.moveCost ?? 2);
   }
-  return 1;
+  return cost;
 }
 
 /** The worst terrain cost across a footprint: one foot in rubble slows it all. */
 function footprintCost(
   m           , x        , y        , footprint        , cls               ,
   zones         = [], moverId = '',
+  /** Freedom of Movement: whatever can be crossed at all costs one. */
+  free = false,
+  /** Walks on water. */
+  wades = false,
 )         {
   let worst = 1;
   for (let dy = 0; dy < footprint; dy++) {
     for (let dx = 0; dx < footprint; dx++) {
       if (!inBounds(m, x + dx, y + dy)) return Infinity;
       const i = idx(m, x + dx, y + dy);
-      worst = Math.max(worst, enterCost(m, i, cls), zoneCostAt(zones, i, moverId, cls));
+      const ground = wades && terrainAt(m, i).height === 'water' ? 1 : enterCost(m, i, cls);
+      worst = Math.max(worst, free && Number.isFinite(ground) ? 1 : ground, free ? 1 : zoneCostAt(zones, i, moverId, cls));
     }
   }
   return worst;
@@ -579,7 +599,7 @@ export function costMap(
   // building this one field.
   const dist = new Float64Array(n).fill(Infinity);
   const cls = movementClass(mover);
-  const climber = climbs(mover);
+  const climber = climbs(mover), wades = givesAny(mover, 'wades');
   const start = idx(m, origin.x, origin.y);
 
   cost[start] = 0;
@@ -625,7 +645,7 @@ export function costMap(
           for (let k = 1; k <= 2 && Number.isFinite(before); k++) {
             const at = { x: x + dx * k, y: y + dy * k };
             before += footprintFits(m, at.x, at.y, 1, cls, occ, mover.id, mover.side)
-              ? (footprintCost(m, at.x, at.y, 1, cls, zones, mover.id) + climbCost(m, { x: at.x - dx, y: at.y - dy }, at, 1, cls, climber)) * CELL_FEET
+              ? (footprintCost(m, at.x, at.y, 1, cls, zones, mover.id, givesAny(mover, 'freeMove'), wades) + climbCost(m, { x: at.x - dx, y: at.y - dy }, at, 1, cls, climber)) * CELL_FEET
               : Infinity;
           }
           jump(cur, edge, before, 2);
@@ -658,7 +678,7 @@ export function costMap(
         // D22: the anchor may only move where the whole footprint fits.
         if (!footprintFits(m, nx, ny, mover.footprint, cls, occ, mover.id, mover.side)) continue;
 
-        const step = footprintCost(m, nx, ny, mover.footprint, cls, zones, mover.id)
+        const step = footprintCost(m, nx, ny, mover.footprint, cls, zones, mover.id, givesAny(mover, 'freeMove'), wades)
           + climbCost(m, { x, y }, { x: nx, y: ny }, mover.footprint, cls, climber);
         if (!Number.isFinite(step)) continue;
 

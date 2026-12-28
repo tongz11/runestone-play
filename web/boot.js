@@ -13,9 +13,10 @@
 // module's only job with it is to resolve (or reject) that same promise once
 // install and the store are ready. This module has no Node import (D24): the
 // whole point is that it runs somewhere Node cannot.
-import { installFromFetch } from '../engine/load-web.js?v=my4ofzn0';
-import { createApi } from '../api.js?v=my4ofzn0';
-import { createBrowserStore } from './store-browser.js?v=my4ofzn0';
+import { installFromFetch } from '../engine/load-web.js?v=my7rbcfw';
+import { createApi } from '../api.js?v=my7rbcfw';
+import { addOwnPack } from '../engine/own-pack.js?v=my7rbcfw';
+import { createBrowserStore } from './store-browser.js?v=my7rbcfw';
 
 /** The old, run-only save. Superseded by `STATE_KEY` below; still read once
  *  on boot, as a fallback, so a phone that reloaded before this build never
@@ -53,8 +54,18 @@ function changesState(method        , path        )          {
    
  
 
+/** The player's own pack files, which the packs screen keeps in this browser (ui/tavern/packs.js). Before any save is read, since one may need them. */
+function shelveOwn()       {
+  let files         ;
+  try { files = JSON.parse(localStorage.getItem('sim-own-packs') ?? '[]'); } catch { return; }
+  for (const f of Array.isArray(files) ? files : []) {
+    try { const read = addOwnPack(f?.text); if (!read.ok) console.warn('sim-web: an own pack is left out', read.problems); } catch (err) { console.warn('sim-web: an own pack is left out', err); }
+  }
+}
+
 async function boot()                {
   await installFromFetch('content/engine', 'content/sim');
+  shelveOwn();
   const api = createApi(createBrowserStore('content/sim'));
 
   /**

@@ -89,15 +89,20 @@
 
 /* The two budgets, as a pair of counters that go red when overspent. */
 .sb2-budgets {
+  flex-wrap: wrap;
   display: flex;
   gap: 14px;
   margin: 8px 0 2px;
   font-size: 12px;
   font-family: var(--font-num);
 }
+.sb2-budget { white-space: nowrap; }
 .sb2-budget b { color: var(--heading); }
 .sb2-budget.sb2-over b { color: var(--enemy); }
 .sb2-budget.sb2-over { font-weight: 700; }
+/* A spell feature's count is also the way down to its spells. */
+button.sb2-budget { background: none; border: 0; padding: 0; font: inherit; color: inherit; text-decoration: underline; cursor: pointer; }
+button.sb2-budget[hidden] { display: none; }
 
 .sb2-filter {
   display: flex;
@@ -258,7 +263,9 @@
 /* Under about eight hundred pixels a spread is two cramped columns, so the
    leaves stack and the gutter goes away with them. */
 @media (max-width: 820px) {
-  .sb2 { grid-template-columns: 1fr; grid-template-rows: 1fr 1fr; }
+  /* The list has the room; a spell being read takes up to half of it. */
+  .sb2 { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+  .sb2-leaf + .sb2-leaf { max-height: 46vh; padding-top: 10px; }
   .sb2::before { display: none; }
 }
 

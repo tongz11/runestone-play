@@ -2,21 +2,29 @@
 // (`doAttack`), multiattack's count, and everything a mastery property does
 // once a hit (or, for Graze, a miss) has resolved -- Cleave's second swing,
 // Sap/Vex/Slow/Topple/Push, and the shove they share.
-import { applyDamage, effectiveAc, resolveAttack } from '../attack.js?v=my4ofzn0';
-import * as C from '../conditions.js?v=my4ofzn0';
-import { rollSave } from '../saves.js?v=my4ofzn0';
-import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=my4ofzn0';
+import { applyDamage, effectiveAc, resolveAttack } from '../attack.js?v=my7rbcfw';
+import * as C from '../conditions.js?v=my7rbcfw';
+import { armed, givesAny } from '../effects.js?v=my7rbcfw';
+import { rollSave } from '../saves.js?v=my7rbcfw';
+import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=my7rbcfw';
                                                                           
-import { attackOptions, canReachInMelee, inRange, sneakKey } from './targeting.js?v=my4ofzn0';
+import { attackOptions, canReachInMelee, inRange, sneakKey } from './targeting.js?v=my7rbcfw';
+import { keepQuiet, playTricks } from './tricks.js?v=my7rbcfw';
 import {
-  byId, checkConcentration, fallFrom, heal, legendaryRescue, living, markDown, objectAsCombatant, profileFor, say, spendMasteryRiders, vexKey,
-} from './shared.js?v=my4ofzn0';
-import { attackObject } from './objects.js?v=my4ofzn0';
-import { thingOptions } from './things.js?v=my4ofzn0';
-import { tooBig } from './shove.js?v=my4ofzn0';
-import { setOff, thrown } from './triggers.js?v=my4ofzn0';
-import { takesHold } from './sure.js?v=my4ofzn0';
-import { shieldReaction } from './spellcasting.js?v=my4ofzn0';
+  byId, checkConcentration, fallFrom, heal, legendaryRescue, living, markDown, objectAsCombatant, profileFor, say, spendMasteryRiders, spent, stride, tellAgain, vexKey,
+} from './shared.js?v=my7rbcfw';
+import { attackObject } from './objects.js?v=my7rbcfw';
+import { thingOptions } from './things.js?v=my7rbcfw';
+import { tooBig } from './shove.js?v=my7rbcfw';
+import { setOff, thrown } from './triggers.js?v=my7rbcfw';
+import { takesHold } from './sure.js?v=my7rbcfw';
+import { blowSpent, landingsOf, playBlow, takeUp } from './stances.js?v=my7rbcfw';
+import { payStrike, playLandings } from './strikes.js?v=my7rbcfw';
+import { drinkDeep } from './gifts.js?v=my7rbcfw';
+import { rolledAttack } from './states.js?v=my7rbcfw';
+import { shareHarm } from './lasting.js?v=my7rbcfw';
+import { answerHurt, followsUp, followUpSpent, sayFollowUp, wentFor } from './strike-back.js?v=my7rbcfw';
+import { shieldReaction } from './spellcasting.js?v=my7rbcfw';
                                                          
 
 /**
@@ -52,14 +60,16 @@ function carryInto(e           , c           , second           , profile       
     ...attackOptions(e, c, second, shorn),
     onWouldHit: ({ attackRoll, targetAc }) => shieldReaction(e, c, second, attackRoll, targetAc, shorn),
   });
-  spendMasteryRiders(e, c, second);
+  spendMasteryRiders(e, c, second, r.hit);
+  wentFor(e, c, second, shorn, true);
   say(e, c, r.hit ? 'attack' : 'miss',
     r.hit
       ? `  Cleave carries into ${second.name} for ${r.appliedDamage}. ${second.name}: ${r.targetHpAfter}/${second.maxHp}.`
       : `  Cleave swings on into ${second.name} and misses.`,
     { roll: r.attackRoll, detail: { target: second.id, damage: r.appliedDamage } });
   if (r.appliedDamage > 0) checkConcentration(e, second, r.appliedDamage);
-  if (second.hp <= 0) markDown(e, second);
+  if (second.hp <= 0) markDown(e, second, c);
+  answerHurt(e, second, c, r.taken ?? 0);
 }
 
 /**
@@ -112,7 +122,8 @@ function applyMasteryOnHit(
       // The DC is the attack's own ability, without a magic weapon's bonus.
       const mod = profile.abilityMod ?? profile.damage[0]?.bonus ?? 0;
       const dc = 8 + c.proficiencyBonus + mod;
-      const save = rollSave(e.rng, target, 'con', dc);
+      const save = rollSave(e.rng, target, 'con', dc, [], true);
+      tellAgain(e, target, save);
       if (save.success) {
         say(e, c, 'note', `  Topple: ${target.name} keeps its feet (${save.roll.total} vs DC ${dc}).`,
           { roll: save.roll, detail: { target: target.id, mastery: m } });
@@ -152,12 +163,13 @@ function applyGraze(e           , c           , target           , profile      
   const mod = profile.abilityMod ?? profile.damage[0]?.bonus ?? 0;
   if (mod <= 0) return;
   const type = profile.damage[0]?.type ?? 'bludgeoning';
-  const { applied, after } = applyDamage(target, [{ amount: mod, type }]);
+  const { applied, after, taken } = applyDamage(target, [{ amount: mod, type }]);
   say(e, c, 'attack',
     `  Graze: ${target.name} still takes ${applied}. ${target.name}: ${after}/${target.maxHp}.`,
     { detail: { target: target.id, damage: applied, mastery: 'Graze' } });
   if (applied > 0) checkConcentration(e, target, applied);
-  if (target.hp <= 0) markDown(e, target);
+  if (target.hp <= 0) markDown(e, target, c);
+  answerHurt(e, target, c, taken);
 }
 
 /**
@@ -183,16 +195,18 @@ export function nickBonus(e           , c           )          {
  * and saves it for a hit worth a tenth of their health or more.
  */
 export function uncannyDodge(e           , target           , total        )          {
-  if (!target.features?.uncanny || e.reactionsUsed.has(target.id) || !C.canAct(target)) return false;
+  if (!target.features?.uncanny || e.reactionsUsed.has(target.id) || !C.canAct(target) || givesAny(target, 'noReactions')) return false;
   if (total < target.hp && total * 10 < target.maxHp) return false;
   e.reactionsUsed.add(target.id);
   say(e, target, 'note', `${target.name} twists aside: half damage (Uncanny Dodge).`, { detail: { target: target.id } });
   return true;
 }
 
-/** Whether a weapon with Loading has already been shot in the Attack action under way. */
-export const spentLoading = (e           , c           , p               )          =>
-  Boolean(p.loading && e.turn.id === c.id && e.turn.loosed && e.turn.attacksRemaining > 0);
+/** Why this weapon is not for the rest of the Attack action under way: it has to be loaded again, or the attacks are another's. */
+export const spentLoading = (e           , c           , p               )                =>
+  (e.turn.id !== c.id || e.turn.attacksRemaining <= 0 ? null
+    : p.loading && e.turn.loosed ? 'needs a whole action to load again'
+      : e.turn.bound && !p.swings ? 'the rest are for the weapon you are bonded to' : null);
 
 export function doAttack(e           , c           , intent                                     )       {
   // D80: an object is a legal attack target too (destructible like a
@@ -200,7 +214,9 @@ export function doAttack(e           , c           , intent                     
   // assumes a combatant and would throw on an object's id.
   const obj = e.objects.find(o => o.id === intent.targetId && !o.broken);
   const held = profileFor(c, intent);
-  if (held && spentLoading(e, c, held)) { say(e, c, 'note', `${c.name} has no time to load the ${held.name} again.`); return; }
+  const late = held && spentLoading(e, c, held);
+  if (late) { say(e, c, 'note', held.loading ? `${c.name} has no time to load the ${held.name} again.` : `${c.name} cannot use the ${held.name}: ${late}.`); return; }
+  if (obj && intent.by) { say(e, c, 'note', `${intent.by} is for creatures.`); return; }
   if (obj) {
     const profile = profileFor(c, intent);
     if (!profile) {
@@ -209,8 +225,9 @@ export function doAttack(e           , c           , intent                     
     }
     const near = inRange(e, c, objectAsCombatant(obj), profile);
     if (!near.can) { say(e, c, 'note', `${c.name} cannot attack the ${obj.name}: ${near.why}.`); return; }
-    if (e.turn.attacksRemaining <= 0) e.turn.loosed = false;
-    attackObject(e, c, obj, profile, intent.actionName, attacksPerAction(c), thingOptions(e, c, obj, profile));
+    if (e.turn.attacksRemaining <= 0) { e.turn.loosed = false; bindTo(e, profile); }
+    attackObject(e, c, obj, profile, intent.actionName, attacksPerAction(c, profile), thingOptions(e, c, obj, profile));
+    rolledAttack(e, c, false);
     if (profile.loading) e.turn.loosed = true;
     return;
   }
@@ -235,19 +252,43 @@ export function doAttack(e           , c           , intent                     
   const range = inRange(e, c, target, profile);
   if (!range.can) { say(e, c, 'note', `${c.name} cannot attack ${target.name}: ${range.why}.`); return; }
 
+  if (profile.by) {
+    if (payStrike(e, c, profile.by)) strike(e, c, target, profile, profile.name ?? intent.actionName);
+    return;
+  }
+
+  if (followsUp(e, c, target, profile)) {
+    sayFollowUp(e, c);
+    strike(e, c, target, profile, profile.name ?? intent.actionName);
+    followUpSpent(e, c);
+    return;
+  }
+
   // Starting an Attack action spends the action and loads the multiattack count.
   if (e.turn.attacksRemaining <= 0) {
-    if (e.turn.actionUsed) { say(e, c, 'note', `${c.name} has already acted.`); return; }
+    // Haste's action is one attack and no more.
+    const hasted = e.turn.actionUsed && e.turn.extra;
+    if (e.turn.actionUsed && !hasted) { say(e, c, 'note', `${c.name} has already acted.`); return; }
+    if (hasted) delete e.turn.extra;
     e.turn.actionUsed = true;
     e.turn.loosed = false;
+    bindTo(e, profile);
     // Nick folds the Light property's extra swing into the Attack action.
-    e.turn.lightSwing = nickBonus(e, c);
-    e.turn.attacksRemaining = attacksPerAction(c) + (e.turn.lightSwing ? 1 : 0);
+    e.turn.lightSwing = !hasted && !givesAny(c, 'oneAttack') && nickBonus(e, c);
+    e.turn.attacksRemaining = hasted ? 1 : attacksPerAction(c, profile) + (e.turn.lightSwing ? 1 : 0);
   }
   e.turn.attacksRemaining--;
   if (profile.loading) e.turn.loosed = true;
+  strike(e, c, target, profile, profile.name ?? intent.actionName);
+}
 
-  const opts = attackOptions(e, c, target, profile);
+/** One attack, from the choice made with it to everything that comes of it. Also one made with a Reaction (strike-back.ts). */
+export function strike(e           , c           , target           , profile               , name        )       {
+  const own = e.turn.id === c.id;
+  takeUp(e, c, profile);
+  const opts = attackOptions(e, c, target, profile), landings = landingsOf(e, c, profile);
+  const sneaking = Boolean(opts.extra?.some(x => x.key === sneakKey(c)));
+  keepQuiet(e, c, profile, sneaking);
   // Asked before the blow, which may move somebody.
   const high = groundLevel(e.map, c.position , c.footprint) - groundLevel(e.map, target.position , target.footprint) >= HIGH_GROUND_LEVELS;
   const far = !canReachInMelee(c, target, CELL_FEET, e.map);
@@ -256,26 +297,44 @@ export function doAttack(e           , c           , intent                     
     halve: total => uncannyDodge(e, target, total),
     onWouldHit: ({ attackRoll, targetAc }) => shieldReaction(e, c, target, attackRoll, targetAc, profile),
   });
-  spendMasteryRiders(e, c, target);
-  e.turn.aimed = false;
-  if (r.hit && opts.extra) e.turn.fired = [...(e.turn.fired ?? []), sneakKey(c)];
-  const name = profile.name ?? intent.actionName;
+  spendMasteryRiders(e, c, target, r.hit);
+  wentFor(e, c, target, profile);
+  // "Immediately after hitting": another attack, and the moment is gone.
+  if (own) delete e.turn.struck;
+  if (own && r.hit && profile.attackType !== 'ranged' && !far) e.turn.struck = { id: target.id, crit: r.critical, ...(profile.bonded ? { bonded: true          } : {}) };
+  if (own) e.turn.aimed = false;
+  // A ward that lost them the attack came before any roll.
+  if (r.attackRoll.rolls.length) {
+    rolledAttack(e, c, target.side !== c.side);
+    if (opts.blow) blowSpent(e, c, opts.blow);
+  }
+  if (r.hit) spent(e, opts.extra);
+  if (r.inspired) say(e, c, 'note', `  ${c.name} rolls again (Heroic Inspiration).`, { detail: { target: c.id } });
 
   if (!r.hit) {
     say(e, c, 'miss', `${c.name} attacks ${target.name} with ${name} and misses (${r.attackRoll.total} vs AC ${effectiveAc(target, opts.cover)}).`,
       { roll: r.attackRoll, detail: { target: target.id, far } });
-    if (profile.mastery === 'Graze') applyGraze(e, c, target, profile);
+    // An image that took the blow is not grazed.
+    if (profile.mastery === 'Graze' && !r.imaged) applyGraze(e, c, target, armed(c, profile));
     return;
   }
   say(e, c, 'attack',
     `${c.name} hits ${target.name} with ${name}${r.critical ? ' (critical!)' : ''} for ${r.appliedDamage} damage. ${target.name}: ${r.targetHpAfter}/${target.maxHp}.`,
     { roll: r.attackRoll, detail: { target: target.id, damage: r.appliedDamage, critical: r.critical, far } });
 
-  if (opts.extra) say(e, c, 'note', `  A Sneak Attack: +${opts.extra[0].count}d${opts.extra[0].die}.`, { detail: { target: target.id } });
+  for (const x of opts.extra ?? []) say(e, c, 'note', x.twice ? `  ${x.name}: the better of two damage rolls.` : `  ${x.name}: +${x.count}d${x.die}.`, { detail: { target: target.id } });
+  // Whoever falls loses their spell without a save (`markDown`).
+  if (r.appliedDamage > 0 && target.hp > 0) checkConcentration(e, target, r.appliedDamage);
+  else shareHarm(e, target, r.appliedDamage);
+  if (r.critical && c.features?.athlete) stride(e, c, 'keeps moving');
+  drinkDeep(e, c, opts.extra);
   const hampered = C.hampered(target);   // before this blow does anything of the kind
-  if (target.hp <= 0) markDown(e, target);
-  applyMasteryOnHit(e, c, target, profile, r);
+  if (target.hp <= 0) markDown(e, target, c);
+  applyMasteryOnHit(e, c, target, armed(c, profile), r);
   applyRider(e, c, target, profile, r);
+  if (sneaking) playTricks(e, c, target, profile);
+  if (opts.blow) playBlow(e, c, target, opts.blow);
+  if (landings.length) playLandings(e, c, target, landings);
 
   const melee = profile.attackType !== 'ranged' && canReachInMelee(c, target, profile.reach ?? CELL_FEET, e.map);
   const how = { other: target, weapon: profile.name, melee, above: high, hampered };
@@ -283,6 +342,7 @@ export function doAttack(e           , c           , intent                     
   if (r.critical) setOff(e, c, 'crit', how);
   if (target.hp <= 0) setOff(e, c, 'kill', how);
   else setOff(e, target, 'hurt', { other: c, melee });
+  answerHurt(e, target, c, r.taken ?? 0);
 }
 
 /**
@@ -307,8 +367,21 @@ function applyRider(e           , c           , target           , profile      
   }
 }
 
+/** From here on the Attack action is the bonded weapon's, or anybody's. */
+function bindTo(e           , p               )       {
+  if (p.swings) e.turn.bound = true; else delete e.turn.bound;
+}
+
+/** Attacks in an Attack action: with this weapon (Thirsting Blade is for one alone), or with the best of theirs. */
+export function attacksPerAction(c           , p                                )         {
+  // Slow allows one attack in the Attack action; a monster's Multiattack is an action of its own.
+  if (c.identity?.class && givesAny(c, 'oneAttack')) return 1;
+  const bound = p ? p.swings ?? 1 : Math.max(1, ...c.actions.flatMap(a => (a.kind === 'attack' ? a.attacks ?? [] : [])).map(x => x.swings ?? 1));
+  return Math.max(bound, multiattack(c));
+}
+
 /** Multiattack is content, so read the count from the stat block text. */
-export function attacksPerAction(c           )         {
+function multiattack(c           )         {
   const multi = c.actions.find(a => a.kind === 'multiattack');
   if (!multi) return 1;
   const seq = (multi       ).sequence?.[0]?.count;

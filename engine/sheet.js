@@ -10,11 +10,14 @@
  * otherwise do by hand: a skill's bonus rather than the bare fact of
  * proficiency, passive Perception, and the token to draw.
  */
-import { deriveCharacter } from './character.js?v=my4ofzn0';
-import { combatantFromCharacter, combatantFromMonster } from './combatant.js?v=my4ofzn0';
-import { spriteFor, typeKeyFor } from './art.js?v=my4ofzn0';
-import { characterOptions, monster as monsterRecord } from './content.js?v=my4ofzn0';
-import { ABILITIES } from './types.js?v=my4ofzn0';
+import { deriveCharacter } from './character.js?v=my7rbcfw';
+import { combatantFromCharacter, combatantFromMonster } from './combatant.js?v=my7rbcfw';
+import { spriteFor, typeKeyFor } from './art.js?v=my7rbcfw';
+import { characterOptions, monster as monsterRecord, spell as spellRecord } from './content.js?v=my7rbcfw';
+import { discoveriesOf } from './classes.js?v=my7rbcfw';
+import { featuresOf } from './features.js?v=my7rbcfw';
+import { picksOf } from './picks.js?v=my7rbcfw';
+import { ABILITIES } from './types.js?v=my7rbcfw';
                                                          
                                                 
                                                    
@@ -24,6 +27,8 @@ import { ABILITIES } from './types.js?v=my4ofzn0';
                
                    
                       
+                                  
+                   
                 
  
 
@@ -67,13 +72,17 @@ function skillsFor(
   proficient             ,
   mods               ,
   proficiencyBonus        ,
+  expert          ,
+  /** What an unlearned skill gets. */
+  half        ,
 )               {
   return characterOptions().skills.map((s     ) => ({
     key: s.key,
     name: s.name,
     ability: s.ability           ,
     proficient: proficient.has(s.key),
-    bonus: mods[s.ability           ] + (proficient.has(s.key) ? proficiencyBonus : 0),
+    ...(expert.includes(s.key) ? { expert: true } : {}),
+    bonus: mods[s.ability           ] + (proficient.has(s.key) ? proficiencyBonus * (expert.includes(s.key) ? 2 : 1) : half),
   }));
 }
 
@@ -83,7 +92,10 @@ export function characterSheet(def              )                 {
   const cls = Object.values     (options.classes).find(c => c.name === def.class) ?? null;
   const species = Object.values     (options.species).find(s => s.name === def.species) ?? null;
 
-  const proficient = new Set(d.skills ?? []);
+  const proficient = new Set(d.skills ?? []), expert = picksOf(def).expertise;
+  /** Jack of All Trades. */
+  const half = featuresOf(def.class, def.subclass, def.level).features.jack ? Math.floor(d.proficiencyBonus / 2) : 0;
+  const found = d.spellcasting ? discoveriesOf(def) : [], known = (cantrip         )           => found.filter(n => (spellRecord(n).level === 0) === cantrip);
 
   // The token comes from the same fallback chain the board walks (D23), by
   // building the combatant and asking. Resolving it separately here would be a
@@ -99,7 +111,7 @@ export function characterSheet(def              )                 {
     level: def.level,
     species: def.species ?? null,
     background: def.background ?? null,
-    speed: species?.speed ?? 30,
+    speed: Math.max(species?.speed ?? 30, d.speed),
     size: species?.size ?? 'medium',
     ac: d.ac,
     acSource: d.acSource,
@@ -109,20 +121,20 @@ export function characterSheet(def              )                 {
     proficiencyBonus: d.proficiencyBonus,
     // Printed on a sheet because it is asked for constantly and is never
     // rolled: 10 plus the Wisdom modifier, plus proficiency if trained.
-    passivePerception: 10 + d.mods.wis + (proficient.has('perception') ? d.proficiencyBonus : 0),
+    passivePerception: 10 + d.mods.wis + (proficient.has('perception') ? d.proficiencyBonus * (expert.includes('perception') ? 2 : 1) : half),
     abilities: d.abilities,
     mods: d.mods,
     saves: d.saves,
     saveProficiencies: d.saveProficiencies,
-    skills: skillsFor(proficient, d.mods, d.proficiencyBonus),
+    skills: skillsFor(proficient, d.mods, d.proficiencyBonus, expert, half),
     attacks: d.attacks,
     spellcasting: d.spellcasting
       ? {
         ability: d.spellcasting.ability,
         saveDc: d.spellSaveDc,
         attackBonus: d.spellAttackBonus,
-        cantrips: d.spellcasting.cantrips,
-        prepared: d.spellcasting.prepared,
+        cantrips: [...new Set([...d.spellcasting.cantrips, ...known(true)])],
+        prepared: [...new Set([...d.spellcasting.prepared, ...known(false)])],
         slots: d.spellSlots,
       }
       : null,

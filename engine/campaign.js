@@ -5,18 +5,19 @@
 // until a rest, which is the whole point of D7. It also carries the definitions
 // of the characters it was started with, so a save needs no sheet to look them
 // up in: anyone can be on a run, and still be on it after a reload.
-import { Rng } from './rng.js?v=my4ofzn0';
-import { rollDamage } from './dice.js?v=my4ofzn0';
-import * as C from './conditions.js?v=my4ofzn0';
-import { restoreAllSlots, slotsRemaining } from './spells.js?v=my4ofzn0';
-import { readyItems, refreshCharms, shortRestCharms } from './magic.js?v=my4ofzn0';
-import { combatantFromCharacter, combatantFromMonster, resetIds } from './combatant.js?v=my4ofzn0';
-import { content } from './content.js?v=my4ofzn0';
-import { deriveParty } from './character.js?v=my4ofzn0';
+import { Rng } from './rng.js?v=my7rbcfw';
+import { rollDamage } from './dice.js?v=my7rbcfw';
+import * as C from './conditions.js?v=my7rbcfw';
+import { restoreAllSlots, slotsRemaining } from './spells.js?v=my7rbcfw';
+import { readyItems, refreshCharms, shortRestCharms } from './magic.js?v=my7rbcfw';
+import { takeOff } from './forms.js?v=my7rbcfw';
+import { combatantFromCharacter, combatantFromMonster, resetIds } from './combatant.js?v=my7rbcfw';
+import { content } from './content.js?v=my7rbcfw';
+import { deriveParty } from './character.js?v=my7rbcfw';
                                                                      
-import { startEncounter } from './encounter.js?v=my4ofzn0';
+import { startEncounter } from './encounter.js?v=my7rbcfw';
                                                 
-import { parseEnemyList } from './enemies.js?v=my4ofzn0';
+import { parseEnemyList } from './enemies.js?v=my7rbcfw';
                                             
 
 export const RUN_SCHEMA_VERSION = 2;
@@ -140,6 +141,7 @@ export function beginEncounter(run     )            {
     c.boons = [];
     c.temporaryHp = 0;
     delete c.braced;
+    takeOff(c);
     readyItems(c);
     if (c.hp <= 0) {
       c.hp = 1;                       // stabilised and back on their feet
@@ -180,7 +182,7 @@ function buildEnemyList(text        )              {
  * Anyone who sat the fight out is left as they were.
  */
 export function takeFrom(run     , e           )       {
-  const fought = new Map(e.combatants.filter(c => c.side === 'party').map(c => [c.sourceKey, c]));
+  const fought = new Map(e.combatants.filter(c => (c.own ?? c.side) === 'party').map(c => [c.sourceKey, c]));
   run.party = run.party.map(c => fought.get(c.sourceKey) ?? c);
 }
 
@@ -205,7 +207,7 @@ export function finishEncounter(run     , e           )                   {
 
 // ------------------------------------------------------------------- rests
 
-/** Arcane Recovery: once a mission, spent slots up to so many levels in all come back, the highest first. */
+/** Arcane Recovery, Natural Recovery: once a mission, spent slots up to so many levels in all come back, the highest first. */
 function recoverSlots(c           )           {
   let budget = c.recovered ? 0 : c.features?.recovers ?? 0;
   const back           = [];
@@ -233,8 +235,13 @@ export function shortRest(run     , opts                        = {})           
 
   for (const c of partyAlive(run)) {
     shortRestCharms(c);
+    if (c.features?.respite && c.slotsUsed?.some(n => n > 0)) { restoreAllSlots(c); lines.push(`${c.name} has every spell slot back.`); }
+    if (c.features?.rallies && run.fatigue?.[c.sourceKey]) {
+      run.fatigue = { ...run.fatigue, [c.sourceKey]: run.fatigue[c.sourceKey] - 1 };
+      lines.push(`${c.name} walks off a level of exhaustion.`);
+    }
     const back = recoverSlots(c);
-    if (back.length) lines.push(`${c.name} studies their spellbook: ${back.map(n => `a level ${n} slot`).join(' and ')} back.`);
+    if (back.length) lines.push(`${c.name} recovers ${back.map(n => `a level ${n} slot`).join(' and ')}.`);
     if (!c.hitDice) continue;
     let spent = 0;
     while (spent < diceEach
@@ -272,6 +279,8 @@ export function longRest(run     )             {
     if (c.spellSlots) restoreAllSlots(c);
     refreshCharms(c);
     c.recovered = false;
+    delete c.rekindled;
+    if (c.features?.indomitable) c.unbowed = c.features.indomitable;
     if (c.hitDice) {
       const back = Math.max(1, Math.floor(c.hitDice.total / 2));
       c.hitDice.spent = Math.max(0, c.hitDice.spent - back);
@@ -324,6 +333,8 @@ export function deserializeRun(json        )      {
   const party              = raw.party.map((saved     ) => {
     const template = fresh.get(saved.sourceKey);
     if (!template) throw new Error(`the save does not define ${JSON.stringify(saved.sourceKey)}`);
+    // Saved in the middle of a fight, in the shape of a beast: the fight has its own copy, and here they are themselves.
+    takeOff(saved);
     return { ...saved, actions: template.actions };
   });
 

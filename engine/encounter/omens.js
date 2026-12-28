@@ -4,17 +4,18 @@
 // there is the mistake. Stepping out of a mark provokes nobody, the boss's own
 // side is not spared, and a boss that cannot act when the time comes does not
 // get to finish.
-import * as C from '../conditions.js?v=my4ofzn0';
-import { creatureDistance, canStand, groundLevel, bodySees, idx, inBounds, occupancyOf, occupiedCells, sightCell, terrainAt, xy, CELL_FEET } from '../grid.js?v=my4ofzn0';
+import * as C from '../conditions.js?v=my7rbcfw';
+import { flySpeed } from '../effects.js?v=my7rbcfw';
+import { creatureDistance, canStand, groundLevel, bodySees, idx, inBounds, occupancyOf, occupiedCells, sightCell, terrainAt, xy, CELL_FEET } from '../grid.js?v=my7rbcfw';
                                        
-import { areaCells } from '../saves.js?v=my4ofzn0';
+import { areaCells } from '../saves.js?v=my7rbcfw';
                                                
                                                     
-import { newZoneId, NO_TRIGGER } from '../zones.js?v=my4ofzn0';
+import { newZoneId, NO_TRIGGER } from '../zones.js?v=my7rbcfw';
                                                  
-import { batterObjects } from './blasts.js?v=my4ofzn0';
-import { byId, living, say } from './shared.js?v=my4ofzn0';
-import { hurt, takesHold } from './sure.js?v=my4ofzn0';
+import { batterObjects } from './blasts.js?v=my7rbcfw';
+import { byId, living, say } from './shared.js?v=my7rbcfw';
+import { hurt, takesHold } from './sure.js?v=my7rbcfw';
 
                        
              
@@ -136,7 +137,7 @@ function goThere(e           , boss           , to       )       {
   for (let i = 0; i < e.map.cells.length; i++) {
     const p = xy(e.map, i), d = Math.hypot(p.x + off - to.x, p.y + off - to.y);
     if (d >= near || d > 5 || !inBounds(e.map, p.x, p.y) || !canStand(e.map, p, boss, occ)) continue;
-    if (!boss.speed.fly && Math.abs(groundLevel(e.map, p) - groundLevel(e.map, from)) > 3) continue;
+    if (!flySpeed(boss) && Math.abs(groundLevel(e.map, p) - groundLevel(e.map, from)) > 3) continue;
     best = p; near = d;
   }
   if (!best || (best.x === from.x && best.y === from.y)) return;

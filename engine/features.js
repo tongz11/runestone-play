@@ -6,9 +6,16 @@
 // Sneak Attack, a critical hit on a 19 -- is a line in `Features`, read by the
 // rule it bends.
 //
-// SRD 5.2.1, for the four classes that can be played, up to level 10. Not here:
-// Turn Undead, Hide, Cunning Strike, Indomitable, Fighting Styles.
+// Who has which of them, and from what level, is data: sim/content/packs/ (D129).
+// The open rules are there for the classes that can be played, up to level 12
+// (D128). The choices inside a class are in picks.ts.
+import { content } from './content.js?v=my7rbcfw';
                                        
+import { featuresFor, gathered } from './packs.js?v=my7rbcfw';
+                                          
+                                         
+                                                                
+                                                
 
                            
                                                               
@@ -18,6 +25,8 @@
                                                                 
                  
               
+                                                           
+                
                                                 
                  
                                                                       
@@ -33,34 +42,68 @@
                  
                                                                           
                     
+                                                                                                           
+               
+               
+                                                                                                   
+                 
+                                                                
+                
+                                                                                  
+                       
+                                                                                           
+                   
+                                                       
+                
+                                                                                                            
+                   
+                 
+                                                                 
+               
+                                                             
+                  
+                                                                  
+                  
+                                                                               
+              
+                                                               
+                
+                                              
+                
+                                                               
+                  
+                                                                                           
+              
+                                                                                       
+                 
+                                                                 
+                 
+                                                                  
+                 
+                                                                                                            
+                   
+                                                                                                                   
+                 
+                
+                                                                                                            
+                
+                                                                        
+               
+                                                                      
+               
  
 
-export function featuresOf(cls        , subclass                    , level        )                                       {
-  const features           = {}, spells                                       = [];
-  const from = (at        )          => level >= at;
-  if (cls === 'Fighter') {
-    spells.push({ spell: 'Second Wind', uses: from(10) ? 4 : from(4) ? 3 : 2, back: 1, self: true, plus: level });
-    if (from(2)) spells.push({ spell: 'Action Surge', uses: 1, back: 1, self: true });
-    if (from(5)) features.shifts = true;
-    if (subclass === 'Champion' && from(3)) features.critOn = 19;
-  }
-  if (cls === 'Rogue') {
-    features.sneak = Math.ceil(level / 2);
-    if (from(2)) features.cunning = true;
-    if (from(3)) features.aims = true;
-    if (from(5)) features.uncanny = true;
-    if (from(7)) features.evasion = true;
-  }
-  if (cls === 'Cleric' && subclass === 'Life Domain') {
-    // Channel Divinity, which has only this to spend it on here.
-    if (from(3)) spells.push({ spell: 'Preserve Life', uses: from(6) ? 3 : 2, back: 1, self: true });
-    if (from(3)) features.lifegiver = true;
-    if (from(6)) features.blessed = true;
-  }
-  if (cls === 'Wizard') {
-    features.recovers = Math.ceil(level / 2);
-    if (subclass === 'Evoker' && from(3)) features.potent = true;
-    if (subclass === 'Evoker' && from(6)) features.sculpts = true;
-  }
-  return { features, does: spells.length ? [{ item: cls, power: { spells }, feature: true }] : [] };
+/** Every rule a feature can bend, and what it is given as. A pack can use these and no others. */
+export const FLAGS                                           = {
+  critOn: 'number', sneak: 'number', cunning: 'yes', aims: 'yes', uncanny: 'yes', evasion: 'yes', shifts: 'yes',
+  lifegiver: 'yes', blessed: 'yes', potent: 'yes', sculpts: 'yes', recovers: 'number', great: 'yes',
+  pairs: 'yes', athlete: 'yes', thinks: 'yes', indomitable: 'number', masterful: 'yes', heroic: 'yes',
+  strikes: 'number', fervent: 'yes', sears: 'yes', tricks: 'number', reliable: 'yes', fast: 'yes', climbs: 'yes',
+  unseen: 'yes', empowers: 'yes', jack: 'yes', recalls: 'yes', rallies: 'yes', nimble: 'yes', respite: 'yes', rekindles: 'yes',
+  swift: 'number', trades: 'yes', savage: 'yes', lucky: 'yes', eager: 'yes',
+};
+
+/** What somebody's class gives them, out of the packs that are in use (packs.ts). */
+export function featuresOf(cls        , subclass                    , level        , picks                             , mods                )                                                                                                                          {
+  return gathered(featuresFor(content().packs ?? [], cls, subclass, level, picks), cls, level, mods);
 }

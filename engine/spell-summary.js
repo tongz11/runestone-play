@@ -8,8 +8,9 @@
 // the same functions the cast uses (D12), and it is what the view calls.
                                                         
 import {
-  ABILITY_KEY, areaOf, boonFor, damageFor, dealsItsOwnDamage, healingFor, isHealing,
-} from './spells.js?v=my4ofzn0';
+  ABILITY_KEY, areaOf, boonFor, damageOf, dealsItsOwnDamage, healingFor, isHealing,
+} from './spells.js?v=my7rbcfw';
+import { effectOf, ruleOf } from './effects.js?v=my7rbcfw';
                                              
 
                                     
@@ -96,28 +97,44 @@ export function buildSpellSummary(input                   )         {
  * as "spell attack".
  */
 export function spellSummaryFor(sp           , caster           , castAt        )         {
+  // A timed effect says itself what it does (D129).
+  const fx = ruleOf(sp.name);
+  if (fx && !fx.follows && !sp.deals) {
+    return [
+      fx.card, fx.to === 'foe' && sp.save && !fx.strike ? `${capitalize(ABILITY_KEY[String(sp.save).toLowerCase()] ?? '')} save` : null,
+      areaPhrase(areaOf(sp)), sp.concentration ? 'Concentration' : null,
+    ].filter(Boolean).join(' · ');
+  }
   const boon = boonFor(sp, caster);
-  return buildSpellSummary({
-    damage: dealsItsOwnDamage(sp) ? damageFor(sp, castAt, caster.level ?? 1) : null,
+  let damage = dealsItsOwnDamage(sp) ? damageOf(sp, castAt, caster) : null;
+  // A type picked as it is cast is not one to name here.
+  if (damage && fx?.chooses) damage = damage.map(d => ({ ...d, type: ''                  }));
+  const line = buildSpellSummary({
+    damage,
     healing: isHealing(sp) ? healingFor(sp, castAt, caster) : null,
-    attackRoll: Boolean(sp.attackRoll) && !boon,
+    attackRoll: asksAttackRoll(sp, caster),
     boon,
-    save: sp.save ? (ABILITY_KEY[String(sp.save).toLowerCase()] ?? null) : null,
+    save: sp.save && !fx?.burst ? (ABILITY_KEY[String(sp.save).toLowerCase()] ?? null) : null,
     areaText: areaPhrase(areaOf(sp)),
     rangeText: sp.rangeText ?? null,
     concentration: sp.concentration,
     duration: sp.duration ? capitalize(sp.duration) : null,
   });
+  return fx ? `${line} · ${fx.card}` : line;
 }
 
 /** Whether a spell asks for an attack roll, with the same Bless correction. */
-export const asksAttackRoll = (sp           , caster           )          =>
-  Boolean(sp.attackRoll) && !boonFor(sp, caster);
+export const asksAttackRoll = (sp           , caster           )          => {
+  // The bundle flags some save spells and strikes as attacks too.
+  const rule = ruleOf(sp.name);
+  return Boolean(sp.attackRoll) && !rule?.strike && rule?.follows !== 'fail' && !effectOf(sp.name) && !boonFor(sp, caster);
+};
 
 /** "20-ft sphere", "60-ft cone", "15-ft cube" -- an area, read for a summary or a fact. */
 export function areaPhrase(area                                                          )                {
   if (!area) return null;
   switch (area.shape) {
+    case 'around': return `within ${area.size ?? 0} ft`;
     case 'line': return `${area.length ?? area.size ?? 0}-ft line`;
     case 'cone': return `${area.size ?? 0}-ft cone`;
     case 'cube':

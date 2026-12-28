@@ -14,7 +14,7 @@
 
 /** What kind of reaction is asking, and the numbers a prompt would show. */
                               
-                                  
+                                              
                     
                       
                                                                           
@@ -28,8 +28,15 @@
                       
                                                                           
                             
-                    
-                    
+                     
+                     
+                                                                                                
+                
+               
+               
+              
+                                                                                       
+               
                                                                       
                           
  

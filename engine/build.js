@@ -18,9 +18,10 @@
  * normal case, not an error, and the UI needs to show the next step while the
  * draft is still wrong. Only `toCharacterDef` insists on a legal draft.
  */
-import { characterOptions, content, item, rules } from './content.js?v=my4ofzn0';
-import { abilityMod } from './character.js?v=my4ofzn0';
-import { ABILITIES } from './types.js?v=my4ofzn0';
+import { characterOptions, content, item, rules } from './content.js?v=my7rbcfw';
+import { abilityMod } from './character.js?v=my7rbcfw';
+import { alwaysOf, extraLists } from './classes.js?v=my7rbcfw';
+import { ABILITIES } from './types.js?v=my7rbcfw';
                                                          
                                                                  
 
@@ -593,9 +594,12 @@ export function spellsFor(draft                , kind                        )  
 
   const ceiling = maxSpellLevel(draft);
   const granted = alwaysPreparedFor(draft);
+  // Magical Secrets and the like open other lists to what is prepared, not to cantrips.
+  const subclass = cls.subclasses?.find((s     ) => s.key === draft.subclassKey)?.name;
+  const lists = [cls.name, ...(kind === 'prepared' ? extraLists({ class: cls.name, subclass, level: draft.level }) : [])];
 
   return (content().spells         )
-    .filter(s => (s.classes ?? []).includes(cls.name))
+    .filter(s => (s.classes ?? []).some((c        ) => lists.includes(c)))
     .filter(s => (kind === 'cantrip' ? s.level === 0 : s.level >= 1 && s.level <= ceiling))
     .map(s => ({
       key: s.key,
@@ -610,7 +614,7 @@ export function spellsFor(draft                , kind                        )  
 }
 
 /**
- * Spells the subclass grants outright by this level, lowercased for matching.
+ * Spells the subclass, or a feature (packs.ts), grants outright by this level, lowercased for matching.
  *
  * These are always prepared and do not count against the class's limit, so
  * they have to come off the total before it is compared. Missing this is how a
@@ -620,10 +624,9 @@ export function alwaysPreparedFor(draft                )              {
   const out = new Set        ();
   const cls = classOf(draft);
   const subclass = cls?.subclasses?.find((s     ) => s.key === draft.subclassKey);
-  const table = subclass?.alwaysPrepared;
-  if (!table) return out;
+  if (cls) for (const name of alwaysOf({ class: cls.name, subclass: subclass?.name, level: draft.level })) out.add(name.toLowerCase());
 
-  for (const [level, spells] of Object.entries(table)) {
+  for (const [level, spells] of Object.entries(subclass?.alwaysPrepared ?? {})) {
     if (Number(level) > draft.level) continue;
     for (const name of spells            ) out.add(name.toLowerCase());
   }

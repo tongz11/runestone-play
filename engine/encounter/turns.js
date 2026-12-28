@@ -2,20 +2,27 @@
 // death saves, end-of-turn condition ticks, and advancing to the next living
 // (or dying) combatant in initiative order, wrapping the round and clearing
 // what only lives for one.
-import { rollD20 } from '../dice.js?v=my4ofzn0';
-import * as C from '../conditions.js?v=my4ofzn0';
-import { rollSave } from '../saves.js?v=my4ofzn0';
-import { tickZones } from '../zones.js?v=my4ofzn0';
-import { removeBoons } from '../spells.js?v=my4ofzn0';
+import { lucky, rollD20 } from '../dice.js?v=my7rbcfw';
+import * as C from '../conditions.js?v=my7rbcfw';
+import { atTable } from '../reacts.js?v=my7rbcfw';
+import { rollSave } from '../saves.js?v=my7rbcfw';
+import { tickZones } from '../zones.js?v=my7rbcfw';
+import { TURNED, removeBoons } from '../spells.js?v=my7rbcfw';
+import { givesAny, onEverySave } from '../effects.js?v=my7rbcfw';
+import { effectsOnTurn, lapseFor, sourceTick } from './effects.js?v=my7rbcfw';
                                              
 import {
-  active, byId, dodgers, expireMasteryRiders, freshTurn, heal, say, slowPenalty,
-} from './shared.js?v=my4ofzn0';
-import { zonesOnTurn } from './zone-effects.js?v=my4ofzn0';
-import { setOff } from './triggers.js?v=my4ofzn0';
-import { fulfilOmens, plantOmen } from './omens.js?v=my4ofzn0';
-import { updateHoldOnRoundEnd, updateReachOnTurnEnd, workOnRoundEnd } from './objectives.js?v=my4ofzn0';
-import { wavesOnRound } from './waves.js?v=my4ofzn0';
+  active, byId, dodgers, expireMasteryRiders, freshTurn, heal, say, slowPenalty, tellAgain,
+} from './shared.js?v=my7rbcfw';
+import { lookAbout, settleQuiet } from './hiding.js?v=my7rbcfw';
+import { ripen } from './marks.js?v=my7rbcfw';
+import { shakeOff } from './focus.js?v=my7rbcfw';
+import { takeOrders } from './orders.js?v=my7rbcfw';
+import { guardsBite, zonesOnTurn } from './zone-effects.js?v=my7rbcfw';
+import { setOff } from './triggers.js?v=my7rbcfw';
+import { fulfilOmens, plantOmen } from './omens.js?v=my7rbcfw';
+import { updateHoldOnRoundEnd, updateReachOnTurnEnd, workOnRoundEnd } from './objectives.js?v=my7rbcfw';
+import { wavesOnRound } from './waves.js?v=my7rbcfw';
                                                  
 
 /** §7.3: three successes stabilise, three failures kill. */
@@ -23,8 +30,9 @@ function rollDeathSave(e           , c           )       {
   const d = c.deathSaves ;
   if (d.dead || d.stable || c.hp > 0) return;
 
-  const r = rollD20(e.rng, C.exhaustionModifier(c));
-  if (r.critical) {
+  let r = lucky(e.rng, c, rollD20(e.rng, [...C.exhaustionModifier(c), ...onEverySave(c)], givesAny(c, 'deathSaves') ? 'advantage' : 'normal'));
+  if (!r.critical) r = atTable()?.test(c, r, { kind: 'save', passes: x => !x.fumble && x.total >= 10, need: 10 }) ?? r;
+  if (r.critical && !givesAny(c, 'noHealing')) {
     c.hp = 1;
     C.remove(c, 'unconscious');
     Object.assign(d, { successes: 0, failures: 0, stable: false });
@@ -58,15 +66,20 @@ function startTurn(e           , c           )       {
       say(e, c, 'note', `${a.name} recharges (rolled ${r}).`);
     }
   }
+  ripen(c);
   if (c.hp <= 0 && c.side === 'party') rollDeathSave(e, c);
+  if (c.features?.heroic && c.hp > 0) c.inspired = true;
   // A troll heals unless something burned it since its last turn (D109).
   if (c.regeneration && c.hp > 0) {
     if (c.seared) { if (c.hp < c.maxHp) say(e, c, 'note', `${c.name} is burned, and does not heal this turn.`); }
     else { const back = heal(e, c, c.regeneration.amount); if (back) say(e, c, 'note', `${c.name} heals ${back}.`, { detail: { target: c.id, healed: back } }); }
     delete c.seared;
   }
+  if (C.canAct(c)) lookAbout(e, c);
   if (c.hp > 0 && c.boss) fulfilOmens(e, c);
-  if (c.hp > 0) zonesOnTurn(e, c, 'start');
+  effectsOnTurn(e, c, 'start');
+  if (c.hp > 0) { zonesOnTurn(e, c, 'start'); guardsBite(e, c); }
+  takeOrders(e, c);
   if (C.canAct(c)) setOff(e, c, 'start');
 }
 
@@ -81,18 +94,42 @@ function endOfTurnEffects(e           , c           )       {
 
   for (const cond of saves) {
     if (!cond.saveAbility || !cond.saveDc) continue;
-    const r = rollSave(e.rng, c, cond.saveAbility, cond.saveDc);
-    if (r.success) {
+    const r = rollSave(e.rng, c, cond.saveAbility, cond.saveDc, [], false, [cond.name], false, cond.harder);
+    tellAgain(e, c, r);
+    if (!r.success && cond.worsens) {
+      // Sleep: a second failed save, and they are under until something wakes them.
+      C.remove(c, cond.name);
+      if (C.apply(c, { name: cond.worsens, source: cond.source, spell: cond.spell, until: 'permanent', ...(cond.wakes ? { wakes: true          } : {}) })) {
+        say(e, c, 'note', `${c.name} is ${cond.worsens}.`, { roll: r.roll, detail: { target: c.id } });
+      }
+    } else if (r.success) {
       C.remove(c, cond.name);
       say(e, c, 'note', `${c.name} shakes off ${cond.name} (${r.roll.total} vs DC ${cond.saveDc}).`,
         { roll: r.roll });
     }
   }
+  effectsOnTurn(e, c, 'end');
+  if (c.hp > 0) shakeOff(e, c);
+}
+
+/** A turning ends when whoever did it is down or helpless (D128). */
+function turnedLoose(e           , c           )       {
+  const by = c.conditions.find(x => x.spell === TURNED)?.source, cleric = by && e.combatants.find(x => x.id === by);
+  if (!cleric || (cleric.hp > 0 && C.canAct(cleric))) return;
+  c.conditions = c.conditions.filter(x => x.spell !== TURNED);
+  say(e, c, 'note', `${c.name} is no longer turned.`, { detail: { target: c.id } });
 }
 
 export function endTurn(e           )       {
   const finishing = active(e);
+  if (finishing.interceding) {   // called on, and nothing asked for
+    finishing.interceding = false;
+    const plea = finishing.charms?.['Divine Intervention'];
+    if (plea) plea.left = plea.uses;
+  }
+  settleQuiet(e, finishing);
   if (finishing.hp > 0) endOfTurnEffects(e, finishing);
+  sourceTick(e, finishing);
   plantOmen(e, finishing);
   // D80's `reach`: "count party members end a turn inside zone" -- checked
   // exactly here, once, so a mid-turn pass-through through the zone (a move
@@ -130,9 +167,11 @@ export function endTurn(e           )       {
       dodgers(e).delete(next.id);
       if (e.watching?.includes(next.id)) e.watching = e.watching.filter(id => id !== next.id);
       removeBoons(next, 'Shield');
+      lapseFor(e, next);
       if (next.boons?.some(b => b.brief)) next.boons = next.boons.filter(b => !b.brief);
       // Read the penalty before expiring anything: Slow is imposed by someone
       // else and ends on *their* next turn, so it is still live on this one.
+      turnedLoose(e, next);
       const slowed = slowPenalty(e, next);
       expireMasteryRiders(e, next);
       e.turn = freshTurn(next, slowed, e.zones, e.map);
@@ -141,6 +180,9 @@ export function endTurn(e           )       {
       if (next.hp <= 0) { endTurn(e); return; }    // the dying only roll and pass
       return;
     }
+    // Somebody who gets no turn still lets go of what would have ended on it.
+    lapseFor(e, next);
+    sourceTick(e, next);
   }
   e.over = true;
 }

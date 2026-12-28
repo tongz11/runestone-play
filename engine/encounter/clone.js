@@ -23,8 +23,10 @@
 // `map` is shared by reference rather than cloned: the battle map's terrain
 // never changes once a fight starts, so copying it would only cost time for
 // no safety.
-import { Rng } from '../rng.js?v=my4ofzn0';
-import { letDown, loadMap } from '../grid.js?v=my4ofzn0';
+import { Rng } from '../rng.js?v=my7rbcfw';
+import { spreadAuras } from '../auras.js?v=my7rbcfw';
+import { letDown, loadMap } from '../grid.js?v=my7rbcfw';
+import { walled } from './walls.js?v=my7rbcfw';
                                                  
                                                            
 
@@ -38,13 +40,13 @@ function cloneRng(rng     )      {
 export function cloneEncounter(e           )            {
   const { map, rng, aiRng, reactionPolicy, ...rest } = e;
   const cloned = structuredClone(rest)                                                               ;
-  return {
+  return spreadAuras({
     ...cloned,
     map,
     rng: cloneRng(rng),
     aiRng: cloneRng(aiRng),
     reactionPolicy: undefined,
-  };
+  });
 }
 
 // --------------------------------------------------------- across a reload
@@ -160,8 +162,9 @@ export function deserializeEncounter(json        )            {
   // A bridge that was cut stays cut (D109): the map file does not know.
   let map = loadMap(mapKey);
   for (const o of rest.objects ?? []) if (o.broken && o.holds) map = letDown(map, o.holds.cells, o.holds.to);
+  map = walled(map, rest.objects ?? []);
 
-  return {
+  return spreadAuras({
     ...rest,
     map,
     rng: deserializeRngValue(rng),
@@ -169,5 +172,5 @@ export function deserializeEncounter(json        )            {
     reactionsUsed: new Set(reactionsUsed),
     turnFlags: { dodging: new Set(turnFlags.dodging), mastery },
     reactionPolicy: undefined,
-  }                        ;
+  }                        );
 }

@@ -17,6 +17,8 @@
   const HEROES = { sera: 'sera-valen', oram: 'brother-oram', ilvane: 'ilvane-quist', nix: 'nix-harrowgate' };
   /** The board picture of one of the four, which is also how their 3D figure is looked up. */
   const heroFile = figure => (HEROES[figure] ? `creatures/${HEROES[figure]}.png` : null);
+  /** Whose figure a board picture is, for somebody standing in one of the four's. */
+  const figureOf = file => Object.keys(HEROES).find(f => heroFile(f) === file);
   /** A picture of somebody: their board art, `full` for head to foot or just the head and shoulders. */
   function face(m, full) {
     const s = m.sprite ?? (m.look?.figure ? { file: heroFile(m.look.figure), frameWidth: 256, frameHeight: 384 } : null), el = h('span', { class: full ? 'tv-figure' : 'tv-face', 'aria-hidden': 'true' });
@@ -25,7 +27,7 @@
   }
   /** What people call them: `Brother Oram` is Oram. */
   const first = name => { const w = name.split(' '); return /^(Brother|Sister|Father|Mother|Sir|Dame|Lady|Lord)$/.test(w[0]) && w[1] ? w[1] : w[0]; };
-  NS.dom = { h, fill, icon, face, first, heroFile };
+  NS.dom = { h, fill, icon, face, first, heroFile, figureOf };
 })();
 
 ;
@@ -475,7 +477,7 @@
       const body = hall.walker(slot), group = body.group;
       const p = { key: m.key, name: m.name, slot, body, at: [...START], heading: R.start.turn * Math.PI / 180, want: null, way: null, then: null, spot: null, gait: 'idle', tall: 1.8, model: null, ready: Promise.resolve(), act: 0, busy: null, gone: false };
       p.drop = () => { p.gone = true; body.drop(); p.model?.dispose?.(); };
-      const figure = 'figure' in m.look ? FIGURES[m.look.figure] : null, build = figure && window.Board3D.figures?.[figure];
+      const figure = FIGURES['figure' in m.look ? m.look.figure : NS.dom.figureOf(m.sprite?.file)], build = figure && window.Board3D.figures?.[figure];
       if (build) {
         const f = build({ pose: 'rest', rim: 0.2 }), rig = f.userData.rig; let playing = '';
         p.ready = f.userData.ready.then(() => {
@@ -892,10 +894,10 @@
     function update(c) {
       C = c;
       const party = c.party.map(k => c.roster.find(m => m.key === k));
-      fill(chips, ...party.map(m => h('button', { class: 'tv-chip', type: 'button', 'aria-pressed': String(m.key === c.playing), title: m.name, 'aria-label': `${m.name}${m.fatigue ? `, tired ${m.fatigue} of ${m.gone}` : ''}${m.owed.length ? ', has a new level' : ''}`, onclick: () => { change(m.key); on.face(m.key); } },
-        face(m), h('span', { class: 'tv-rest' }, h('i', { class: m.fatigue >= 4 ? 'a-bad' : m.fatigue ? 'a-low' : '', style: `width:${Math.round(100 * (m.gone - m.fatigue) / m.gone)}%` })), m.owed.length ? h('em', {}, '↑') : null)));
+      fill(chips, ...party.map(m => h('button', { class: 'tv-chip', type: 'button', 'aria-pressed': String(m.key === c.playing), title: m.name, 'aria-label': `${m.name}${m.fatigue ? `, tired ${m.fatigue} of ${m.gone}` : ''}${(m.owed.length || m.undecided) ? ', has a new level' : ''}`, onclick: () => { change(m.key); on.face(m.key); } },
+        face(m), h('span', { class: 'tv-rest' }, h('i', { class: m.fatigue >= 4 ? 'a-bad' : m.fatigue ? 'a-low' : '', style: `width:${Math.round(100 * (m.gone - m.fatigue) / m.gone)}%` })), (m.owed.length || m.undecided) ? h('em', {}, '↑') : null)));
       purse.textContent = `${c.gold} gold`;
-      dock.board.querySelector('.tv-dot').hidden = !on.news(); dock.party.querySelector('.tv-dot').hidden = !c.roster.some(m => m.owed.length);
+      dock.board.querySelector('.tv-dot').hidden = !on.news(); dock.party.querySelector('.tv-dot').hidden = !c.roster.some(m => (m.owed.length || m.undecided));
       if (room) { room.setParty(party, c.playing); target = { key: '' }; } else if (!list.hidden) listInstead();
     }
     /** No 3D, or no baked room: everything the tavern offers, as buttons. */
@@ -935,4 +937,308 @@
     };
   }
   NS.open = open;
+})();
+
+;
+// --- tavern/packs.js
+/**
+ * Feats on the hero page, and the screen that says which packs are in use (D129).
+ * Everything a pack wrote goes on the page through `h`, as text and never as markup:
+ * a pack may be somebody's own file.
+ */
+(() => {
+  const NS = window.Tavern, { h } = NS.dom;
+  const SCORE = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
+  const btn = (label, onclick, o = {}) => h('button', { type: 'button', onclick, ...o }, label);
+  const press = (label, on, does) => btn(label, does, { 'aria-pressed': String(on) });
+
+  // ------------------------------------------------------- which packs are in use
+  const ON = 'sim-packs-on';
+  /** The packs switched on for new campaigns, by key. Remembered in this browser. */
+  NS.packsOn = () => { try { const l = JSON.parse(localStorage.getItem(ON)); return Array.isArray(l) ? l.map(String) : []; } catch { return []; } };
+  const setOn = keys => { try { localStorage.setItem(ON, JSON.stringify(keys)); } catch { /* it holds until the page is closed */ } };
+
+  // Their own files. They are kept in this browser and read by the engine on this device, and go nowhere else.
+  const OWN = 'sim-own-packs', LONGEST = 200_000;
+  const ownFiles = () => { try { const l = JSON.parse(localStorage.getItem(OWN)); return Array.isArray(l) ? l.filter(f => typeof f?.text === 'string') : []; } catch { return []; } };
+  const keep = files => { try { localStorage.setItem(OWN, JSON.stringify(files)); return true; } catch { return false; } };
+  /** The browser build reads them as it starts (web/boot.ts). A server on this computer has to be told. */
+  NS.ownPacks = async call => { if (!window.SIM_WEB) for (const f of ownFiles()) await call('/api/packs/own', { text: f.text }); };
+
+  /** The screen itself, as a list of things to show. `playing()` is the campaign being played, if any, and `changed()` reads it again. */
+  NS.packsScreen = ({ call, draw, playing = () => null, changed = () => {} }) => {
+    let all = null, said = null;
+    const pick = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => { const f = pick.files[0]; pick.value = ''; if (f) read(f); } });
+    const load = async () => { await changed(); all = (await call('/api/campaign/packs'))?.packs ?? all; draw(); };
+    async function read(file) {
+      const name = file.name, sorry = problems => { said = { name, problems }; draw(); };
+      if (file.size > LONGEST * 3) return sorry(['The file is too big: 200 thousand letters at most.']);
+      const text = await file.text(), r = await call('/api/packs/own', { text });
+      if (!r) return;
+      if (r.problems) return sorry(r.problems);
+      const kept = keep([...ownFiles().filter(f => f.key !== r.key), { key: r.key, text }]);
+      // Whoever adds one means to play it.
+      if (!NS.packsOn().includes(r.key)) setOn([...NS.packsOn(), r.key]);
+      said = { name, done: r.name, notYet: r.notYet, kept };
+      await load();
+    }
+    async function remove(p) {
+      await call('/api/packs/remove', { key: p.key });
+      keep(ownFiles().filter(f => f.key !== p.key)); setOn(NS.packsOn().filter(k => k !== p.key)); said = null;
+      await load();
+    }
+    const listed = l => h('div', {}, h('b', {}, l.name), h('span', { class: 'fine' }, ` ${l.who}`), h('p', { class: 'fine' }, l.missing ?? l.card));
+    load();
+    return () => {
+      const campaign = playing(), on = NS.packsOn(), flip = key => { setOn(on.includes(key) ? on.filter(k => k !== key) : [...on, key]); draw(); };
+      return [
+        h('p', { class: 'fine' }, 'What classes and feats there are to choose from. A switch counts for new campaigns; one that has begun keeps the packs it began with.'),
+        campaign && h('p', { class: 'fine' }, `This campaign: ${['Open rules', ...campaign.packs.filter(p => p.key !== 'open-rules').map(p => `${p.name}${campaign.packsGone.includes(p.name) ? ' (not on this device)' : ''}`)].join(', ')}.`),
+        ...(all ?? []).map(p => h('div', { class: 'card tall' },
+          h('div', { class: 'row between' }, h('b', { class: 'a-name' }, p.name), p.always ? h('span', { class: 'fine' }, 'Always on') : btn(on.includes(p.key) ? 'On' : 'Off', () => flip(p.key), { 'aria-pressed': String(on.includes(p.key)), 'aria-label': `${p.name}: ${on.includes(p.key) ? 'on' : 'off'} for new campaigns` })),
+          p.credit && h('span', { class: 'fine' }, p.credit),
+          p.lines.length ? h('details', {}, h('summary', {}, `What is in it (${p.lines.length})`), p.lines.map(listed)) : null,
+          p.own && btn('Remove', () => remove(p), { 'aria-label': `Remove ${p.name}` }))),
+        h('div', { class: 'card tall', role: 'status' }, h('b', { class: 'a-name' }, 'Your own file'),
+          h('p', { class: 'fine' }, 'A pack you wrote. It is kept in this browser and not sent anywhere. One with the same key is replaced.'),
+          said?.problems && [h('p', { class: 'wrong' }, `${said.name} was not added.`), h('ul', { class: 'fine' }, said.problems.map(x => h('li', {}, x)))],
+          said?.done && h('p', {}, `${said.done} is added, and on for new campaigns.${said.kept ? '' : ' This browser would not keep it, so it is gone when the page is closed.'}`),
+          said?.notYet?.length ? [h('p', { class: 'fine' }, 'Not supported yet, and left out:'), h('ul', { class: 'fine' }, said.notYet.map(x => h('li', {}, x)))] : null,
+          pick, btn('Choose a file', () => pick.click())),
+      ];
+    };
+  };
+
+  /** What is being chosen, kept while the page is drawn again. `spend(body)` sends it. */
+  NS.feats = ({ draw, spend }) => {
+    let at = null, put = {}, of = null;
+    const clear = () => { put = {}; };
+    /** What a feat asks: an ability, skills, or a list and spells off it. */
+    function asks(o, extra) {
+      const has = (k, x) => (put[k] ?? []).includes(x), flip = (k, x, most) => () => { put[k] = has(k, x) ? put[k].filter(y => y !== x) : [...(put[k] ?? []), x].slice(-most); draw(); };
+      const row = (label, kids) => h('div', { class: 'a-field' }, label, h('div', { class: 'row pills', role: 'group', 'aria-label': label }, kids));
+      const l = o.lists?.find(x => x.name === put.list) ?? (o.lists?.length === 1 ? o.lists[0] : null);
+      const ready = (!o.abilities || put.ability) && (!o.skills || put.skills?.length === o.skills.count) && (!o.lists || (l && put.cantrips?.length === l.count && put.spell));
+      return [
+        o.abilities && row(`Up by ${o.raises}`, o.abilities.map(a => press(SCORE[a], put.ability === a, () => { put.ability = a; draw(); }))),
+        o.skills && row(`${o.skills.count} skills`, o.skills.from.map(s => press(s.name, has('skills', s.key), flip('skills', s.key, o.skills.count)))),
+        o.lists && o.lists.length > 1 && row('List', o.lists.map(x => press(x.name, l === x, () => { put = { list: x.name }; draw(); }))),
+        l && row(`${l.count} cantrips`, l.cantrips.map(n => press(n, has('cantrips', n), flip('cantrips', n, l.count)))),
+        l && row('A spell', l.spells.map(n => press(n, put.spell === n, () => { put.spell = n; draw(); }))),
+        btn(`Take ${o.name}`, async () => { if (await spend({ feats: [{ ...put, ...(l ? { list: l.name } : {}), feat: o.name, ...extra }] })) { at = null; clear(); } }, { class: 'primary', disabled: !ready }),
+      ];
+    }
+    return {
+      /** For an increase: raising abilities comes first, and each feat after it. `raise` is what is under the first. */
+      choice(m, raise) {
+        if (of !== m.key) { of = m.key; at = null; clear(); }
+        const o = m.offers.find(x => x.name === at && !x.closed);
+        return [
+          h('div', { class: 'row pills', role: 'group', 'aria-label': 'Take' }, press('Raise abilities', !o, () => { at = null; clear(); draw(); }), m.offers.filter(x => !x.closed).map(x => press(x.name, o === x, () => { at = x.name; clear(); draw(); }))),
+          ...(o ? [h('p', { class: 'fine' }, `${o.card}.`), ...asks(o)] : raise()),
+        ];
+      },
+      /** What they have; and for a hero from before there were feats, the one their background teaches. */
+      list(m) {
+        const o = m.origin;
+        return [
+          m.missing.length ? h('p', { class: 'wrong' }, `${m.missing.join(' and ')} ${m.missing.length > 1 ? 'are' : 'is'} not on this device, and does nothing until the pack is back. It stays on the sheet.`) : null,
+          o && h('div', { class: 'owed settled' }, h('b', {}, `${o.name}, from their background`), h('p', { class: 'fine' }, `${o.card}.`), at === 'origin' && of === m.key ? asks(o, { from: 'background' }) : btn('Take it', () => { of = m.key; at = 'origin'; clear(); draw(); })),
+          ...(m.kinFeats?.length ? [h('div', { class: 'owed settled' }, h('b', {}, `An Origin feat, for being ${m.species}`), h('div', { class: 'row pills', role: 'group', 'aria-label': 'Origin feat' }, m.kinFeats.map(f => press(f.name, at === `kin:${f.name}` && of === m.key, () => { of = m.key; at = `kin:${f.name}`; clear(); draw(); }))), ...m.kinFeats.filter(f => at === `kin:${f.name}` && of === m.key).flatMap(f => [h('p', { class: 'fine' }, `${f.card}.`), ...asks(f, { from: 'species' })]))] : []),
+          ...m.feats.map(f => h('div', { class: 'row between' }, h('b', {}, f.name), h('span', { class: 'fine' }, f.chose || f.card || 'Not on this device'))),
+          ...m.added.map(f => h('div', {}, h('b', {}, f.name), h('p', { class: 'fine' }, f.missing ?? f.card))),
+        ];
+      },
+    };
+  };
+})();
+
+;
+// --- tavern/maker.js
+/**
+ * Making a character (D131), the same few steps for a place in a new party and for
+ * a mercenary Marga is asked to find. Every step is filled in already, so any can be
+ * skipped. The order and the short facts are Solasta 2's (D132): class, ancestry, background,
+ * abilities, skills, spells; one longer text at a time, for what was tapped. The engine says what stands and what else it could be (making.ts); this
+ * sends back what was shown with one thing changed, so nothing else moves.
+ */
+(() => {
+  const NS = window.Tavern, { h, face } = NS.dom;
+  const SCORE = [['str', 'Strength'], ['dex', 'Dexterity'], ['con', 'Constitution'], ['int', 'Intelligence'], ['wis', 'Wisdom'], ['cha', 'Charisma']], called = Object.fromEntries(SCORE);
+  const btn = (label, onclick, o = {}) => h('button', { type: 'button', onclick, ...o }, label);
+  const press = (label, on, does, o = {}) => btn(label, does, { 'aria-pressed': String(on), ...o });
+  const pills = (label, kids) => h('div', { class: 'row pills', role: 'group', 'aria-label': label }, kids);
+  const fine = text => h('p', { class: 'fine' }, text);
+  /** The rules' text as plain words: its marks for bold and lists say nothing here. */
+  const plain = text => text.replace(/[*_#]+/g, '').replace(/\n{2,}/g, '\n').trim();
+  const signed = n => (n < 0 ? `−${-n}` : `+${n}`), mod = n => Math.floor((n - 10) / 2);
+  const cost = n => (n < 14 ? n - 8 : n === 14 ? 7 : 9);
+  /** What the engine is told besides a name, a class and a picture. */
+  const KEPT = ['subclass', 'species', 'background', 'scores', 'bonus', 'skills', 'cantrips', 'prepared', 'feat', 'second', 'picks'], WORN = ['armor', 'shield', 'weapons'];
+
+  const kept = new WeakMap();
+  /** What a form remembers while the page is drawn again: the step, what was tapped, choices only half made. */
+  const stateOf = want => { if (!kept.has(want)) kept.set(want, { step: 'class', part: {}, hand: new Set(), wait: new Set(), last: null, level: null, told: null, looks: false }); return kept.get(want); };
+
+  /** Why this one cannot go yet: something half chosen. The engine's own reasons are shown apart from it. */
+  NS.unfinished = want => { const p = Object.values(stateOf(want).part)[0]; return p ? `Choose ${p.count - p.now.length} more: ${p.name}` : null; };
+
+  /** `seen` is what the engine made of `want`, or null when it would not. `changed` asks it again, `draw` only shows the page anew. */
+  NS.maker = ({ setup, want, seen, changed, draw, gear, say }) => {
+    const st = stateOf(want), all = setup.classes;
+    if (seen?.choices && seen !== st.last) { st.last = seen; st.wait.clear(); }
+    const was = st.last?.class === want.class ? st.last : null, x = was?.choices, val = k => want[k] ?? x?.now[k];
+
+    /** Change something and keep the rest as it is shown, except `drop`, which followed from what was there. */
+    function set(o, drop = []) {
+      for (const k of [...KEPT, ...WORN]) {
+        if (drop.includes(k)) { delete want[k]; st.wait.add(k); continue; }
+        const now = WORN.includes(k) ? was?.[k] : x?.now[k];
+        if (want[k] === undefined && now !== undefined && !st.wait.has(k)) want[k] = now;
+      }
+      if (!want.sprite && was?.look?.sprite) want.sprite = was.look.sprite;
+      Object.assign(want, o); st.part = {}; changed();
+    }
+    const kin = k => x?.picks.some(p => p.kin && p.kind === k);
+    /** The answers that stand when skills change; and when the subclass or the people do, less the ones off its own lists. */
+    const answers = of => Object.fromEntries(Object.entries(val('picks') ?? {}).filter(([k]) => k !== 'skills' && k !== 'expertise' && !(of && k.startsWith('options:') && kin(k) === (of === 'people'))));
+    const anew = o => { for (const k of [...KEPT, ...WORN]) if (k !== 'species') delete want[k]; Object.assign(want, o); Object.assign(st, { part: {}, hand: new Set(), wait: new Set(), last: null, level: null, told: null }); changed(); };
+    const surprise = () => { const n = setup.names, r = a => a[Math.floor(Math.random() * a.length)], c = r(Object.keys(all)); delete want.species; anew({ name: `${r(n.first)} ${r(n.last)}`, class: c, species: r(setup.species), sprite: r(all[c].looks).key }); };
+
+    /** So many out of a list. Half made it stays here; whole, `take` gets it. */
+    function some(id, name, count, now, options, take) {
+      const half = st.part[id], on = half?.now ?? now;
+      const flip = o => () => {
+        st.told = o.does || o.note ? { id, ...o } : null;
+        if (count === 1) { take([o.key]); return; }
+        const next = on.includes(o.key) ? on.filter(k => k !== o.key) : [...on, o.key];
+        if (next.length > count) { say(`That is all ${count}. Take one away first.`); draw(); return; }
+        if (next.length < count) { st.part[id] = { name, count, now: next }; draw(); return; }
+        delete st.part[id]; take(next);
+      };
+      return { on, left: count - on.length, row: list => pills(name, list.map(o => press(o.name, on.includes(o.key), flip(o), { class: o.works === false ? 'dim' : '' }))), all: options };
+    }
+    const told = (id, also) => { const t = st.told?.id === id ? st.told : also; return t ? h('div', { class: 'a-about' }, h('b', {}, t.name), t.note && h('span', { class: 'fine' }, ` ${t.note}`), t.does && h('p', { class: 'fine' }, plain(t.does)), t.works === false && h('p', { class: 'fine' }, 'It does nothing in a fight here yet.')) : null; };
+    const head = (name, left, count) => h('div', { class: 'row between' }, h('b', {}, name), count > 1 ? h('span', { class: left ? 'a-left' : 'fine' }, left ? `Choose ${left} more` : `${count} chosen`) : null);
+
+    /** Short facts, each with what it is about. */
+    const facts = rows => h('div', { class: 'a-facts' }, rows.filter(r => r && r[1]).map(([name, text]) => [h('b', {}, name), h('span', {}, text)]).flat());
+    /** Names only; the text of the one that was tapped is under them. */
+    const names = (id, label, list) => [pills(label, list.map(f => press(f.label ?? f.name, st.told?.id === id && st.told.name === f.name, () => { st.told = st.told?.id === id && st.told.name === f.name ? null : { id, name: f.name, does: f.does }; draw(); }, { class: 'a-name' }))), told(id)];
+    const cap = text => text.charAt(0).toUpperCase() + text.slice(1), and = list => (list.length < 2 ? list.join('') : `${list.slice(0, -1).join(', ')} and ${list.at(-1)}`);
+
+    /** A question their class or people ask. Left alone, the usual answer counts and the tavern asks again. */
+    function question(p) {
+      // Carrying more than their class can comes of an answer: with another one, their gear is chosen afresh.
+      const more = !p.kin && x.gear && x.gear.weapons.length + x.gear.armor.length > all[want.class].weapons.length + all[want.class].armor.length;
+      const id = `pick:${p.kind}`, mine = want.picks?.[p.kind], s = some(id, p.name, p.count, mine ?? p.now, p.options, now => set({ picks: { ...val('picks'), [p.kind]: now } }, more ? WORN : []));
+      const one = p.count === 1 && p.options.find(o => o.key === s.on[0]);
+      return h('div', { class: 'a-ask' }, mine || s.left ? head(p.name, s.left, p.count) : h('div', { class: 'row between' }, h('b', {}, p.name), h('span', { class: 'a-left' }, p.count > 1 ? `Choose ${p.count}` : 'Not chosen')), s.row(p.options), told(id, mine && one && one.does ? one : null));
+    }
+    const learns = p => p.kind === 'skills' || p.kind === 'expertise';
+
+    /** What a feat asks: skills, or a list with cantrips and a spell. `id` keeps a Human's two apart. */
+    function feat(id, f, got, take) {
+      const l = f.lists?.find(o => o.name === got.list) ?? f.lists?.[0], as = list => list.map(n => ({ key: n, name: n }));
+      const give = o => take({ ...(l ? { list: l.name, cantrips: got.cantrips, spell: got.spell } : {}), ...(f.skills ? { skills: got.skills } : {}), ...o });
+      const cantrips = l && some(`${id}-cantrips`, `${f.name} cantrips`, l.count, got.cantrips ?? [], l.cantrips, now => give({ cantrips: now })), skills = f.skills && some(`${id}-skills`, `${f.name} skills`, f.skills.count, got.skills ?? [], f.skills.from, now => give({ skills: now }));
+      return [
+        f.lists?.length > 1 && pills(`${f.name} list`, f.lists.map(o => press(o.name, o === l, () => { if (o !== l) take({ list: o.name }); }))),
+        cantrips && [head('Cantrips', cantrips.left, l.count), cantrips.row(as(l.cantrips))],
+        l && [h('b', {}, 'Spell'), pills(`${f.name} spell`, l.spells.map(n => press(n, got.spell === n, () => give({ spell: n }))))],
+        skills && [head('Skills', skills.left, f.skills.count), skills.row(f.skills.from)],
+      ];
+    }
+
+    const steps = {
+      class: ['Class', () => {
+        const mine = val('subclass'), sub = x?.subclasses.find(s => s.name === mine), f = all[want.class].facts, armor = f.armor.filter(a => a !== 'shield');
+        return [
+          pills('Class', Object.keys(all).map(c => press(c, c === want.class, () => { if (c !== want.class) anew({ class: c, sprite: all[c].looks[0].key }); }))),
+          facts([
+            ['Main ability', f.main.map(a => called[a]).join(' or ')], ['Hit die', `d${f.die}`], ['Saves', and(f.saves.map(a => called[a]))],
+            ['Armour', armor.length || f.armor.length ? cap(and([...armor, ...(f.armor.includes('shield') ? ['shields'] : [])])) : 'None'], ['Weapons', f.only ?? cap(and(f.weapons))],
+          ]),
+          x && h('b', {}, 'Subclass'), x && pills('Subclass', x.subclasses.map(s => press(s.name, s === sub, () => { if (s !== sub) set({ subclass: s.name, picks: answers('subclass') }, ['prepared']); }))),
+          sub && names('sub', `What a ${sub.name} learns`, sub.features.map(o => ({ ...o, label: `${o.level} · ${o.name}` }))),
+          x?.picks.filter(p => !learns(p) && !p.kin).map(question),
+        ];
+      }],
+      people: ['Ancestry', () => {
+        const sort = val('species') ?? setup.species[0], s = x.species.find(o => o.name === sort), got = x.now.second ?? {}, f = !st.wait.has('second') && x.second.find(o => o.name === got.feat);
+        const asks = [...x.picks.filter(p => p.kin).map(p => p.name), ...(x.second.length ? ['Versatile'] : [])];
+        return [
+          pills('Ancestry', setup.species.map(n => press(n, n === sort, () => { if (n !== sort) set({ species: n, picks: answers('people') }, ['second']); }))),
+          // What is asked about below is not told twice.
+          s && s.traits.some(t => !asks.includes(t.name)) && facts(s.traits.filter(t => !asks.includes(t.name)).map(t => [t.name, t.does])), s?.idle.length ? fine(`Not used in this game: ${s.idle.join(', ')}.`) : null,
+          st.wait.has('second') ? null : [
+            x.picks.filter(p => p.kin).map(question),
+            f && h('div', { class: 'a-ask' }, h('b', {}, 'Second Origin feat'), pills('Second Origin feat', x.second.map(o => press(o.name, o === f, () => { if (o !== f) set({ second: { feat: o.name } }); }))), fine(`${f.card}.`), feat('second', f, got, o => set({ second: { feat: f.name, ...o } }))),
+          ],
+        ];
+      }],
+      background: ['Background', () => {
+        const mine = val('background'), b = x.backgrounds.find(o => o.name === mine), f = x.feat, got = val('feat') ?? {};
+        return [
+          pills('Background', x.backgrounds.map(o => press(o.name, o === b, () => { if (o !== b) { st.hand.delete('bonus'); set({ background: o.name, picks: answers() }, ['bonus', 'skills', 'feat']); } }))),
+          b && facts([['Raises', and(b.abilities.map(a => called[a]))], ['Skills', and(b.skills)], ['Origin feat', b.feat], ['', b.does && `${b.does}.`]]),
+          b && f && !st.wait.has('feat') && feat('feat', f, got, o => set({ feat: o })),
+        ];
+      }],
+      scores: ['Abilities', () => {
+        const now = val('scores'), { base, method } = now, bonus = val('bonus') ?? {}, array = method === 'standard-array', to = x.backgrounds.find(b => b.name === val('background'))?.abilities ?? x.scores.bonusTo;
+        const spent = SCORE.reduce((t, [a]) => t + cost(base[a]), 0), left = x.scores.budget - spent;
+        const put = next => { st.hand.add('scores'); set({ scores: next }); }, raise = next => { st.hand.add('bonus'); st.hand.add('scores'); set({ bonus: next }); };
+        /** Up or down by one step: a point bought or sold, or the array's next number, traded with whoever has it. */
+        const move = (a, d) => {
+          if (!array) return () => put({ method, base: { ...base, [a]: base[a] + d } });
+          const other = SCORE.map(([k]) => k).filter(k => (base[k] - base[a]) * d > 0).sort((p, q) => (base[p] - base[q]) * d)[0];
+          return () => put({ method, base: { ...base, [a]: base[other], [other]: base[a] } });
+        };
+        const can = (a, d) => (d < 0 ? base[a] > 8 : base[a] < 15 && (array || cost(base[a] + 1) - cost(base[a]) <= left));
+        const ranked = () => { const by = SCORE.map(([a]) => a).sort((p, q) => base[q] - base[p]); return Object.fromEntries(by.map((a, i) => [a, [15, 14, 13, 12, 10, 8][i]])); };
+        const two = to.find(a => bonus[a] === 2), one = to.find(a => bonus[a] === 1) ?? to.find(a => a !== two);
+        return [
+          pills('How', [press('Standard array', array, () => { if (!array) put({ method: 'standard-array', base: ranked() }); }), press('Point buy', !array, () => { if (array) put({ method: 'point-buy', base }); })]),
+          fine(array ? 'Moving one up trades it with the next.' : `${left} of ${x.scores.budget} points left.`),
+          h('div', { class: 'a-scores' }, SCORE.map(([a, name]) => { const total = base[a] + (bonus[a] ?? 0); return h('div', {}, h('span', { class: 'grow' }, name, x.scores.primary.includes(a) ? h('span', { class: 'a-main' }, `${want.class}'s main`) : null), btn('−', move(a, -1), { 'aria-label': `Lower ${name}`, disabled: !can(a, -1) }), h('b', {}, base[a]), btn('+', move(a, 1), { 'aria-label': `Raise ${name}`, disabled: !can(a, 1) }), h('span', { class: 'a-total' }, h('b', {}, total), ` ${signed(mod(total))}`)); })),
+          h('b', {}, `From ${val('background')}`),
+          pills('How it is raised', [press('+2 and +1', Boolean(two), () => { if (!two) raise({ [to[0]]: 2, [to[1]]: 1 }); }), press('+1 to all three', !two, () => { if (two) raise(Object.fromEntries(to.map(a => [a, 1]))); })]),
+          two && [h('div', { class: 'row' }, h('span', { class: 'a-by' }, '+2'), pills('+2 to', to.map(a => press(called[a], a === two, () => { if (a !== two) raise({ [a]: 2, [a === one ? two : one]: 1 }); })))),
+            h('div', { class: 'row' }, h('span', { class: 'a-by' }, '+1'), pills('+1 to', to.map(a => press(called[a], a === one, () => { if (a !== one) raise(a === two ? { [one]: 2, [a]: 1 } : { [two]: 2, [a]: 1 }); }))))],
+        ];
+      }],
+      skills: ['Skills', () => {
+        const { count, from, had } = x.skills, s = some('skills', 'Skills', count, val('skills') ?? [], from, now => set({ skills: now, picks: answers() }));
+        return [facts([['Known already', and([...had, ...x.picks.filter(p => p.kin && p.options.every(o => !o.does)).flatMap(p => p.now)])]]), head(`Skills of a ${want.class}`, s.left, count), s.row(from), st.part.skills ? null : x.picks.filter(learns).map(question)];
+      }],
+      spells: ['Spells', () => {
+        const { from, always } = x.spells, clash = (names, o) => { const f = val('feat'); return [...(f?.cantrips ?? []), f?.spell].some(n => names.includes(n)) ? set(o, ['feat']) : set(o); }, opt = s => ({ ...s, key: s.name }), order = list => [...list.filter(s => s.works), ...list.filter(s => !s.works)].map(opt);
+        const zero = order(from.filter(s => !s.level)), rest = from.filter(s => s.level), levels = [...new Set(rest.map(s => s.level))], at = levels.includes(st.level) ? st.level : levels[0], shown = order(rest.filter(s => s.level === at));
+        const a = x.spells.cantrips ? some('cantrips', 'Cantrips', x.spells.cantrips, val('cantrips') ?? [], zero, now => clash(now, { cantrips: now })) : null, b = some('prepared', 'Spells', x.spells.prepared, val('prepared') ?? [], shown, now => clash(now, { prepared: now }));
+        return [
+          a && [head('Cantrips', a.left, x.spells.cantrips), a.row(zero), told('cantrips')],
+          head('Spells', b.left, x.spells.prepared), fine(b.on.join(', ')), always.length ? facts([['Always ready', always.join(', ')]]) : null,
+          levels.length > 1 && pills('Spell level', levels.map(l => press(`Level ${l}`, l === at, () => { st.level = l; draw(); }))), told('prepared'), b.row(shown),
+          [...zero, ...shown].some(s => !s.works) && fine('The faded ones do nothing in a fight here yet.'),
+        ];
+      }],
+      // A bow asks for quick hands: until the scores are touched, they follow what is carried.
+      gear: ['Gear', () => gear(want.class, want, was, () => set({}, ['scores', 'bonus'].filter(k => !st.hand.has(k) && !st.hand.has('scores'))))],
+    };
+    const keys = Object.keys(steps).filter(k => k !== 'spells' || !x || x.spells); if (!keys.includes(st.step)) st.step = 'class';
+    const next = keys[keys.indexOf(st.step) + 1], last = keys[keys.indexOf(st.step) - 1], go = k => e => { const from = e.currentTarget.closest('.edit'); st.step = k; st.told = null; draw(); from?.querySelector('.a-step')?.scrollIntoView({ block: 'start' }); };
+    const name = h('input', { type: 'text', maxlength: '28', value: want.name, 'aria-label': 'Name', placeholder: 'Name' }); name.onchange = () => { want.name = name.value; changed(); };
+    const looks = all[want.class].looks, mine = want.sprite ?? was?.look?.sprite;
+    return [
+      h('div', { class: 'a-who' },
+        h('button', { type: 'button', class: 'a-face', 'aria-label': 'Change look', 'aria-expanded': String(st.looks), onclick: () => { st.looks = !st.looks; draw(); } }, face(looks.find(l => l.key === mine) ?? looks[0])),
+        h('div', { class: 'grow' }, h('div', { class: 'row' }, name, btn('Random', surprise)), h('span', { class: 'fine' }, [`${want.class}${seen ? ` ${seen.level}` : ''}`, val('species'), val('background')].filter(Boolean).join(' · ')))),
+      st.looks && h('div', { class: 'row looks' }, looks.map((l, i) => h('button', { type: 'button', 'aria-pressed': String(mine === l.key), 'aria-label': `Look ${i + 1}`, onclick: () => { st.looks = false; set({ sprite: l.key }); } }, face(l, true)))),
+      seen && h('div', { class: 'scores' }, SCORE.map(([k]) => h('span', { title: called[k] }, k.toUpperCase(), h('b', {}, seen.abilities[k])))),
+      h('div', { class: 'a-steps', role: 'group', 'aria-label': 'What to choose' }, keys.map(k => press(steps[k][0], k === st.step, go(k)))),
+      h('div', { class: 'a-step' }, x || st.step === 'class' ? steps[st.step][1]() : fine('One moment.')),
+      h('div', { class: 'row between' }, last ? btn('Previous', go(last)) : h('span'), next && btn(`Next: ${steps[next][0]}`, go(next))),
+    ];
+  };
 })();

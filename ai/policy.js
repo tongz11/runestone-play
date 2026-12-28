@@ -9,34 +9,52 @@
 import {
   active, attackOptions, attacksPerAction, byId, canAffordUse, canReachInMelee, checkObjectAttack,
   escapableConditions, inRange, living, objectProfile, objectivesView, occupancy, reachOf,
-} from '../engine/encounter.js?v=my4ofzn0';
+} from '../engine/encounter.js?v=my7rbcfw';
                                                                 
-import { previewAttack } from '../engine/attack.js?v=my4ofzn0';
-import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from '../engine/saves.js?v=my4ofzn0';
+import { effectOf, flySpeed, givesAny, ruleOf, typeOf } from '../engine/effects.js?v=my7rbcfw';
+                                                        
+import { effectiveAc, previewAttack } from '../engine/attack.js?v=my7rbcfw';
+import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from '../engine/saves.js?v=my7rbcfw';
 import {
-  boonFor, castable, damageFor, healingFor, isSelfCentred, obscures, pushOf, saveEffectFor, spellCost, spellData, targetCountFor,
-} from '../engine/spells.js?v=my4ofzn0';
+  ABILITY_KEY, areaOf, boonFor, castable, damageOf, healingFor, isSelfCentred, obscures, pushOf, saveEffectFor, costFor, rechargeProblem, slotsRemaining, beamsOf, honedFor, spellData, spellProfile, targetCountFor, TURNED, typedFor,
+} from '../engine/spells.js?v=my7rbcfw';
 import {
   CELL_FEET, HIGH_GROUND_LEVELS, bodyCover, canStopAt, costMap, creatureDistance, distance, flowField,
   bodySees, idx, climbs, groundDistance, groundLevel, movementClass, occupiedCells, sightCell, speedOf, xy,
-} from '../engine/grid.js?v=my4ofzn0';
+} from '../engine/grid.js?v=my7rbcfw';
                                                  
-import { jumperOf } from '../engine/grid.js?v=my4ofzn0';
+import { jumperOf } from '../engine/grid.js?v=my7rbcfw';
                                               
-import { spentLoading } from '../engine/encounter/attacks.js?v=my4ofzn0';
-import { heldUp, inBlast } from '../engine/encounter/blasts.js?v=my4ofzn0';
-import { smokeBetween } from '../engine/encounter/targeting.js?v=my4ofzn0';
-import { beyondHelp, objectAsCombatant, shelterFrom } from '../engine/encounter/shared.js?v=my4ofzn0';
-import { swings } from '../engine/encounter/movement.js?v=my4ofzn0';
-import { foreseen, tooBig } from '../engine/encounter/shove.js?v=my4ofzn0';
-import { canGiveUpAttack, shoveOdds, shoveProblem } from '../engine/encounter/unarmed.js?v=my4ofzn0';
-import { takes } from '../engine/encounter/sure.js?v=my4ofzn0';
-import { inOmen } from '../engine/encounter/omens.js?v=my4ofzn0';
-import { areaRangeProblem, healedInArea, preserveLife, unsculpted } from '../engine/encounter/spellcasting.js?v=my4ofzn0';
+import { spentLoading } from '../engine/encounter/attacks.js?v=my7rbcfw';
+import { heldUp, inBlast } from '../engine/encounter/blasts.js?v=my7rbcfw';
+import { smokeBetween } from '../engine/encounter/targeting.js?v=my7rbcfw';
+                                                             
+import { asPosts, goesRound } from '../engine/encounter/walls.js?v=my7rbcfw';
+import { breach, canBear, drawWall, heatAt, inTheWay } from './walls.js?v=my7rbcfw';
+import { beyondHelp, objectAsCombatant, shelterFrom } from '../engine/encounter/shared.js?v=my7rbcfw';
+import { canCome, swings, teleportProblem } from '../engine/encounter/movement.js?v=my7rbcfw';
+import { foreseen, tooBig } from '../engine/encounter/shove.js?v=my7rbcfw';
+import { canGiveUpAttack, shoveOdds, shoveProblem } from '../engine/encounter/unarmed.js?v=my7rbcfw';
+import { takes } from '../engine/encounter/sure.js?v=my7rbcfw';
+import { inOmen } from '../engine/encounter/omens.js?v=my7rbcfw';
+import { hideProblem } from '../engine/encounter/hiding.js?v=my7rbcfw';
+import { areaRangeProblem, creatureTargetProblem, healedInArea, preserveLife, unsculpted } from '../engine/encounter/spellcasting.js?v=my7rbcfw';
                                                      
-import * as C from '../engine/conditions.js?v=my4ofzn0';
-import { charmReady, numbersFor } from '../engine/magic.js?v=my4ofzn0';
+import * as C from '../engine/conditions.js?v=my7rbcfw';
+import { charmReady, numbersFor } from '../engine/magic.js?v=my7rbcfw';
                                                                           
+import { followsUp } from '../engine/encounter/strike-back.js?v=my7rbcfw';
+import { asksAttackRoll } from '../engine/spell-summary.js?v=my7rbcfw';
+import { versions } from './alters.js?v=my7rbcfw';
+import { markTargets, slotTrades } from '../engine/alters.js?v=my7rbcfw';
+import { averageDice } from '../engine/dice.js?v=my7rbcfw';
+import { withChoices, worthBeginning, worthBracing, worthKeeping, worthMarking, worthShaping } from './stances.js?v=my7rbcfw';
+import { blessTheBlade, bodily, rideTheBlow, tendTo } from './strikes.js?v=my7rbcfw';
+import { auraCompany } from '../engine/auras.js?v=my7rbcfw';
+import { holdWorth, isLasting, lastingPlan, laterWorth, orderPlan, ordersAbout } from './lasting.js?v=my7rbcfw';
+import { lulled, mustDo } from '../engine/encounter/orders.js?v=my7rbcfw';
+import { lentTo, notYet } from '../engine/again.js?v=my7rbcfw';
+import { armsFor, attackerOf, swingAt } from '../engine/encounter/lasting.js?v=my7rbcfw';
 
                           
                  
@@ -127,7 +145,7 @@ export const weightsFor = (c           )          => PROFILES[c.aiProfile] ?? PR
                                                                               
                                                
                                             
-                                                                                
+                                                                                                                                                                          
                                                                                              
                              
                                                                                            
@@ -208,20 +226,36 @@ function controlWorth(e           , actor           , t           , data        
   return worth;
 }
 
+/**
+ * What a push on each hit is worth, or less than nothing where it is better left out: over an edge above all, then off
+ * themselves, and not away from a friend's blade. `chance` is of one hit, and there may be several.
+ */
+function drivenWorth(e           , actor           , t           , feet        , chance        , beams        )         {
+  if (!feet || tooBig(t) || !actor.position) return 0;
+  const over = (far        )         => {
+    const { fell, swept } = foreseen(e, actor.position , t, far);
+    return swept ? (t.boss || t.side === 'party' ? 10 : Math.min(t.hp, 30) + 8) : fell ? 3 + fell * 0.35 : 0;
+  };
+  const drop = Math.max(over(feet) * (1 - (1 - chance) ** beams), over(feet * beams) * chance ** beams);
+  if (drop > 0) return drop;
+  if (creatureDistance(actor, t, e.map) <= CELL_FEET) return 1.5;
+  return living(e).some(x => x.side === actor.side && x !== actor && x.position && canReachInMelee(x, t, CELL_FEET, e.map)) ? -1 : 0.3;
+}
+
 /** What a mark on the ground will cost whoever is still there (D118). */
 function omenAt(e           , actor           , at       )         {
   const o = inOmen(e, actor, at);
-  return o ? o.move.damage.reduce((s, d) => s + d.count * (d.die + 1) / 2 + d.bonus, 0) : 0;
+  return (o ? o.move.damage.reduce((s, d) => s + d.count * (d.die + 1) / 2 + d.bonus, 0) : 0) + heatAt(e, actor, at);
 }
 
 /** The nearest square out of whatever is marked, once there is nothing better to do with the movement. */
 function stepOut(e           , actor           )                {
-  if (!actor.position || !inOmen(e, actor) || e.turn.movementRemaining <= 0) return null;
+  if (!actor.position || !(inOmen(e, actor) || heatAt(e, actor, actor.position)) || e.turn.movementRemaining <= 0) return null;
   const cm = walkable(e, actor), occ = occupancy(e);
   let best = -1, least = Infinity;
   for (let i = 0; i < cm.cost.length; i++) {
     const p = xy(e.map, i);
-    if (!Number.isFinite(cm.cost[i]) || !canStopAt(e.map, p, actor.footprint, occ, actor.id) || inOmen(e, actor, p)) continue;
+    if (!Number.isFinite(cm.cost[i]) || !canStopAt(e.map, p, actor.footprint, occ, actor.id) || inOmen(e, actor, p) || heatAt(e, actor, p)) continue;
     const cost = cm.cost[i] + threatAt(e, actor, p);
     if (cost < least) { least = cost; best = i; }
   }
@@ -304,7 +338,7 @@ function opportunityCost(e           , actor           , dest       )         {
   if (dest.x === actor.position.x && dest.y === actor.position.y) return 0;
   let n = 0;
   for (const foe of living(e).filter(c => c.side !== actor.side)) {
-    if (e.reactionsUsed.has(foe.id)) continue;
+    if (e.reactionsUsed.has(foe.id) || givesAny(foe, 'noReactions')) continue;
     const reach = reachOf(foe);
     const wasThreatened = canReachInMelee(foe, actor, reach, e.map);
     const stillThreatened = foe.position
@@ -419,7 +453,9 @@ function scoreCandidates(e           , actor           , cm                     
   const dests = candidateDestinations(e, actor, cm);
   // Charmed excludes the charmer from the list entirely, rather than letting
   // the AI score an attack the engine will then refuse (§8.4).
-  const foes = living(e).filter(c => c.side !== actor.side && C.canTarget(actor, c));
+  // Whoever has been talked out of the fight is let be while there is anybody else.
+  const all = living(e).filter(c => c.side !== actor.side && C.canTarget(actor, c)), awake = all.filter(c => !lulled(c));
+  const foes = awake.length ? awake : all;
   const out              = [];
   const shots = w.shelter < 0 ? shotsAt(e, actor) : () => 0;
 
@@ -427,7 +463,7 @@ function scoreCandidates(e           , actor           , cm                     
   // under way, or the whole thing if it has not started.
   const swings = e.turn.id === actor.id && e.turn.attacksRemaining > 0
     ? e.turn.attacksRemaining
-    : attacksPerAction(actor);
+    : null;
 
   // D74's focus term: how much farther each target is than the nearest one,
   // measured from where the actor actually stands right now -- not from
@@ -455,7 +491,7 @@ function scoreCandidates(e           , actor           , cm                     
     // objectives care about -- zero with no scenario, added once per `dest`
     // rather than per attack so every attack scored from a contested zone
     // reflects "and I'm holding the line" the same way exposure already does.
-    const zoneBonus = w.objective * objectiveZoneBonus(e, actor.side, dest) - 0.5 * omenAt(e, actor, dest) + workBonus(e, actor, dest);
+    const zoneBonus = w.objective * objectiveZoneBonus(e, actor.side, dest) - 0.5 * omenAt(e, actor, dest) + workBonus(e, actor, dest) + Math.min(2, auraCompany(actor, dest));
 
     // Evaluate from the destination by standing the actor there temporarily.
     const real = actor.position;
@@ -502,7 +538,7 @@ function scoreCandidates(e           , actor           , cm                     
         // one. The kill and exposure terms are per-turn and do not scale. An
         // object's own attack fires once, never multiattacks.
         const score =
-          keen * (w.damage * o.expectedDamage * (objectId || profile.loading ? 1 : swings) + w.kill * killChance)
+          keen * (w.damage * o.expectedDamage * (objectId || profile.loading ? 1 : swings ?? attacksPerAction(actor, profile)) + w.kill * killChance)
           + w.exposure * exposure
           + w.shelter * shotAt
           + w.opportunity * provoked
@@ -677,6 +713,108 @@ function aimPoint(e           , actor           , s           , foe           ) 
     .sort((a, b) => distance(a, middle) - distance(b, middle))[0] ?? null;
 }
 
+/** What a spell's rider adds in harm: damage still to come, or a burst, friends caught by it counted against. */
+function andThen(e           , actor           , data           , castAt        , target           , chance        )         {
+  const fx = ruleOf(data.name), above = Math.max(0, castAt - data.level);
+  const mean = (d                                                  )         => (d.count + (d.perSlot ?? 0) * above) * (d.die + 1) / 2;
+  let out = fx?.later ? chance * mean(fx.later) : 0;
+  const b = fx?.burst;
+  if (b) {
+    const dc = numbersFor(actor, data.name).dc;
+    const by = living(e).filter(t => t.position && (t === target || creatureDistance(target, t, e.map) <= b.feet)), marks = markTargets(actor, data, by).altered;
+    for (const t of by) {
+      if (!marks?.spared?.includes(t.id)) out += (t.side === actor.side ? -1.5 : 1) * saveFailChance(t, 'dex', dc, 0, [], false, marks?.hindered === t.id) * mean(b);
+    }
+  }
+  return out;
+}
+
+/**
+ * Whether an effect spell (effects.json) is worth casting now, on whom, and how much. Nobody
+ * gets one they already have, and only what the entry gives a worth is ever cast.
+ */
+function effectPlan(
+  e           , actor           , data           , castAt        , fx             , foes             , allies             ,
+)                                                                                                                                          {
+  const name = data.name, worth = fx.worth ?? 0, gives = fx.gives ?? {};
+  if (fx.restores || fx.stabilises) {
+    // Mending: whoever it can reach that would gain most by it.
+    const amount = fx.restores ? fx.restores.amount + fx.restores.perSlot * Math.max(0, castAt - data.level) : 0;
+    const gain = (t           )         => {
+      if (fx.stabilises) return t.hp <= 0 && t.deathSaves && !t.deathSaves.dead && !t.deathSaves.stable ? 8 : 0;
+      const back = givesAny(t, 'noHealing') ? 0 : Math.min(amount, t.maxHp - t.hp);
+      // Not worth a great slot for a scratch.
+      return back >= amount / 2 || (t.hp <= 0 && back > 0) ? back * 1.2 + (t.hp <= 0 ? 25 : 0) : 0;
+    };
+    const t = allies.filter(a => a.position && a !== actor && gain(a) > 0 && !creatureTargetProblem(e, actor, data, a))
+      .sort((a, b) => gain(b) - gain(a))[0];
+    return t ? { target: t, score: gain(t), expected: fx.restores ? Math.min(amount, t.maxHp - t.hp) : 0, label: `${name} → ${t.name}`, spell: { name, targetIds: [t.id] } } : null;
+  }
+  // Dice on the blow just landed are for `rideTheBlow` to weigh.
+  if (!worth || (fx.strike && fx.strike !== true) || (data.concentration && actor.concentration)) return null;
+  const has = (t           )          => Boolean(t.boons?.some(b => b.spell === name) || t.conditions.some(x => x.spell === name));
+  const dealt = (types          )          => foes.some(f => f.actions.some(a => [...(a.attacks ?? []).flatMap(x => [...x.damage, ...x.extra]), ...(a.onFail?.damage ?? [])].some(d => types.includes(d.type))));
+  const useful = (t           )          => !has(t) && t.hp > 0
+    && !(fx.unarmoured && t.armored)
+    && !(fx.other && t === actor)
+    // One weapon at a time: cast again it only leaves the last one.
+    && !(fx.weapon && (!armsFor(actor, t, data, castAt, fx) || allies.some(a => a.boons?.some(b => b.spell === name && b.source === actor.id))))
+    && !(fx.held && (t === actor || t.boons?.some(b => b.held)))
+    && !(gives.acAtLeast !== undefined && effectiveAc(t) >= gives.acAtLeast)
+    && !(gives.against && !foes.some(f => gives.against .includes(typeOf(f))))
+    && !(fx.hides && C.has(t, 'invisible'))
+    && !(fx.lifts && !fx.lifts.some(n => C.has(t, n)))
+    && !(gives.resist && !gives.hurtsBack && !dealt(gives.resist))
+    && !(gives.seesInvisible && !foes.some(f => C.has(f, 'invisible')));
+  const best = (targets             , score        , more                                    = {}) => ({
+    target: targets[0], score, expected: more.expected ?? 0,
+    label: targets.length > 1 ? `${name} → ${targets.length} creatures` : `${name} → ${targets[0].name}`,
+    spell: { name, ...(more.at ? { at: more.at } : { targetIds: targets.map(t => t.id) }) },
+  });
+  const count = targetCountFor(data, castAt, actor), area = areaOf(data);
+
+  if (fx.to === 'self' || (fx.to !== 'foe' && !area)) {
+    const friends = (fx.to === 'self' ? [actor] : allies.filter(a => a.position))
+      .filter(t => useful(t) && !creatureTargetProblem(e, actor, data, t))
+      // Whoever is in most danger first, and somebody else before oneself.
+      .sort((a, b) => Number(a === actor) - Number(b === actor) || a.hp / a.maxHp - b.hp / b.maxHp)
+      .slice(0, count);
+    return friends.length ? best(friends, worth * friends.length) : null;
+  }
+
+  const ability = ABILITY_KEY[String(data.save ?? '').toLowerCase()];
+  const dc = numbersFor(actor, name).dc;
+  const harmed = fx.harm ? damageOf(data, castAt, actor).reduce((n, d) => n + averageDice(d), 0) : 0;
+  const value = (t           , harder = false)         => {
+    if (has(t) || (fx.passes && t.defenses.conditionImmunities.includes(fx.passes)) || (fx.condition && C.has(t, fx.condition))) return 0;
+    const fail = ability && !fx.strike ? saveFailChance(t, ability, dc, 0, [], false, harder) : 1;
+    return fail * worth + harmed * (1 + fail) / 2;
+  };
+
+  if (area) {
+    if (fx.to === 'ally') return null;
+    let plan                                 = null;
+    for (const foe of foes) {
+      const toward = aimPoint(e, actor, data, foe);
+      if (!toward) continue;
+      const caught = creaturesIn(e.map, areaCells(e.map, area, toward, toward), living(e));
+      const chosen = caught.filter(t => t.side !== actor.side && value(t) > 0).slice(0, fx.targets ? count : caught.length);
+      // Friends in an area that does not choose are a cost.
+      const marks = markTargets(actor, data, fx.targets ? chosen : caught).altered;
+      const friends = fx.targets || /of your choice/i.test(String(data.description)) ? 0 : caught.filter(t => t.side === actor.side && !marks?.spared?.includes(t.id)).length;
+      const score = chosen.reduce((n, t) => n + value(t, marks?.hindered === t.id), 0) - friends * worth;
+      if (chosen.length && score > (plan?.score ?? 0)) plan = best(chosen, score, { at: toward });
+    }
+    return plan;
+  }
+
+  const chosen = foes
+    .filter(f => (!fx.strike || e.turn.struck?.id === f.id) && value(f) > 0 && !creatureTargetProblem(e, actor, data, f))
+    .sort((a, b) => value(b) - value(a)).slice(0, count);
+  const harder = chosen.length ? markTargets(actor, data, chosen).altered?.hindered : undefined;
+  return chosen.length ? best(chosen, chosen.reduce((n, t) => n + value(t, harder === t.id), 0)) : null;
+}
+
 /**
  * Score the spells the actor could cast. Healing is valued by the hit points it
  * would actually restore (so it is worthless at full health and decisive when
@@ -686,32 +824,63 @@ function scoreSpells(e           , actor           )              {
   const w = weightsFor(actor);
   const out              = [];
   if (!actor.position) return out;
-  if (!actor.spells?.length && !actor.cantrips?.length) return out;
+  const lent = lentTo(actor);
+  if (!actor.spells?.length && !actor.cantrips?.length && !lent.length) return out;
   // A cast costs whatever `spellCost` says -- the action, or the bonus action
   // for Misty Step and friends -- and `doCast` refuses once that is spent
   // (D66). Offering one anyway is how a turn livelocks, so each spell is
   // checked against its own cost, not against the action alone.
   const mine = e.turn.id === actor.id;
-  const affordable = (cost        )          => !mine
+  const affordable = (cost        , name        )          => !mine || (cost === 'free' && lent.includes(name))
     || (cost === 'bonus' ? !e.turn.bonusUsed : cost === 'action' ? !e.turn.actionUsed : false);
-  if (mine && e.turn.actionUsed && e.turn.bonusUsed) return out;
+  if (mine && e.turn.actionUsed && e.turn.bonusUsed && !lent.length) return out;
 
   const foes = living(e).filter(c => c.side !== actor.side && c.position);
   const allies = e.combatants.filter(c => c.side === actor.side && !beyondHelp(c));
   const origin = sightCell(actor);
 
-  for (const s of castable(actor)) {
+  for (const { s, data } of versions(e, actor, castable(actor, mine ? e.turn : undefined), foes, allies, out)) {
     if (s.reason) continue;                  // no slot, or unimplemented (D9)
-    if (!affordable(s.cost)) continue;       // the turn cannot pay for it (D66)
-    let data;
-    try { data = spellData(s.name); } catch { continue; }
+    if (!affordable(s.cost, s.name)) continue;       // the turn cannot pay for it (D66)
+
+    if (ruleOf(s.name)?.wall) {
+      const plan = drawWall(e, actor, data, s.castAt, foes);
+      if (plan) out.push({ dest: actor.position, moveCost: 0, target: plan.target, profile: null       , actionName: s.name, score: w.cluster * w.damage * plan.score, expected: plan.expected, label: `${s.name} (${plan.count} caught)`, spell: { name: s.name, ...plan.cast } });
+      continue;
+    }
+
+    // --- timed effects (D129) --------------------------------------------------
+    const fx = effectOf(s.name);
+    if (fx) {
+      // Two slots to a fight are not for a shield with nobody near to hit it.
+      if (actor.features?.respite && data.level > 0 && !charmReady(actor, s.name) && fx.to === 'self' && !foes.some(f => creatureDistance(actor, f, e.map) <= 10)) continue;
+      const plan = effectPlan(e, actor, data, s.castAt, fx, foes, allies);
+      if (plan) out.push({ dest: actor.position, moveCost: 0, profile: null       , actionName: s.name, ...plan });
+      continue;
+    }
+
+    if (ordersAbout(data) && !areaOf(data)) {
+      const plan = orderPlan(e, actor, data, s.castAt, foes);
+      if (plan) out.push({ dest: actor.position, moveCost: 0, profile: null       , actionName: s.name, ...plan });
+      continue;
+    }
+
+    if (isLasting(data)) {
+      const plan = lastingPlan(e, actor, data, s.castAt, foes);
+      if (plan) out.push({ dest: actor.position, moveCost: 0, profile: null       , actionName: s.name, ...plan });
+      continue;
+    }
+    // Where to mark the ground is a plan, and so is where to go; this only counts harm.
+    if (ruleOf(s.name)?.zone || ruleOf(s.name)?.teleports) continue;
+    // A spell that goes on is not given up for another.
+    if (data.concentration && actor.concentration && (ruleOf(s.name)?.again || ordersAbout(data))) continue;
 
     // --- healing -------------------------------------------------------------
     // Multi-target healing (D-multi-target: Bless and 17 others share the
     // "up to N creatures" shape) picks the N worst-off allies rather than
     // just one, the same rule `doCast`'s auto-pick fallback uses.
     if (s.healing) {
-      const hurt = allies.filter(a => a.hp < a.maxHp
+      const hurt = allies.filter(a => a.hp < a.maxHp && !givesAny(a, 'noHealing')
         && (s.range == null || s.range <= 0 || creatureDistance(actor, a, e.map) <= s.range));
       if (!hurt.length) continue;
       const count = targetCountFor(data, s.castAt);
@@ -782,20 +951,23 @@ function scoreSpells(e           , actor           )              {
         if (!toward) continue;
         const cells = areaCells(e.map, s.area, s.area.shape === 'cone' || s.area.shape === 'line'
           ? origin : toward, toward);
-        const caught = unsculpted(actor, data, s.castAt, creaturesIn(e.map, cells, living(e)).filter(t => t.id !== actor.id));
+        const caught = unsculpted(actor, data, s.castAt, creaturesIn(e.map, cells, living(e)).filter(t => t.id !== actor.id && (!data.mends || t.side !== actor.side)));
         const enemiesHit = caught.filter(t => t.side !== actor.side);
         if (!enemiesHit.length) continue;
-        const alliesHit = caught.filter(t => t.side === actor.side).length;
-
-        const effect = saveEffectFor(data, actor, s.castAt);
+        const effect = saveEffectFor(markTargets(actor, data, caught), actor, s.castAt);
+        const alliesHit = caught.filter(t => t.side === actor.side && !effect?.spared?.includes(t.id)).length;
         const value = effect
-          ? enemiesHit.reduce((t, x) => t + previewSaveEffect(effect, x, shelterFrom(e, s.area .shape === 'cone' || s.area .shape === 'line' ? origin : toward, x)), 0)
+          ? enemiesHit.reduce((t, x) => t + holdWorth(data, x, effect) + previewSaveEffect(effect, x, shelterFrom(e, s.area .shape === 'cone' || s.area .shape === 'line' ? origin : toward, x))
+            + andThen(e, actor, data, s.castAt, x, saveFailChance(x, effect.ability, effect.dc, 0, [], false, effect.hindered === x.id)), 0)
           : 0;
+        // Whoever is worst hurt in it is healed by the same dice (Land's Aid).
+        const mended = data.mends ? healedInArea(e, actor, cells, 1)[0] : undefined;
+        const mends = mended ? Math.min(mended.maxHp - mended.hp, damageOf(data, s.castAt, actor).reduce((n, d) => n + d.count * (d.die + 1) / 2, 0)) * 1.2 + (mended.hp <= 0 ? 25 : 0) : 0;
         out.push({
           dest: actor.position, moveCost: 0, target: enemiesHit[0], profile: null       ,
           actionName: s.name,
           // What an item does besides harm (D102) is worth what a stat block's own control is.
-          score: w.cluster * w.damage * value + w.friendlyFire * alliesHit + enemiesHit.reduce((n, x) => n + controlWorth(e, actor, x, data, pushOf(data)?.from === 'middle' ? toward : actor.position ), 0),
+          score: mends + w.cluster * w.damage * value + laterWorth(data, value, foes) + w.friendlyFire * alliesHit + enemiesHit.reduce((n, x) => n + controlWorth(e, actor, x, data, pushOf(data)?.from === 'middle' ? toward : actor.position ), 0),
           expected: value,
           label: `${s.name} (${enemiesHit.length} caught)`,
           spell: { name: s.name, at: toward },
@@ -806,32 +978,32 @@ function scoreSpells(e           , actor           )              {
 
     // Single target: an attack spell or a single-target save.
     for (const foe of inRangeFoes) {
-      if (!data.attackRoll && smokeBetween(e, actor, foe)) continue;
-      let value = 0;
-      const effect = saveEffectFor(data, actor, s.castAt);
+      if (creatureTargetProblem(e, actor, data, foe) || (!data.attackRoll && smokeBetween(e, actor, foe))) continue;
+      let value = 0, driven = 0;
+      const effect = saveEffectFor(markTargets(actor, data, [foe]), actor, s.castAt);
       if (effect) {
-        value = previewSaveEffect(effect, foe, shelterFrom(e, origin, foe, s.name));
+        value = previewSaveEffect(effect, foe, shelterFrom(e, origin, foe, s.name)) + holdWorth(data, foe, effect);
       } else {
-        const dice = damageFor(data, s.castAt, actor.level ?? 1);
-        if (!dice.length) continue;
-        const profile                = {
-          name: s.name,
-          attackType: (s.range && s.range > 5 ? 'ranged' : 'melee'),
-          toHit: numbersFor(actor, s.name).toHit,
-          reach: 5, range: s.range, longRange: s.range,
-          damage: dice, extra: [],
-        };
-        value = previewAttack(actor, foe, profile, attackOptions(e, actor, foe, profile)).expectedDamage;
+        const dice = damageOf(data, s.castAt, actor), swung = ruleOf(s.name)?.swings ? swingAt(e, actor, data, foe) : null;
+        if (!dice.length && !swung) continue;
+        const profile                = swung ?? spellProfile(data, actor, dice);
+        if (!swung) profile.damage = typedFor(data, actor, dice, foe);
+        const o = previewAttack(actor, foe, profile, attackOptions(e, attackerOf(e, actor, data, foe), foe, profile));
+        // All at one: whatever is left once it falls goes on to the next.
+        const beams = Math.max(1, beamsOf(data, s.castAt, actor.level));
+        value = o.expectedDamage * beams + andThen(e, actor, data, s.castAt, foe, o.hitChance);
+        driven = drivenWorth(e, actor, foe, honedFor(data, actor).push, o.hitChance, beams);
       }
       const control = controlWorth(e, actor, foe, data, actor.position);
       if (value + control <= 0) continue;
       // A slot is a scarce resource: only spend one when it beats a swing.
-      const slotCost = s.level > 0 ? 2 : 0;
+      // Not so scarce for whoever has them all back after an hour's rest.
+      const slotCost = s.level > 0 ? (actor.features?.respite ? 0.5 : 2) : 0;
       out.push({
         dest: actor.position, moveCost: 0, target: foe, profile: null       ,
-        actionName: s.name, score: w.damage * value + control - slotCost, expected: value,
+        actionName: s.name, score: w.damage * value + laterWorth(data, value, foes) + control + Math.max(0, driven) - (data.of ? 0 : slotCost), expected: value,
         label: `${s.name} → ${foe.name}`,
-        spell: { name: s.name, targetId: foe.id },
+        spell: { name: s.name, targetId: foe.id, ...(driven < 0 ? { still: true          } : {}) },
       });
     }
   }
@@ -1034,7 +1206,7 @@ function bandBest(e           , actor           , cm                            
 }
 
 function hoverValue(e           , actor           , cm                            )          {
-  if (!actor.speed.fly) return false;
+  if (!flySpeed(actor)) return false;
   if (!canOffendFromAir(actor)) return false;   // melee-only: hovering only strands it
 
   const grounded = bandBest(e, actor, cm, 0);
@@ -1055,7 +1227,7 @@ const inZone = (e           , c           , cells         )          =>
 
 /** Where this creature can walk this turn, leaving out the squares that are on fire (D104). */
 function walkable(e           , actor           )          {
-  const cm = costMap(e.map, actor.position , e.turn.movementRemaining, actor, occupancy(e), e.zones);
+  const cm = costMap(e.map, actor.position , e.turn.movementRemaining, actor, occupancy({ ...e, objects: [...e.objects, ...asPosts(e, actor)] }), e.zones);
   for (const z of e.zones) if (z.burning) for (const i of z.cells) cm.cost[i] = Infinity;
   return cm;
 }
@@ -1065,8 +1237,14 @@ function approach(e           , actor           )         {
   const foes = living(e).filter(c => c.side !== actor.side && c.position);
   if (!foes.length || !actor.position) return { type: 'end' };
 
-  const field = flowField(e.map, foes.map(f => f.position ), movementClass(actor), actor.footprint, climbs(actor), jumperOf(actor), e.objects);
-  const cm = walkable(e, actor);
+  const posts = asPosts(e, actor), here = idx(e.map, actor.position.x, actor.position.y);
+  const way = (objects                   ) => flowField(e.map, foes.map(f => f.position ), movementClass(actor), actor.footprint, climbs(actor), jumperOf(actor), objects);
+  let field = way([...e.objects, ...posts]), cm = walkable(e, actor);
+  // Round a wall of fire if there is a way round, and through it if there is none and they can take it.
+  if (posts.length && !Number.isFinite(field[here]) && canBear(e, actor)) {
+    field = way(e.objects);
+    cm = costMap(e.map, actor.position, e.turn.movementRemaining, actor, occupancy(e), e.zones);
+  }
   const occ = occupancy(e);
 
   let best = -1;
@@ -1075,7 +1253,7 @@ function approach(e           , actor           )         {
     if (!Number.isFinite(cm.cost[i])) continue;
     const p = xy(e.map, i);
     if (!canStopAt(e.map, p, actor.footprint, occ, actor.id)) continue;
-    if (field[i] < bestDist) { bestDist = field[i]; best = i; }
+    if (field[i] < bestDist && !heatAt(e, actor, p)) { bestDist = field[i]; best = i; }
   }
 
   // D100: a creature that minds being shot gives up as much as 10 ft of the
@@ -1184,14 +1362,80 @@ function knackFor(e           , actor           )                  {
     const back = preserveLife(e, actor);
     if (back.some(x => x.target.hp <= 0) || back.reduce((n, x) => n + x.amount, 0) >= 3 * (actor.level ?? 1)) return use('Preserve Life', 'Preserve Life: friends are badly hurt');
   }
+  // The last Bardic Inspiration is gone and there are slots to spare: one buys another.
+  // Nobody buys either as a beast: there is nothing to cast, and a shape is on already.
+  for (const name of actor.shape ? [] : actor.spells ?? []) {
+    if (!charmReady(actor, name) || e.turn.bonusUsed) continue;
+    const s = spellData(name);
+    if (notYet(s, e.turn)) continue;
+    // No slot left at all, and points enough for one.
+    if (s.makes && !slotsRemaining(actor).some(n => n > 0) && slotTrades(actor, s).length && living(e).filter(t => t.side !== actor.side).reduce((n, t) => n + t.hp, 0) >= 3 * (actor.level ?? 1)) return use(name, `${name}: no slot left`);
+    const pool = !s.bySlot && s.recharges && Object.values(actor.charms ?? {}).find(x => x.pool === s.recharges);
+    if (pool && pool.left === 0 && slotsRemaining(actor).reduce((t, n) => t + n, 0) > 2 && !rechargeProblem(actor, s)) return use(name, `${name}: none left, and slots to spare`);
+  }
+  const shape = actor.forms ? worthShaping(e, actor) : null;
+  if (shape) return { intent: shape.intent, score: 1000, rationale: shape.why, alternatives: [] };
+  const state = worthBeginning(e, actor);
+  if (state) return use(state, `${state}: there is a fight to be had`);
+  const actsFree = !e.turn.actionUsed;
+  if (charmReady(actor, TURNED) && actsFree) {
+    const undead = living(e).filter(t => t.side !== actor.side && t.position && t.identity?.type === 'undead' && !C.incapacitated(t) && creatureDistance(actor, t, e.map) <= 30);
+    if (undead.length >= 3 || (undead.length === 2 && living(e).filter(t => t.side !== actor.side).length === 2)) return use(TURNED, `Turn Undead: ${undead.length} within reach`);
+  }
+  // A rogue with a shot to make hides first: it is Advantage, and so a Sneak Attack.
+  if (actor.features?.cunning && !e.turn.bonusUsed && actsFree && actor.skills.stealth && shoots(actor) && !hideProblem(e, actor)) {
+    return { intent: { type: 'hide', bonus: true }, score: 1000, rationale: 'nobody is looking: hiding', alternatives: [] };
+  }
   return null;
 }
 
+/** The Cunning Strike worth a die of a rogue's Sneak Attack: poison on somebody who will live to feel it. */
+function withTricks(e           , id        , d          )           {
+  const actor = byId(e, id);
+  if (!actor.features?.tricks || d.intent.type !== 'attack') return d;
+  const target = e.combatants.find(t => t.id === (d.intent       ).targetId);
+  if (!target || target.hp < 7 * (actor.features.sneak ?? 0) || C.has(target, 'poisoned') || target.defenses.conditionImmunities.includes('poisoned')) return d;
+  return { ...d, intent: { ...d.intent, tricks: ['poison'] } };
+}
+
+/** A walk that can keep clear of a wall that harms says so, or the shortest way would lead through it. */
+function roundWalls(e           , actor           , d          )           {
+  const to = d.intent.type === 'move' ? d.intent.to : null;
+  return to && goesRound(e, actor, to) ? { ...d, intent: { ...d.intent, round: true }           } : d;
+}
+
 export function decide(e           , id        )           {
-  const d = consider(e, id);
+  const must = mustDo(e, byId(e, id));
+  if (must) return { intent: must, score: 0, rationale: 'has no choice', alternatives: [] };
+  const actor = byId(e, id), first = roundWalls(e, actor, withTricks(e, id, consider(e, id)));
+  const body = actor.strikes && actor.hp > 0 && C.canAct(actor) ? bodily(e, actor, first.intent, { threat: at => threatAt(e, actor, at), walk: () => walkable(e, actor) }) : null;
+  const d = body ? { ...first, ...body } : first;
+  if (d.intent.type === 'attack') return { ...d, intent: withChoices(e, actor, d.intent) };
+  const letDown           = { ...d, intent: { type: 'release' }, rationale: 'the wall is only in the way' };
+  if (d.intent.type === 'dodge' && d.score <= 0 && inTheWay(e, actor)) return letDown;
   if (d.intent.type !== 'end') return d;
-  const actor = byId(e, id), out = actor.hp > 0 && C.canAct(actor) ? stepOut(e, actor) : null;
-  return out ? { ...d, intent: out, rationale: 'getting out of what is marked' } : d;
+  const state = actor.hp > 0 && C.canAct(actor) ? worthKeeping(e, actor) : null;
+  if (state) return { ...d, intent: { type: 'cast', spell: state, targetId: actor.id }, rationale: `keeping up their ${state}` };
+  const out = actor.hp > 0 && C.canAct(actor) ? stepOut(e, actor) : null;
+  if (out) return roundWalls(e, actor, { ...d, intent: out, rationale: 'getting out of what is marked' });
+  return inTheWay(e, actor) ? letDown : d;
+}
+
+/** Badly hurt, with somebody at their throat: a spell that goes far takes them out of it, and a friend who is no better off. */
+function getAway(e           , actor           )                                                {
+  if (e.turn.actionUsed || e.turn.attacksRemaining > 0 || !actor.position || !actor.spells?.length || actor.hp > actor.maxHp * 0.35) return null;
+  const s = castable(actor, e.turn).find(x => !x.reason && x.cost === 'action' && ruleOf(x.name)?.teleports?.friend);
+  if (!s || !threatAt(e, actor, actor.position)) return null;
+  const data = spellData(s.name), foes = living(e).filter(f => f.side !== actor.side && f.position);
+  const friend = canCome(e, actor).filter(t => t.hp <= t.maxHp * 0.35).sort((a, b) => a.hp - b.hp)[0];
+  const far = (p       )         => Math.min(...foes.map(f => groundDistance(e.map, f.position , f.footprint, p, actor.footprint)));
+  const spots = e.map.cells.map((_, i) => xy(e.map, i)).filter(p => canStopAt(e.map, p, actor.footprint, occupancy(e), actor.id))
+    .map(p => ({ p, n: far(p) })).filter(x => x.n > Math.max(30, far(actor.position ))).sort((a, b) => b.n - a.n);
+  for (const t of friend ? [friend, undefined] : [undefined]) {
+    const spot = spots.find(x => { const plan = teleportProblem(e, actor, data, x.p, t?.id); return !plan.why && !plan.taken; });
+    if (spot) return { intent: { type: 'cast', spell: s.name, at: spot.p, ...(t ? { with: t.id } : {}) }, rationale: `away from the blades${t ? `, with ${t.name}` : ''}` };
+  }
+  return null;
 }
 
 function consider(e           , id        )           {
@@ -1199,6 +1443,8 @@ function consider(e           , id        )           {
   const nothing           = { intent: { type: 'end' }, score: 0, rationale: 'nothing worth doing', alternatives: [] };
   if (actor.hp <= 0 || !actor.position) return nothing;
 
+  const quick = rideTheBlow(e, actor) ?? getAway(e, actor) ?? tendTo(e, actor) ?? blessTheBlade(e, actor);
+  if (quick) return { ...quick, score: 1000, alternatives: [] };
   const knack = knackFor(e, actor);
   if (knack) return knack;
 
@@ -1210,22 +1456,34 @@ function consider(e           , id        )           {
     ...scoreSpells(e, actor),
     ...scoreObjectiveActions(e, actor, cm),
   ]
+    // With only one thing to do this turn, a step towards somebody is the whole of it.
+    .filter((c, _, l) => !givesAny(actor, 'oneOf') || !l.some(x => x.moveCost === 0 && x.score > 0) || c.moveCost === 0)
     .sort((a, b) => b.score - a.score
       || a.target.id.localeCompare(b.target.id)
       || a.moveCost - b.moveCost);
 
   const midAttack = e.turn.attacksRemaining > 0;
-  const canAct = midAttack || !e.turn.actionUsed;
+  const canAct = midAttack || !e.turn.actionUsed || Boolean(e.turn.extra);
 
   // With the action spent, only what costs the bonus action is still on offer
   // (D66). Spells and save-actions are already filtered to what the turn can
   // pay for; weapon attacks are not, so the action gate stays for those.
   const bonusOnly = (c           )          => (c.spell
-    ? spellCost(spellData(c.spell.name)) === 'bonus'
+    ? Boolean(c.spell.quick) || costFor(actor, spellData(c.spell.name), e.turn) === 'bonus' || Boolean(spellData(c.spell.name).of && spellData(c.spell.name).castingTime === 'free')
     : c.saveAction
       ? actor.actions.find(a => a.name === c.saveAction .name)?.type === 'bonus_action'
       : false);
-  const pool = canAct ? ranked : ranked.filter(bonusOnly);
+  const swing = (c           )          => Boolean(c.profile && !c.spell && !c.saveAction && !c.use && !c.burst && !c.shove && !c.objective);
+  // One more attack a feature gives (Horde Breaker) is there once the action is spent, too.
+  const pool = canAct ? ranked : ranked.filter(c => bonusOnly(c) || (swing(c) && followsUp(e, actor, c.target, c.profile)));
+
+  // The mark goes on whoever the next attack is for, before it is made.
+  const next = ranked.find(c => swing(c) || (c.spell && asksAttackRoll(spellData(c.spell.name), actor)));
+  const mark = canAct && next === ranked[0] ? worthMarking(e, actor, next?.target) : null;
+  if (mark) return { ...nothing, intent: mark, rationale: `${mark.spell} on ${next .target.name}, then the attack` };
+
+  const hole = ranked.length ? null : breach(e, actor, cm);
+  if (hole) return { ...nothing, ...hole };
 
   if (!pool.length) {
     // A Restrained or Grappled creature with nothing to attack, cast or use
@@ -1235,7 +1493,8 @@ function consider(e           , id        )           {
     // the engine has already refused it once, and midAttack (still owed
     // swings from a started Multiattack) never reaches here either.
     // Nobody in sight: a creature that shoots watches the way they must come (D113, D119).
-    const waits           = !e.turn.actionUsed && !midAttack && shoots(actor) && !actor.handless && swings(actor).length && !e.reactionsUsed.has(actor.id)
+    const brace = !e.turn.actionUsed && !midAttack && !ranked.length ? worthBracing(e, actor) : null;
+    const waits           = brace ? { ...nothing, intent: brace, rationale: `nobody to go for; ${brace.spell}` } : !e.turn.actionUsed && !midAttack && shoots(actor) && !actor.handless && swings(actor).length && !e.reactionsUsed.has(actor.id)
       ? { ...nothing, intent: { type: 'watch' }, rationale: 'nobody to shoot at; keeping watch' } : nothing;
     if (!e.turn.actionUsed) {
       const esc = escapableConditions(actor)[0];
@@ -1315,7 +1574,7 @@ function consider(e           , id        )           {
   // wants) would otherwise never get a chance to lift off or land at all.
   // Skipped mid-Multiattack for the same reason `worthClosing` is: changing
   // altitude between swings would throw away whatever is left of it.
-  if (!midAttack && actor.speed.fly) {
+  if (!midAttack && flySpeed(actor)) {
     const wantsHover = hoverValue(e, actor, cm);
     if (wantsHover !== (actor.band > 0)) {
       return {
@@ -1368,9 +1627,13 @@ function consider(e           , id        )           {
         targetId: best.spell.targetId,
         targetIds: best.spell.targetIds,
         at: best.spell.at,
+        ...(best.spell.alter ? { alter: best.spell.alter } : {}),
+        ...(best.spell.word ? { word: best.spell.word } : {}),
+        ...(best.spell.still ? { still: true } : {}),
+        ...(best.spell.path ? { path: best.spell.path, ...(best.spell.flip ? { flip: true } : {}) } : {}),
       },
       score: best.score,
-      rationale: `casts ${best.label}`
+      rationale: `casts ${best.label}${best.spell.alter ? ` with ${best.spell.alter.join(', ')}` : ''}`
         + (best.expected > 0 ? ` (${best.expected.toFixed(1)} expected)` : ''),
       alternatives,
     };

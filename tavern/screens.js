@@ -8,7 +8,7 @@
  * board, and that a campaign's fight has ended.
  */
 (() => {
-  const NS = window.Tavern, { h, fill, icon, face, first, heroFile } = NS.dom;
+  const NS = window.Tavern, { h, fill, icon, face, first, heroFile, figureOf } = NS.dom;
   const root = $('adv'), page = $('advPage'), panel = $('advPanel'), hall = $('advHall');
   const ABILITIES = [['str', 'Strength'], ['dex', 'Dexterity'], ['con', 'Constitution'], ['int', 'Intelligence'], ['wis', 'Wisdom'], ['cha', 'Charisma']];
   const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -76,8 +76,9 @@
   async function onward() { go(await call('/api/mission/next', {})); }
 
   // -------------------------------------------------------------------- title
+  let told = null;
   async function title() {
-    phase = 'title'; const home = await call('/api/home'); if (!home) return;
+    phase = 'title'; await (told ??= NS.ownPacks(call)); const home = await call('/api/home'); if (!home) return;
     const c = home.campaign; if (c && !c.onMission) ahead();
     show('title',
       h('h1', {}, 'The Halftusk Tavern'), h('p', { class: 'lead' }, 'Gather a party, take the jobs on the board, and come back alive.'),
@@ -85,8 +86,13 @@
         c && h('button', { type: 'button', class: 'primary', 'data-first': true, onclick: async () => go(await call('/api/campaign/state')) }, h('b', {}, 'Continue'), h('span', {}, `Level ${c.level}, ${c.gold} gold, ${c.onMission ? 'out on a mission' : 'at the tavern'}`)),
         c ? sure('New campaign', { ask: `Start a new campaign? Your level ${c.level} party is kept until you begin with the new one, and then it is gone.`, yes: 'Choose a new party', no: 'Keep this one' }, founding) : btn('New campaign', founding, { class: 'primary', 'data-first': true }),
         btn('Single battle', skirmishing),
-        c && btn('Saves', () => saves(Boolean(c)))),
+        c && btn('Saves', () => saves(Boolean(c))), btn('Packs', packsPage)),
       window.SIM_WEB ? h('p', { class: 'fine' }, 'The campaign is kept in this browser. Save it to a file now and then, in case the browser clears it.') : null);
+  }
+  /** Which packs new campaigns are played with: from here, and from the tavern's menu. */
+  function packsPage() {
+    const box = h('div', { class: 'a-packs' }), kids = NS.packsScreen({ call, draw: () => fill(box, ...kids()) });
+    show('packs', h('h1', {}, 'Packs'), box, h('div', { class: 'adv-foot' }, btn('Back', title, { 'data-first': true })));
   }
   /** The room is a few megabytes, so it is asked for while the player is still reading. */
   const ahead = () => { Object.values(NS.prepareRoom()).forEach(p => p.catch(() => {})); new Image().src = 'tavern/people/barkeep-front.webp'; };
@@ -107,29 +113,15 @@
   $('advFile').onchange = async ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) restore(await f.text()); };
 
   // ------------------------------------------------------- somebody made to order
-  /** Name, class, people, looks and gear for `want`, calling `changed` after each choice. `seen` is what the engine made of it. */
-  function characterForm(want, seen, changed) {
-    const all = setup.classes, cls = all[want.class], set = o => { Object.assign(want, o); changed(); };
-    const name = h('input', { type: 'text', maxlength: '28', value: want.name, 'aria-label': 'Name', placeholder: 'Name' }); name.onchange = () => set({ name: name.value });
-    const surprise = () => { const n = setup.names, r = a => a[Math.floor(Math.random() * a.length)], c = r(Object.keys(all)); set({ name: `${r(n.first)} ${r(n.last)}`, class: c, species: r(setup.species), sprite: r(all[c].looks).key, armor: undefined, shield: undefined, weapons: undefined }); };
-    const species = h('select', { 'aria-label': 'People' }, setup.species.map(s => h('option', { value: s }, s))); species.value = want.species ?? seen?.species ?? setup.species[0]; species.onchange = () => set({ species: species.value });
-    return [
-      h('div', { class: 'row' }, name, btn('Surprise me', surprise)),
-      h('div', { class: 'row pills', role: 'group', 'aria-label': 'Class' }, Object.keys(all).map(c => btn(c, () => set({ class: c, sprite: all[c].looks[0].key, armor: undefined, shield: undefined, weapons: undefined }), { 'aria-pressed': String(c === want.class) }))),
-      h('label', { class: 'a-field' }, 'People', species),
-      h('div', { class: 'a-field' }, 'Look', h('div', { class: 'row looks' }, cls.looks.map((l, i) => h('button', { type: 'button', 'aria-pressed': String((want.sprite ?? seen?.look?.sprite) === l.key), 'aria-label': `Look ${i + 1}`, onclick: () => set({ sprite: l.key }) }, face(l, true))))),
-      gearForm(want.class, want, seen, changed),
-    ];
-  }
   function gearForm(cls, want, seen, changed) {
-    const gear = setup.classes[cls], now = { armor: want.armor !== undefined ? want.armor : seen?.armor ?? null, shield: want.shield ?? seen?.shield ?? false, weapons: want.weapons ?? seen?.weapons ?? [] };
+    const may = seen?.choices?.gear, gear = may ? { armor: may.armor.map(k => setup.wares[k]), shield: may.shield, weapons: may.weapons.map(k => setup.wares[k]) } : setup.classes[cls], now = { armor: want.armor !== undefined ? want.armor : seen?.armor ?? null, shield: want.shield ?? seen?.shield ?? false, weapons: want.weapons ?? seen?.weapons ?? [] };
     // Once anything is chosen by hand, the rest stays as it is shown.
     const set = o => { Object.assign(want, now, o); changed(); };
     const armor = h('select', { 'aria-label': 'Armour' }, h('option', { value: '' }, 'No armour'), gear.armor.map(a => h('option', { value: a.key }, `${a.name} (${a.detail}${a.needsStr ? `, Str ${a.needsStr}` : ''}), ${a.price} gold`))); armor.value = now.armor ?? ''; armor.onchange = () => set({ armor: armor.value || null });
     const add = h('select', { 'aria-label': 'Add a weapon' }, h('option', { value: '' }, 'Add a weapon…'), gear.weapons.filter(w => !now.weapons.includes(w.key)).map(w => h('option', { value: w.key }, `${w.name} (${w.detail}), ${w.price} gold`))); add.onchange = () => { if (add.value) set({ weapons: [...now.weapons, add.value] }); };
     const shield = h('input', { type: 'checkbox' }); shield.checked = now.shield; shield.onchange = () => set({ shield: shield.checked });
     return h('div', { class: 'gear' }, h('label', { class: 'a-field' }, 'Armour', armor), gear.shield && h('label', { class: 'check' }, shield, 'Shield'),
-      h('div', { class: 'a-field' }, 'Weapons', h('div', { class: 'row' }, now.weapons.map(k => h('button', { type: 'button', class: 'a-tag', title: 'Take away', onclick: () => set({ weapons: now.weapons.filter(x => x !== k) }) }, `${gear.weapons.find(w => w.key === k)?.name ?? k} ✕`)), !now.weapons.length && h('span', { class: 'fine' }, 'None'))), now.weapons.length < 4 && add,
+      h('div', { class: 'a-field' }, 'Weapons', h('div', { class: 'row' }, now.weapons.map(k => h('button', { type: 'button', class: 'a-tag', title: 'Take away', onclick: () => set({ weapons: now.weapons.filter(x => x !== k) }) }, `${setup.wares[k]?.name ?? k} ✕`)), !now.weapons.length && h('span', { class: 'fine' }, 'None'))), now.weapons.length < 4 && add,
       seen?.worth != null && h('p', { class: 'fine' }, `Their gear is worth ${seen.worth} of at most ${setup.gearAllowance} gold.`));
   }
   const numbers = m => h('div', { class: 'stats' }, h('span', {}, h('b', {}, m.ac), ' armour class'), h('span', {}, h('b', {}, m.hp), ' hit points'), ...m.attacks.slice(0, 4).map(a => h('span', {}, h('b', {}, a.name), ` ${signed(a.toHit)}, ${a.damage}`)));
@@ -138,16 +130,16 @@
 
   // --------------------------------------------------------- putting a party together
   async function founding() {
-    setup = setup ?? await call('/api/campaign/setup'); if (!setup) return;
+    const packs = NS.packsOn(); setup = await call('/api/campaign/setup', { packs }); if (!setup) return;
     const seed = Math.floor(Math.random() * 2 ** 31), slots = setup.heroes.map(x => ({ hero: x.key })); let at = 0, seen = null, turn = 0;
     const wide = h('div', { class: 'a-slots', role: 'group', 'aria-label': 'Party' }), canvas = h('canvas', { 'aria-hidden': 'true' }), stage = h('div', { class: 'a-stage' }, canvas, wide), waits = new Set();
     const line = NS.lineup(canvas, { places: slots.length, still: Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches), waiting(i, yes) { if (yes) waits.add(i); else waits.delete(i); wide.children[i]?.classList.toggle('waiting', yes); if (!waits.size) ahead(); } }); // the room comes after the heroes, or both crawl
     if (!line) { canvas.remove(); ahead(); }
     /** Who stands in a place: one of the four as their figure, anybody else as their picture, with their first weapon. */
-    const standing = s => { if (!s) return null; const cls = setup.classes[s.hero ? heroOf(s).class : s.custom.class], m = seenAt(slots.indexOf(s)), weapon = cls.weapons.find(w => w.key === ((s.custom ?? s).weapons ?? m?.weapons ?? (s.hero && heroOf(s).weapons))?.[0])?.name; if (s.hero) return { id: s.hero, file: heroFile(heroOf(s).look.figure), sprite: { file: heroFile(heroOf(s).look.figure), frameWidth: 256, frameHeight: 384 }, weapon }; const look = cls.looks.find(l => l.key === s.custom.sprite) ?? cls.looks[0]; return { id: look.key, sprite: look.sprite, weapon }; }; edit = h('div', { class: 'edit' }), foot = h('div', { class: 'adv-foot' });
+    const standing = s => { if (!s) return null; const cls = setup.classes[s.hero ? heroOf(s).class : s.custom.class], m = seenAt(slots.indexOf(s)), weapon = setup.wares[((s.custom ?? s).weapons ?? m?.weapons ?? (s.hero && heroOf(s).weapons))?.[0]]?.name; if (s.hero) return { id: s.hero, file: heroFile(heroOf(s).look.figure), sprite: { file: heroFile(heroOf(s).look.figure), frameWidth: 256, frameHeight: 384 }, weapon }; const look = cls.looks.find(l => l.key === s.custom.sprite) ?? cls.looks[0]; return { id: look.key, ...(figureOf(look.sprite?.file) ? { file: look.sprite.file } : {}), sprite: look.sprite, weapon }; }; edit = h('div', { class: 'edit' }), foot = h('div', { class: 'adv-foot' });
     const filled = () => slots.filter(Boolean), seenAt = i => (slots[i] ? seen?.people[filled().indexOf(slots[i])] : null);
     async function check() {
-      const mine = ++turn; let v; try { v = await api('/api/campaign/preview', { seed, slots: filled() }); } catch (err) { showToast(err.message); return; }
+      const mine = ++turn; let v; try { v = await api('/api/campaign/preview', { seed, slots: filled(), packs }); } catch (err) { showToast(err.message); return; }
       if (mine === turn) { seen = v; draw(); }
     }
     const heroOf = s => setup.heroes.find(x => x.key === s.hero);
@@ -156,18 +148,19 @@
     function draw() {
       line?.show(slots.map(standing), at);
       fill(wide, slots.map((s, i) => { const m = seenAt(i), name = !s ? 'Empty' : s.hero ? heroOf(s).name : s.custom.name || 'No name'; return h('button', { type: 'button', class: `slot${s && m && !m.ok ? ' wrong' : ''}${line && waits.has(i) ? ' waiting' : ''}`, 'aria-pressed': String(i === at), onclick: () => { at = i; draw(); } }, s && line ? h('span', { class: 'tv-figure' }) : s ? face(s.hero ? heroOf(s) : m?.ok ? m : { sprite: setup.classes[s.custom.class].looks.find(l => l.key === s.custom.sprite)?.sprite }, true) : h('span', { class: 'tv-figure none' }, '+'), h('b', {}, name), h('span', {}, !s ? 'Nobody here' : s.hero ? heroOf(s).class : s.custom.class)); }));
-      const s = slots[at], m = seenAt(at), spare = free();
+      const s = slots[at], m = seenAt(at), spare = free(); stage.classList.toggle('making', Boolean(s?.custom));
       if (!s) fill(edit, h('h2', {}, 'An empty place'), h('div', { class: 'row' }, btn('Create a character', () => { slots[at] = anew(); check(); }), spare && btn(`Bring ${spare.name}`, () => { slots[at] = { hero: spare.key }; check(); })));
       else {
         const hero = s.hero && heroOf(s);
         fill(edit, h('div', { class: 'row between' }, h('h2', {}, hero ? hero.name : 'Your own character'), h('div', { class: 'row' }, hero ? btn('New hero', () => { slots[at] = anew(); check(); }) : spare && btn(`Bring ${spare.name} instead`, () => { slots[at] = { hero: spare.key }; check(); }), filled().length > 1 && btn('Leave empty', () => { slots[at] = null; check(); }))),
           m && !m.ok && h('p', { class: 'wrong' }, m.reasons.join('. ')),
-          m?.ok && [h('p', { class: 'fine' }, whoLine(m)), numbers(m), scores(m)],
-          hero ? gearForm(hero.class, s, m?.ok ? m : { armor: s.armor ?? null, shield: s.shield, weapons: s.weapons }, check) : characterForm(s.custom, m?.ok ? m : null, check));
+          m?.ok && [hero && h('p', { class: 'fine' }, whoLine(m)), numbers(m), hero && scores(m)],
+          hero ? gearForm(hero.class, s, m?.ok ? m : { armor: s.armor ?? null, shield: s.shield, weapons: s.weapons }, check) : NS.maker({ setup, want: s.custom, seen: m?.ok ? m : null, changed: check, draw, gear: gearForm, say: showToast }));
       }
-      fill(foot, btn('Back', title), seen && !seen.ready && h('span', { class: 'wrong' }, 'Somebody is not ready yet'), btn('Begin', begin, { class: 'primary', disabled: !seen?.ready }));
+      const half = slots.map(s => s?.custom && NS.unfinished(s.custom)).find(Boolean);
+      fill(foot, btn('Back', title), half ? h('span', { class: 'wrong' }, half) : seen && !seen.ready && h('span', { class: 'wrong' }, 'Somebody is not ready yet'), btn('Begin', begin, { class: 'primary', disabled: !seen?.ready || Boolean(half) }));
     }
-    async function begin() { const v = await call('/api/campaign/new', { seed, slots: filled() }); if (!v) return; tavern?.close(); tavern = null; const told = v.campaign.story?.opening; if (!told) { go(v); return; } show('scene', h('h1', {}, 'The valley road'), h('p', { class: 'lead' }, told), h('div', { class: 'adv-foot' }, btn('Go in', () => go(v), { class: 'primary', 'data-first': true }))); }
+    async function begin() { const v = await call('/api/campaign/new', { seed, slots: filled(), packs }); if (!v) return; tavern?.close(); tavern = null; const told = v.campaign.story?.opening; if (!told) { go(v); return; } show('scene', h('h1', {}, 'The valley road'), h('p', { class: 'lead' }, told), h('div', { class: 'adv-foot' }, btn('Go in', () => go(v), { class: 'primary', 'data-first': true }))); }
     show('party', h('h1', {}, 'Who is going?'), stage, edit, foot);
     draw(); check();
   }
@@ -179,7 +172,7 @@
       use, leave: shut, news: () => fresh().length > 0,
       play: async key => { const v = await call('/api/party/play', { key }); if (v) took(v); },
       /** A face was tapped: the party's page follows it, and one with a new level to take opens it. */
-      face: key => { if (['party', 'loadout'].includes(open?.key) || C.roster.find(m => m.key === key)?.owed.length) partyTable(key, undefined, open?.key === 'loadout' ? 'loadout' : 'party'); },
+      face: key => { if (['party', 'loadout'].includes(open?.key) || owes(C.roster.find(m => m.key === key))) partyTable(key, undefined, open?.key === 'loadout' ? 'loadout' : 'party'); },
     });
     tavern.update(C); tavern.paused = Boolean(open); tavern.show();
     lines = lines ?? await api('/api/campaign/people').catch(() => ({})); if (tavern) tavern.lines = lines;
@@ -225,7 +218,7 @@
     if (open?.key === 'menu') { shut(); return; }
     const line = (label, does, now) => h('button', { type: 'button', class: 'a-line', onclick: does }, h('b', {}, label), now && h('span', { class: 'fine' }, now));
     const sound = async () => { await $('musicBtn').onclick(); open?.draw(); };
-    sheet('menu', 'Menu', () => [line('Keep playing', shut), line('Save to a file', keep), line('Sound', sound, window.Music?.isOn() ? 'On' : 'Off'), line('Title screen', title)]);
+    sheet('menu', 'Menu', () => [line('Keep playing', shut), line('Save to a file', keep), line('Sound', sound, window.Music?.isOn() ? 'On' : 'Off'), line('Packs', () => { const kids = NS.packsScreen({ call, draw: () => open?.key === 'packs' && open.draw(), playing: () => C, changed: async () => { C = (await call('/api/campaign/state'))?.campaign ?? C; } }); sheet('packs', 'Packs', kids); }), line('Title screen', title)]);
   }
 
   // ---------------------------------------------------------------- Marga
@@ -241,15 +234,15 @@
       return [
         h('h3', {}, 'Rest'), hurt.length ? hurt.map(m => h('div', { class: 'card' }, face(m), h('div', { class: 'grow' }, h('b', {}, m.name), pips(m), h('span', { class: 'fine' }, tired(m))), btn(`${C.prices.heal} gold`, () => heal(m), { 'aria-label': `Heal one of ${m.name}'s fatigue for ${C.prices.heal} gold`, disabled: C.gold < C.prices.heal }))) : h('p', { class: 'fine' }, 'Nobody is worn out.'),
         h('h3', {}, 'Hire'), h('p', { class: 'fine' }, `“${pick(L['offer-hire'])}”`),
-        offers.map(o => h('div', { class: 'card tall' }, h('div', { class: 'row' }, face(o), h('div', { class: 'grow' }, h('b', {}, o.name), h('span', { class: 'fine' }, `${whoLine(o)}, ${o.armor ?? 'no armour'}${o.shield ? ' and shield' : ''}`)), btn(`Hire, ${o.price} gold`, () => (C.gold < o.price ? showToast(`“${pick(L['cannot-afford'])}”`) : take({ key: o.key }, o.name)), { class: C.gold < o.price ? 'dim' : 'primary' })), o.about && h('p', {}, o.about), h('p', { class: 'say' }, `“${o.pitch ?? pickFor(o)}”`), numbers(o))),
-        h('h3', {}, 'Somebody in particular'), h('p', { class: 'fine' }, 'Tell her who you are after, and she will find them. The price is her fee and what their gear is worth second-hand.'), btn('Describe them', async () => { setup = setup ?? await call('/api/campaign/setup'); if (setup) describe(); }),
+        offers.map(o => h('div', { class: 'card tall' }, h('div', { class: 'row' }, face(o), h('div', { class: 'grow' }, h('b', {}, o.name), h('span', { class: 'fine' }, `${whoLine(o)}, ${o.armor ?? 'no armour'}${o.shield ? ' and shield' : ''}`)), btn(`Hire, ${o.price} gold`, () => (C.gold < o.price ? showToast(`“${pick(L['cannot-afford'])}”`) : take({ key: o.key }, o.name)), { class: C.gold < o.price ? 'dim' : 'primary' })), o.about && h('p', {}, o.about), (o.pitch ?? pickFor(o)) ? h('p', { class: 'say' }, `“${o.pitch ?? pickFor(o)}”`) : null, numbers(o))),
+        h('h3', {}, 'Somebody in particular'), h('p', { class: 'fine' }, 'Tell her who you are after, and she will find them. The price is her fee and what their gear is worth second-hand.'), btn('Describe them', async () => { setup = await call('/api/campaign/setup', { packs: C.packs.map(p => p.key) }); if (setup) describe(); }),
       ];
     }, { who: 'Marga', line });
     function describe() {
       const r = a => a[Math.floor(Math.random() * a.length)], cls = r(Object.keys(setup.classes)), want = { name: '', class: cls, species: r(setup.species), sprite: setup.classes[cls].looks[0].key }, box = h('div', { class: 'edit' }); let turn = 0, seen = null; wanted = { box }; open.back = () => { wanted = null; open.back = null; open.draw(); };
       const see = async () => { const mine = ++turn; const res = await window.apiFetch('/api/hire/preview', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...want, name: want.name || 'Nobody Yet' }) }), v = await res.json(); if (mine !== turn) return; if (v.offer) seen = { ...v.offer, ...v.offer.kit }; draw(v.error); };
-      const draw = wrong => fill(box, h('div', { class: 'row between' }, h('h3', {}, 'Who are you after?'), btn('Back', () => open.back())), wrong && h('p', { class: 'wrong' }, wrong), seen && !wrong && numbers(seen), characterForm(want, seen, () => { if (want.weapons === undefined) seen = null; see(); }),
-        btn(seen && !wrong ? `Hire ${want.name || 'them'}, ${seen.price} gold` : 'Hire', () => (!want.name.trim() ? showToast('They need a name.') : C.gold < seen.price ? showToast(`“${pick(L['cannot-afford'])}”`) : take({ custom: want }, want.name)), { class: seen && C.gold < seen.price ? 'dim' : 'primary', disabled: !seen || Boolean(wrong) }));
+      const draw = wrong => fill(box, h('div', { class: 'row between' }, h('h3', {}, 'Who are you after?'), btn('Back', () => open.back())), wrong && h('p', { class: 'wrong' }, wrong), seen && !wrong && numbers(seen), NS.maker({ setup, want, seen: wrong ? null : seen, changed: see, draw: () => draw(wrong), gear: gearForm, say: showToast }), NS.unfinished(want) && h('p', { class: 'wrong' }, `${NS.unfinished(want)}.`),
+        btn(seen && !wrong ? `Hire ${want.name || 'them'}, ${seen.price} gold` : 'Hire', () => (!want.name.trim() ? showToast('They need a name.') : C.gold < seen.price ? showToast(`“${pick(L['cannot-afford'])}”`) : take({ custom: want }, want.name)), { class: seen && C.gold < seen.price ? 'dim' : 'primary', disabled: !seen || Boolean(wrong || NS.unfinished(want)) }));
       see(); open.draw();
     }
   }
@@ -289,13 +282,17 @@
     });
   }
 
+  /** Something about them waits for an answer: on the hero page, or anywhere. */
+  const heroOwes = m => Boolean(m && (m.undecided || m.owed.some(o => o.kind === 'ability-increase')));
+  const owes = m => Boolean(m && (m.undecided || m.owed.length));
+
   // ----------------------------------------------------------- the party table
   /** The places on the body, and what goes in them. The engine says what fits, and why not. */
   const PLACES = [['armor', 'Armour', g => [g.armor]], ['shield', 'Shield', g => [g.shield]], ['weapon', 'Weapons', g => g.weapons], ['wondrous', 'Magic', g => g.wondrous], ['belt', 'Belt', g => g.belt]];
   const placeOf = o => (PLACES.some(([k]) => k === o.kind) ? o.kind : 'belt');
   /** Two pages about one person: what they take with them, and who they are. A choice to make opens the second. */
   function partyTable(key, page, place = 'party') {
-    asked = 'party'; let at = key ?? C.playing, spend = null, shop = null, slot = null, tab = page ?? (C.roster.find(m => m.key === at)?.owed.some(o => o.kind === 'ability-increase') ? 'hero' : 'gear');
+    asked = 'party'; let at = key ?? C.playing, spend = null, shop = null, slot = null, picked = {}, all = {}, tab = page ?? (heroOwes(C.roster.find(m => m.key === at)) ? 'hero' : 'gear');
     const load = async () => { shop = await api('/api/shop/list').catch(() => shop); if (open?.key === place) open.draw(); };
     const turn = async on => { const party = on ? [...C.party, at] : C.party.filter(k => k !== at); if (took(await call('/api/party/set', { party }))) load(); };
     /** Put something on. With `off`, that comes off first, and goes back on if the new thing will not go. */
@@ -305,19 +302,21 @@
       if (id) { const on = await step(id); if (!on && off) { const back = await step(off); v = back ?? v; } else v = on; if (!on && !off) return; }
       slot = null; if (took(v)) load();
     };
+    const feats = NS.feats({ draw: () => open?.draw(), spend: async body => { if (!took(await call('/api/party/level-up', { key: at, ...body }))) return false; load(); return true; } });
     const book = m => window.Spellbook.open(m.key, { onError: showToast, onSaved: async () => took(await call('/api/campaign/state')) });
     sheet(place, 'Party', () => {
       const m = C.roster.find(x => x.key === at) ?? C.roster[0]; at = m.key; const increases = m.owed.filter(o => o.kind === 'ability-increase').length, spells = m.owed.filter(o => o.kind !== 'ability-increase');
       if (spend && (spend.key !== at || !increases)) spend = null; if (!spend && increases) spend = { key: at, put: {} };
       const left = spend ? 2 - Object.values(spend.put).reduce((t, n) => t + n, 0) : 0;
-      const owes = increases > 0;
       return [
-        h('div', { class: 'people', role: 'group', 'aria-label': 'Everybody' }, C.roster.map(x => h('button', { type: 'button', 'aria-pressed': String(x.key === at), class: x.inParty ? '' : 'bench', onclick: () => { at = x.key; spend = null; slot = null; open.draw(); } }, face(x), h('b', {}, first(x.name)), h('span', {}, x.inParty ? 'Going' : 'Staying'), x.owed.length ? h('em', { title: 'Has a choice to make' }, '↑') : null))),
+        h('div', { class: 'people', role: 'group', 'aria-label': 'Everybody' }, C.roster.map(x => h('button', { type: 'button', 'aria-pressed': String(x.key === at), class: x.inParty ? '' : 'bench', onclick: () => { at = x.key; spend = null; slot = null; open.draw(); } }, face(x), h('b', {}, first(x.name)), h('span', {}, x.inParty ? 'Going' : 'Staying'), owes(x) ? h('em', { title: 'Has a choice to make' }, '↑') : null))),
         h('div', {}, h('h3', {}, m.name), h('span', { class: 'fine' }, `${whoLine(m)} · AC ${m.ac} · ${m.hp} HP`)),
-        h('div', { class: 'row between' }, h('div', { class: 'row pills', role: 'group' }, [['gear', 'Loadout'], ['hero', owes ? 'Hero ↑' : 'Hero']].map(([k, name]) => btn(name, () => { tab = k; slot = null; open.draw(); }, { 'aria-pressed': String(k === tab) }))), m.inParty ? C.party.length > 1 && btn('Going', () => turn(false), { 'aria-pressed': 'true' }) : btn('Going', () => (C.party.length >= C.partySize ? showToast(`Only ${C.partySize} can go. Leave somebody here first.`) : turn(true)), { 'aria-pressed': 'false' })),
+        h('div', { class: 'row between' }, h('div', { class: 'row pills', role: 'group' }, [['gear', 'Loadout'], ['hero', heroOwes(m) ? 'Hero ↑' : 'Hero']].map(([k, name]) => btn(name, () => { tab = k; slot = null; open.draw(); }, { 'aria-pressed': String(k === tab) }))), m.inParty ? C.party.length > 1 && btn('Going', () => turn(false), { 'aria-pressed': 'true' }) : btn('Going', () => (C.party.length >= C.partySize ? showToast(`Only ${C.partySize} can go. Leave somebody here first.`) : turn(true)), { 'aria-pressed': 'false' })),
         m.fatigue ? h('div', { class: 'row' }, pips(m), h('span', { class: 'fine' }, `${tired(m)}. Marga can help.`)) : null,
         ...(tab === 'hero' ? [
-        increases ? h('div', { class: 'owed' }, h('b', {}, `Level ${m.level}${increases > 1 ? ` (${increases} times)` : ''}`), h('p', { class: 'fine' }, `Raise one ability by 2, or two by 1. ${left ? `${left} to place.` : ''}`), h('div', { class: 'row' }, ABILITIES.map(([k, name]) => btn(`${name} ${m.abilities[k]}${spend.put[k] ? ` + ${spend.put[k]}` : ''}`, () => { if (left) spend.put[k] = (spend.put[k] ?? 0) + 1; else if (spend.put[k]) delete spend.put[k]; open.draw(); }, { 'aria-pressed': String(Boolean(spend.put[k])), disabled: !spend.put[k] && (!left || m.abilities[k] >= 20) }))), h('div', { class: 'row' }, btn('Undo', () => { spend.put = {}; open.draw(); }, { disabled: left === 2 }), btn('Done', async () => { const put = spend.put; spend = null; if (!took(await call('/api/party/level-up', { key: at, increases: [put] }))) { spend = { key: at, put }; open.draw(); } }, { class: 'primary', disabled: left > 0 }))) : null,
+        increases ? h('div', { class: 'owed' }, h('b', {}, `Level ${m.level}${increases > 1 ? ` (${increases} times)` : ''}`), feats.choice(m, () => [h('p', { class: 'fine' }, `Raise one ability by 2, or two by 1. ${left ? `${left} to place.` : ''}`), h('div', { class: 'row' }, ABILITIES.map(([k, name]) => btn(`${name} ${m.abilities[k]}${spend.put[k] ? ` + ${spend.put[k]}` : ''}`, () => { if (left) spend.put[k] = (spend.put[k] ?? 0) + 1; else if (spend.put[k]) delete spend.put[k]; open.draw(); }, { 'aria-pressed': String(Boolean(spend.put[k])), disabled: !spend.put[k] && (!left || m.abilities[k] >= 20) }))), h('div', { class: 'row' }, btn('Undo', () => { spend.put = {}; open.draw(); }, { disabled: left === 2 }), btn('Done', async () => { const put = spend.put; spend = null; if (!took(await call('/api/party/level-up', { key: at, increases: [put] }))) { spend = { key: at, put }; open.draw(); } }, { class: 'primary', disabled: left > 0 }))])) : null,
+          ...m.picks.map(p => pickCard(m, p)),
+          ...feats.list(m),
           numbers(m), scores(m), btn('Full sheet', () => window.CharacterSheet.open(m.key)),
         ] : [
           h('div', { class: 'a-kit' }, PLACES.map(([kind, name, of]) => place(m, kind, name, of(m.gear).filter(Boolean)))),
@@ -325,6 +324,17 @@
         ]),
       ];
     }); load();
+
+    /** A question their class asks (D128): what stands, and while it is open, what else it could be. */
+    function pickCard(m, p) {
+      const id = `${m.key}/${p.kind}`, many = p.options.length > 14, now = picked[id] ?? p.now, same = p.now.length === now.length && p.now.every(k => now.includes(k)), due = p.chosen < p.count, told = p.options.filter(o => now.includes(o.key));
+      if (!p.open) return h('div', { class: 'row between' }, h('b', {}, p.name), h('span', { class: 'fine' }, told.map(o => o.name).join(', ')));
+      const flip = k => { picked[id] = now.includes(k) ? (p.count > 1 ? now.filter(x => x !== k) : now) : [...now, k].slice(-p.count); open.draw(); };
+      return h('div', { class: due ? 'owed' : 'owed settled' }, h('b', {}, p.name), due || !p.note ? null : h('span', { class: 'fine' }, p.note),
+        h('div', { class: 'row pills', role: 'group', 'aria-label': p.name }, (!many || all[id] ? p.options : p.options.filter((o, i) => i < 4 || now.includes(o.key))).map(o => btn(o.name, () => flip(o.key), { 'aria-pressed': String(now.includes(o.key)) })), many && !all[id] ? btn('More', () => { all[id] = true; open.draw(); }) : null),
+        told.filter(o => o.does).map(o => h('span', { class: 'fine' }, `${o.name}: ${o.does}.`)),
+        due || !same ? btn(now.length < p.count ? `Choose ${p.count - now.length} more` : due && same ? 'Keep' : 'Choose', async () => { if (took(await call('/api/party/choose', { key: m.key, kind: p.kind, answers: now }))) { delete picked[id]; load(); } }, { class: 'primary', disabled: now.length !== p.count }) : null);
+    }
 
     /** One place: what is in it, a way to add to it, and under it whatever was tapped. */
     function place(m, kind, name, has) {
@@ -350,7 +360,7 @@
       const levels = [...new Set(w.spells.map(s => s.level))].sort((a, b) => a - b); if (!levels.includes(level)) level = levels.at(-1);
       return [
         all.length > 1 ? h('div', { class: 'people', role: 'group', 'aria-label': 'Wizards' }, all.map(x => h('button', { type: 'button', 'aria-pressed': String(x.key === at), onclick: () => { at = x.key; open.draw(); } }, face(x), h('b', {}, first(x.name))))) : null,
-        h('div', { class: 'row between' }, h('div', {}, h('h3', {}, `${first(w.name)}'s book`), h('span', { class: 'fine' }, `${plural(w.written.length, 'spell')}${w.free ? `, ${w.free} more for free` : ''}`)), btn('Prepare spells', () => window.Spellbook.open(w.key, { onError: showToast, onSaved: async () => took(await call('/api/campaign/state')) }))),
+        h('div', { class: 'row between' }, h('div', {}, h('h3', {}, `${first(w.name)}'s book`), h('span', { class: 'fine' }, `${plural(w.written.length, 'spell')}${w.free ? `, ${w.free} more for free` : ''}${w.savant ? `, ${w.savant} Evocation free` : ''}`)), btn('Prepare spells', () => window.Spellbook.open(w.key, { onError: showToast, onSaved: async () => took(await call('/api/campaign/state')) }))),
         levels.length ? h('div', { class: 'row pills', role: 'group' }, levels.map(l => btn(`Level ${l}`, () => { level = l; told = null; open.draw(); }, { 'aria-pressed': String(l === level) }))) : h('p', { class: 'fine' }, 'Everything the library has is in the book.'),
         w.spells.filter(s => s.level === level).map(s => h('div', { class: 'card tall' }, h('div', { class: 'row' }, h('button', { type: 'button', class: 'a-tell grow', 'aria-expanded': String(told === s.name), onclick: () => { told = told === s.name ? null : s.name; open.draw(); } }, h('b', {}, s.name), h('span', { class: 'fine' }, [s.school, { action: null, 'bonus-action': 'Bonus action', reaction: 'Reaction' }[s.castingTime] ?? (s.castingTime === 'action' ? null : s.castingTime), s.range, s.concentration && 'Concentration'].filter(Boolean).join(' · '))), btn(s.price ? `${s.price} gold` : 'Copy, free', () => copy(w, s), { class: C.gold < s.price ? 'dim' : '', 'aria-label': `Copy ${s.name}, ${s.price ? `${s.price} gold` : 'free'}` })), told === s.name ? h('p', { class: 'fine' }, s.description) : null)),
       ];
@@ -363,7 +373,13 @@
     show('between', h('h1', {}, a.mission), C.story?.after && h('p', { class: 'lead' }, C.story.after), h('p', { class: 'fine' }, `Fight ${a.fight} of ${a.fights} is next.`),
       h('div', { class: 'cards' }, a.party.map(p => h('div', { class: `card${p.dead ? ' closed' : ''}` }, h('b', { class: 'grow' }, p.name), p.dead ? h('span', { class: 'wrong' }, 'Dead until the mission ends') : h('span', { class: 'hp' }, h('i', { style: `width:${Math.round(100 * p.hp / p.maxHp)}%` }), h('span', {}, `${p.hp} / ${p.maxHp}`))))),
       rested?.length ? h('div', { class: 'fine' }, rested.map(l => h('div', {}, l))) : null,
+      (a.recall ?? []).map(recallCard),
       h('div', { class: 'adv-foot' }, sure('Turn back', { ask: 'Turn back now? It counts as a failed mission: no pay, and no rest.', yes: 'Turn back', no: 'Keep going' }, async () => go(await call('/api/mission/abandon', {}))), btn(a.rested ? 'Already rested' : 'Take a short rest', async () => go(await call('/api/mission/rest', {})), { disabled: a.rested }), btn('Go on', async () => go(await call('/api/mission/next', {}), { fresh: true }), { class: 'primary', 'data-first': true })));
+  }
+  /** A wizard's Memorize Spell, at the rest between fights: one prepared spell for another in the book. */
+  function recallCard(r) {
+    const list = (names, what) => h('select', { 'aria-label': what }, names.map(n => h('option', { value: n }, n))), out = list(r.out, 'Forget'), into = list(r.into, 'Prepare');
+    return h('div', { class: 'card tall' }, h('b', {}, `${first(r.name)} can change one spell`), h('div', { class: 'row' }, out, h('span', {}, 'becomes'), into, btn('Change', async () => { const v = await call('/api/mission/recall', { key: r.key, out: out.value, into: into.value }); if (v) { showToast(`${into.value} instead of ${out.value}.`); go(v); } })));
   }
   function rewards(pick) {
     const r = C.rewards, won = r.outcome === 'cleared', wait = r.choose.length > 0 && !pick;

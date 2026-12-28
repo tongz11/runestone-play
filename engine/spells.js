@@ -5,12 +5,17 @@
 // The rest keep their text and are surfaced as unimplemented (D9) rather than
 // silently doing nothing.
                                     
-import { parseDice } from './dice.js?v=my4ofzn0';
-import { spell as lookupSpell, content } from './content.js?v=my4ofzn0';
-                                                                                                  
+import { parseDice } from './dice.js?v=my7rbcfw';
+import { spell as lookupSpell, content } from './content.js?v=my7rbcfw';
+import { bestType, damageLessOf, diceFor, effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, typeOf } from './effects.js?v=my7rbcfw';
+                                                                                                                 
                                                    
-import { charmOf, charmReady, numbersFor } from './magic.js?v=my4ofzn0';
-import { obscuresFromText } from './zones.js?v=my4ofzn0';
+import { charmOf, charmReady, insteadOf, numbersFor } from './magic.js?v=my7rbcfw';
+import { holds } from './traits.js?v=my7rbcfw';
+import { obscuresFromText } from './zones.js?v=my7rbcfw';
+import { lentTo, notYet } from './again.js?v=my7rbcfw';
+import { kinOf, marksOf, slotTrades } from './alters.js?v=my7rbcfw';
+                                           
 
                             
               
@@ -54,16 +59,123 @@ import { obscuresFromText } from './zones.js?v=my4ofzn0';
               
                                                                                             
                                                   
-                                                     
+                                                                           
                                        
                
                                    
                 
+                                                                      
+                                            
+                                                             
+                 
                                                            
                    
+                                                                    
+                
+                                                                                                                                            
+                                                            
+                                                                       
+               
+                                               
+              
+                                                          
+                
+                                                              
+                    
+                                                                                                          
+                     
+                
+                                                                                                                                    
+                                     
+                                                                                 
+                
+                                                                  
+               
+                                                                                     
+                           
+                                                                                                                         
+               
+                                                               
+                    
+                                                                                             
+                
+
+                                                                                             
+                                                                                                                
+               
+                
+                                                      
+                 
+                                                
+               
+                                                                                                                              
+              
+                 
+              
  
 
+/** What a spell and its later uses are known by, in the log and on whoever is under it. */
+export const castName = (s           )         => s.of ?? s.name;
+
+/** The spellcasting modifier a spell of theirs adds. Somebody with an item and no spellcasting has none. */
+export const castingMod = (c           , name        )         =>
+  charmOf(c, name)?.lent?.mod ?? charmOf(c, name)?.mod ?? (c.spellSaveDc != null ? c.spellSaveDc - 8 - c.proficiencyBonus : 0);
+
+/** The attack a spell with an attack roll makes. The odds, the computer's sums and the roll all use this. */
+export function spellProfile(s           , c           , dice              )                {
+  const range = s.melee ? null : rangeFor(s, c);
+  return {
+    name: castName(s), attackType: range && range > 5 ? 'ranged' : 'melee', toHit: numbersFor(c, s.name).toHit,
+    reach: 5, range, longRange: range, damage: dice, extra: [], magic: true,
+    ...(s.art || charmOf(c, s.name)?.only ? {} : { own: true          }), ...(s.altered?.seeks ? { seeks: s.altered.seeks } : {}),
+  };
+}
+
+/** The spell name Turn Undead's conditions carry, which is how they are known when somebody hits the turned. */
+export const TURNED = 'Turn Undead';
+/** Whether this creature is a kind the spell can touch. */
+export const touches = (s           , t           )          => !s.only || typeOf(t) === s.only;
+
 export const spellData = (name        )            => lookupSpell(name)             ;
+
+/** Why they cannot say it: inside magical silence. */
+export const mute = (c           , s           )          =>
+  Boolean(s.components?.verbal && !s.art && !charmOf(c, s.name)?.only && givesAny(c, 'silenced'));
+
+/** Why they are in no state to cast it (Rage), or null. What a class or an item does that is no spell is not barred. */
+export function tooWild(c           , s           )                {
+  const by = s.art ? undefined : c.boons?.find(b => b.gives?.noCasting);
+  // What they carry is part of the form, and does nothing until they are themselves again.
+  if (c.shape && !s.art) return `no spells as a ${c.shape.name}`;
+  if (c.shape && c.charms?.[s.name] && !c.charms[s.name].feature) return `not as a ${c.shape.name}`;
+  return by ? `no spells during ${by.spell}` : null;
+}
+
+/** The spell's range for this caster, where it grows with their level. */
+export function rangeFor(s           , c           )                {
+  if (s.altered) return s.range;
+  const range = (ruleOf(s.name)?.rangeAt ?? []).reduce((range, [level, to]) => ((c.level ?? 1) >= level ? to : range), s.range);
+  return range === null ? null : range + honedFor(s, c).farther;
+}
+
+/** What their own features do for this one spell of theirs: Agonizing, Repelling Blast and Eldritch Spear (`Trait.honed`). */
+export function honedFor(s           , c           )                                                  {
+  const out = { adds: 0, push: 0, farther: 0 };
+  if (s.art || s.of || !c.traits || charmOf(c, s.name)?.only) return out;
+  for (const t of c.traits) if (t.honed?.spell === s.name && holds(c, t)) {
+    if (t.honed.adds) out.adds += Math.max(0, c.mods[t.honed.adds]);
+    out.push = Math.max(out.push, t.honed.push ?? 0);
+    out.farther += (t.honed.farther ?? 0) * (c.level ?? 1);
+  }
+  return out;
+}
+
+/** How many attack rolls it makes, each with its own dice, or 0 for a spell that is not made of beams. */
+export function beamsOf(s           , castAt         , level = 1)         {
+  const b = ruleOf(s.name)?.beams;
+  if (!b) return 0;
+  return 'at' in b ? b.at.reduce((n, [from, to]) => (level >= from ? to : n), 1) : b.count + (b.perSlot ?? 0) * Math.max(0, (castAt ?? s.level) - s.level);
+}
 
 /**
  * What a cast spends, read from the bundle's own `castingTime` rather than
@@ -80,6 +192,44 @@ export function spellCost(s           )                                         
   if (s.castingTime === 'bonus-action') return 'bonus';
   return 'action';
 }
+
+/** The part of a turn under way that says what can still be paid. */
+                                                                                                                     
+
+/** Whether it is a spell of level 1 or higher being cast, and not a power, or something a spell already cast goes on doing. */
+export const leveled = (c           , s           )          => !s.art && s.level > 0 && !s.of && !movesOn(c, s.name);
+/** After a quickened spell there is no other with a level that turn. */
+export const tooFast = (c           , s           , turn        )                => (turn?.hastened && leveled(c, s) ? 'only cantrips after a quickened spell' : null);
+
+/**
+ * What a cast spends for this caster. A Thief works an item that takes an
+ * action with a Bonus Action, while there is one (D128); a spell cast by Divine
+ * Intervention takes the action, whatever it usually takes.
+ */
+export function costFor(c           , s           , turn        )                               {
+  const cost = spellCost(s), charm = charmOf(c, s.name);
+  if (givenTo(c, s)) return 'action';
+  // Fleet Step: right after another Bonus Action it takes none.
+  if (turn?.fleet && c.traits?.some(t => t.chains === s.name)) return 'free';
+  return cost === 'action' && c.features?.fast && charm?.only && !charm.feature && !turn?.bonusUsed ? 'bonus' : cost;
+}
+
+/**
+ * Why a slot cannot buy a use of a pool back just now (Font of Inspiration):
+ * nothing is missing from it, or there is no slot to give.
+ */
+export function rechargeProblem(c           , s           )                {
+  if (s.makes) return slotTrades(c, s).length ? null : s.from ? (charmOf(c, s.name)?.left === 0 ? 'used up until a long rest' : `no use of ${s.from} left`) : 'not enough points';
+  if (!s.recharges) return null;
+  const pool = Object.values(c.charms ?? {}).find(x => x.pool === s.recharges);
+  if (s.empty && pool?.left) return `${pool.left} of ${s.recharges} left`;
+  if (!pool || pool.left === null || pool.left >= pool.uses ) return `no use of ${s.recharges} is spent`;
+  return lowestSlotFor(c, 1) === null ? 'no spell slot left' : null;
+}
+
+/** Whether Divine Intervention, already called on, is what casts this. */
+export const givenTo = (c           , s           )          =>
+  Boolean(c.interceding) && !s.art && s.level >= 1 && s.level <= 5 && s.castingTime !== 'reaction' && s.classes.includes('Cleric');
 
 export const knows = (c           , name        )          =>
   [...(c.spells ?? []), ...(c.cantrips ?? [])].some(s => s.toLowerCase() === name.toLowerCase());
@@ -113,6 +263,8 @@ export function spendSlot(c           , level        )          {
 }
 
 export function restoreAllSlots(c           )       {
+  if (c.madeSlots) c.spellSlots = c.spellSlots .map((n, i) => n - (c.madeSlots [i] ?? 0));
+  delete c.madeSlots;
   c.slotsUsed = (c.spellSlots ?? []).map(() => 0);
 }
 
@@ -155,7 +307,8 @@ export function damageFor(s           , castAt        , casterLevel        )    
 
   if (s.level === 0) {
     const base = parseDice(notation);
-    const mult = cantripMultiplier(casterLevel);
+    // More beams, and not more dice in one.
+    const mult = ruleOf(s.name)?.beams ? 1 : cantripMultiplier(casterLevel);
     return [{
       count: base.count * mult, die: base.die, bonus: base.bonus,
       type: (s.damageTypes[0] ?? 'force')              ,
@@ -163,7 +316,7 @@ export function damageFor(s           , castAt        , casterLevel        )    
   }
 
   // Upcasting: the bundle lists the dice for each higher slot.
-  if (castAt > s.level) {
+  if (castAt > s.level && !ruleOf(s.name)?.sameDice) {
     const hit = s.upcast.find(u => u.at === `slot_level_${castAt}`);
     if (hit?.damage) notation = hit.damage;
   }
@@ -171,13 +324,44 @@ export function damageFor(s           , castAt        , casterLevel        )    
   return [{ count: d.count * darts, die: d.die, bonus: d.bonus * darts, type: (s.damageTypes[0] ?? 'force')               }];
 }
 
+/** The same for one caster: with what their class adds to one damage roll (D128), or to its own powers' dice. */
+export function damageOf(s           , castAt        , c           )               {
+  const charm = charmOf(c, s.name), lent = charm?.lent, times = charm?.times ?? 1, more = addedBy(s, c) + honedFor(s, c).adds + (s.addsMod ? castingMod(c, s.name) : 0);
+  const dice = damageFor(s, lent && s.level ? lent.castAt : castAt, c.level ?? 1).map(d => (lent?.type ? { ...d, type: lent.type } : d));
+  const again = s.altered?.rerolls, bursts = ruleOf(s.name)?.bursts ? castingMod(c, s.name) : 0;
+  return times === 1 && !more && !again && !bursts ? dice : dice.map((d, i) => ({ ...d, count: d.count * times, bonus: d.bonus + (i ? 0 : more), ...(again ? { rerolls: again } : {}), ...(bursts > 0 ? { bursts } : {}) }));
+}
+
+/** The dice of a spell whose type is picked as it is cast, for this target: the type that gets most out of them, their own (Elemental Affinity) before one no better. */
+export function typedFor(s           , c           , dice              , t           , first = true)               {
+  const types = ruleOf(s.name)?.chooses;
+  if (!types) return dice;
+  const kin = s.of || charmOf(c, s.name)?.only ? null : kinOf(c), best = bestType(types, t);
+  const own = kin && types.includes(kin.type) && bestType([kin.type, best], t) === kin.type;
+  return dice.map((d, i) => ({ ...d, type: own ? kin.type : best, bonus: d.bonus + (own && first && !i ? kin.plus : 0) }));
+}
+
+function addedBy(s           , c           )         {
+  const f = c.features, charm = charmOf(c, s.name);
+  if (s.of) return 0;
+  if (s.art) return charm?.feature && charm.mod === undefined && s.save && s.damage && !s.mends ? Math.max(0, c.mods.wis) : 0;   // Divine Spark
+  if (charm?.only) return 0;
+  // Not where it lies on the ground and burns turn after turn: it is for one damage roll.
+  const kin = kinOf(c);
+  if (kin && s.damageTypes.includes(kin.type) && !ruleOf(s.name)?.chooses && !ruleOf(s.name)?.zone) return kin.plus;
+  if (f?.empowers && s.school === 'Evocation' && s.classes.includes('Wizard')) return Math.max(0, c.mods.int);
+  return f?.fervent && s.level === 0 && s.classes.includes(c.identity?.class ?? '') ? Math.max(0, c.mods.wis) : 0;
+}
+
 /**
  * Open5e stores healing dice in the same `damage_roll` field as damage, so a
  * Cure Wounds looks identical to a damage spell until you read the text.
  */
 export function isHealing(s           )          {
+  if (s.heals === false) return false;
   const text = Array.isArray(s.description) ? s.description.join(' ') : String(s.description ?? '');
-  return /\bregains?\b[^.]*\bHit Points\b/i.test(text);
+  // Not Chill Touch's "it can't regain Hit Points".
+  return /(?<!(?:can't|cannot|can’t) )\bregains?\b[^.]*\bHit Points\b/i.test(text);
 }
 
 /** Healing dice plus the caster's spellcasting modifier, as the spells print it. */
@@ -187,8 +371,9 @@ export function healingFor(s           , castAt        , caster           )     
   const text = Array.isArray(s.description) ? s.description.join(' ') : String(s.description ?? '');
   const addsMod = /spellcasting ability modifier/i.test(text);
   // Somebody with no spellcasting of their own, healing with an item, adds nothing.
-  const mod = addsMod && caster.spellSaveDc != null ? caster.spellSaveDc - 8 - caster.proficiencyBonus : 0;
-  return [{ ...dice[0], bonus: dice[0].bonus + mod + (charmOf(caster, s.name)?.plus ?? 0) }];
+  const charm = charmOf(caster, s.name);
+  const mod = !addsMod ? 0 : charm?.mod ?? (caster.spellSaveDc != null ? caster.spellSaveDc - 8 - caster.proficiencyBonus : 0);
+  return [{ ...dice[0], ...(s.art && charm?.die ? { die: charm.die } : {}), count: dice[0].count * (charm?.times ?? 1), bonus: dice[0].bonus + mod + (charm?.plus ?? 0) }];
 }
 
 /**
@@ -202,18 +387,23 @@ export function healingFor(s           , castAt        , caster           )     
  * Bless (2 at slot level 2, not 4). The printed rule -- "you can target/affect
  * one additional creature for each spell slot level above N" -- is consistent
  * enough across the bundle (18 spells) to read directly instead, the same way
- * `boonFor` and `isHealing` read their own rules from the text.
+ * `boonFor` and `isHealing` read their own rules from the text. Hold Person says
+ * "Humanoid" there and means the same.
  */
-export function targetCountFor(s           , castAt         )         {
+export const gainsTargets = (s           )         => Number((s.higherLevel ?? '').match(/\b(?:target|affect) one additional (?:creature|humanoid) for each (?:spell )?slot level above (\d+)/i)?.[1] ?? 0);
+
+export function targetCountFor(s           , castAt         , caster            )         {
+  if (s.perMod) return caster ? Math.max(1, castingMod(caster, s.name)) : 1;
+  const beams = beamsOf(s, castAt, caster?.level);
+  if (beams) return beams;
   const text = Array.isArray(s.description) ? s.description.join(' ') : String(s.description ?? '');
   const m = text.match(/\bUp to (one|two|three|four|five|six|\d+) creatures\b/i);
   const words                         = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
-  const base = m ? (words[m[1].toLowerCase()] ?? Number(m[1]) ?? 1) : (s.targetCount ?? 1);
+  const base = effectOf(s.name)?.targets ?? (m ? (words[m[1].toLowerCase()] ?? Number(m[1]) ?? 1) : (s.targetCount ?? 1));
 
-  const higher = s.higherLevel ?? '';
-  const scale = higher.match(/\b(?:target|affect) one additional creature for each (?:spell )?slot level above (\d+)/i);
-  if (scale && castAt != null) {
-    const above = Number(scale[1]);
+  const from = gainsTargets(s);
+  if (from && castAt != null) {
+    const above = from - (s.altered?.raises ?? 0);
     if (castAt > above) return base + (castAt - above);
   }
   return base;
@@ -232,8 +422,10 @@ export function targetCountFor(s           , castAt         )         {
 export function needsTargetFor(s           , caster           )                                                 {
   const area = areaOf(s);
   if (area) return area.shape === 'emanation' ? 'self' : 'point';
+  const fx = effectOf(s.name);
+  if (fx) return fx.to === 'foe' ? 'creature' : fx.to === 'either' ? 'any' : fx.to;
   // Its range is Self, but what the player picks is the square to land on.
-  if (s.name === 'Misty Step') return 'point';
+  if (ruleOf(s.name)?.teleports || ruleOf(s.name)?.wall) return 'point';
   if (/^\s*self\b/i.test(s.rangeText ?? '')) return 'self';
   if (isHealing(s)) return 'ally';
   if (boonFor(s, caster)) return 'ally';
@@ -247,6 +439,8 @@ export function needsTargetFor(s           , caster           )                 
  * "misses" its own ally. Recognised from the printed text instead.
  */
 export function boonFor(s           , caster           )              {
+  // What effects.json describes is cast from there, whatever its words look like (D129).
+  if (ruleOf(s.name)) return null;
   const text = Array.isArray(s.description) ? s.description.join(' ') : String(s.description ?? '');
   if (isHealing(s)) return null;
 
@@ -291,7 +485,7 @@ export function boonFor(s           , caster           )              {
 
 /** Boon dice that apply to a kind of roll, for the resolution path. */
 export function boonDice(c           , kind                             )           {
-  return (c.boons ?? []).filter(b => b.appliesTo.includes(kind) && b.die).map(b => b.die );
+  return diceFor(c, kind);
 }
 
 /** Flat AC from boons, added on top of the printed armour class. */
@@ -299,8 +493,8 @@ export function boonAc(c           )         {
   return (c.boons ?? []).filter(b => b.appliesTo.includes('ac')).reduce((s, b) => s + (b.flat ?? 0), 0);
 }
 
-export function removeBoons(target           , spell        )       {
-  target.boons = (target.boons ?? []).filter(b => b.spell !== spell);
+export function removeBoons(target           , spell        , source         )       {
+  target.boons = (target.boons ?? []).filter(b => b.spell !== spell || (source !== undefined && b.source !== source));
 }
 
 /**
@@ -311,6 +505,8 @@ export function removeBoons(target           , spell        )       {
 const EMANATION = /\b(\d+)\s*-?\s*foot\s+Emanation\b/i;
 
 export function areaOf(s           )              {
+  const marked = ruleOf(s.moves ? castName(s) : s.name)?.zone?.area;
+  if (marked) return marked;
   if (!s.shape) {
     // The source records cones, cubes and lines but drops Emanation entirely,
     // so every aura spell arrives shapeless -- Spirit Guardians came through
@@ -343,15 +539,22 @@ export function saveEffectFor(
   if (s.sure) {
     return { ability: 'con', dc: 0, sure: true, damage: dealsItsOwnDamage(s) ? damageFor(s, castAt, caster.level ?? 1) : [], onSuccess: 'none', conditions: conditionsFromText(s), source: caster.id, spell: s.name };
   }
-  if (!s.save) return null;
+  // A spell that bursts after its attack asks the save of the burst, not of the target first.
+  if (!s.save || ruleOf(s.name)?.burst) return null;
+  // Sear Undead: whoever fails against Turn Undead burns as well, and stays turned.
+  const sear = s.name === TURNED && caster.features?.sears ? [{ count: Math.max(1, caster.mods.wis), die: 8, bonus: 0, type: 'radiant'               }] : [];
   return {
     ability: ABILITY_KEY[s.save.toLowerCase()] ?? 'dex',
     dc: numbersFor(caster, s.name).dc,
-    damage: dealsItsOwnDamage(s) ? damageFor(s, castAt, caster.level ?? 1) : [],
+    damage: dealsItsOwnDamage(s) ? damageOf(s, castAt, caster) : sear,
     onSuccess: halvesOnSuccess(s) ? 'half' : 'none',
     conditions: conditionsFromText(s),
     source: caster.id,
-    spell: s.name,
+    spell: castName(s),
+    sourceType: typeOf(caster),
+    less: damageLessOf(caster, false),
+    ...(ruleOf(s.name)?.eased ? { eased: true          } : {}),
+    ...marksOf(s),
   };
 }
 
@@ -404,6 +607,7 @@ function readsAsDamage(sentence        , re        )          {
 const verdicts = new Map                       ();
 
 export function spellDamageVerdict(s           )                {
+  if (s.deals) return { own: true };
   const cached = verdicts.get(s.name);
   if (cached) return cached;
 
@@ -472,7 +676,7 @@ export function halvesOnSuccess(s           )          {
  */
 export const SCRIPTED_SPELLS                      = new Set([
   'Shield', 'Counterspell',                       // reactions
-  'Misty Step', 'Fly',                            // movement
+  'Misty Step',                                   // movement
   'Shield of Faith', 'Aid',                       // buffs
   'Lesser Restoration', 'Revivify',               // repair
   'Light', 'Mage Hand', 'Prestidigitation',       // utility with no combat effect
@@ -489,14 +693,14 @@ export function pushOf(s           )                                            
 
 /** Whether casting it does anything in this build. The bundle's `auto` means a roll or damage; the rest is ours. */
 export const playable = (s           , c           )          =>
-  Boolean(s.auto || isScripted(s) || boonFor(s, c)?.leap || obscures(s));
+  Boolean(s.auto || isScripted(s) || ruleOf(s.name) || boonFor(s, c)?.leap || obscures(s));
 
 /** Leaves a cloud nobody sees through, on a patch of ground. */
-export const obscures = (s           )          => Boolean(areaOf(s)) && obscuresFromText(textOf(s));
+export const obscures = (s           )          => Boolean(areaOf(s)) && Boolean(ruleOf(s.name)?.zone?.obscures || obscuresFromText(textOf(s)));
 
 export function hasResolvableEffect(s           , caster           )          {
-  return isScripted(s)
-    || Boolean(pushOf(s) || s.swaps || s.surges || s.preserves || obscures(s))
+  return isScripted(s) || Boolean(ruleOf(s.name))
+    || Boolean(pushOf(s) || s.swaps || s.surges || s.acts || s.preserves || s.intercedes || s.recharges || s.makes || s.shapes || obscures(s))
     // A healing match is only resolvable when there is a die to roll. Beacon
     // of Hope reads as healing ("regains the maximum number of Hit Points
     // possible from any healing") but carries no damage/healing notation of
@@ -557,7 +761,9 @@ const SPARES = new RegExp(
  * whole party, Heal used to blind the person it healed.
  */
 export function conditionsFromText(s           )                                                     {
-  if (s.inflicts) return [{ name: s.inflicts.name, until: 'rounds', rounds: s.inflicts.rounds }];
+  // What stands on the board for it is only moved.
+  if (s.moves) return [];
+  if (s.inflicts) return [s.inflicts.name, s.inflicts.also].filter(n => n !== undefined).map(name => ({ name, until: 'rounds'         , rounds: s.inflicts .rounds }));
   // Open5e gives description as a string; the PHB parser gives an array.
   const text = Array.isArray(s.description) ? s.description.join(' ') : String(s.description ?? '');
   if (!s.save) return [];
@@ -606,20 +812,23 @@ export function conditionsFromText(s           )                                
                                                                                   
                         
                                                                              
-                                                                                                      
+                                                                                                                                                                                              
                                                                                     
                                                  
                                                                                     
                       
+                                                                        
+                   
                                                                          
                      
                   
  
 
 /** Everything this creature could cast right now, with why not when it cannot. */
-export function castable(c           )                  {
+export function castable(c           , turn        )                  {
   const out                  = [];
-  const names = [...(c.cantrips ?? []), ...(c.spells ?? [])];
+  // While a god is listening, every Cleric spell up to level 5 is there for the asking.
+  const names = [...new Set([...(c.cantrips ?? []), ...(c.spells ?? []), ...lentTo(c), ...(c.interceding ? content().spells.filter((s           ) => givenTo(c, s)).map((s           ) => s.name) : [])])];
 
   for (const name of names) {
     let s           ;
@@ -630,26 +839,33 @@ export function castable(c           )                  {
     // different question from a slot, and `castAt` is the spell's own level.
     const rationed = Boolean(c.spellUses) && name in c.spellUses ;
     // An item casts at the spell's own level, before any slot is touched (D102).
-    const charm = charmOf(c, s.name), byItem = charmReady(c, s.name);
-    const slot = c.spellUses || byItem || charm?.only ? null : lowestSlotFor(c, s.level);
-    const unavailable = c.spellUses
+    const charm = charmOf(c, s.name), byItem = charmReady(c, s.name), given = givenTo(c, s);
+    const slot = given || c.spellUses || byItem || charm?.only || movesOn(c, s.name) ? null : lowestSlotFor(c, s.level);
+    const moving = movesOn(c, s.name);
+    const unavailable = moving ? undefined : mute(c, s) ? 'no sound here (Silence)' : tooWild(c, s) ?? stateProblem(c, s.name) ?? rechargeProblem(c, s) ?? notYet(s, turn) ?? tooFast(c, s, turn) ?? (given || keepsUp(c, s.name) ? undefined : c.spellUses
       ? (rationed && c.spellUses [name] <= 0 ? 'no casts left today' : undefined)
       : byItem ? undefined
         : charm?.only ? charm.feature ? 'used up until a rest' : `${charm.item} is ${charm.usedUp ? 'used up' : 'spent until you are home again'}`
-          : (slot === null ? 'no spell slot left' : undefined);
+          : (slot === null ? 'no spell slot left' : undefined));
     const area = areaOf(s);
-    const cost = spellCost(s);
+    const cost = costFor(c, s, turn);
     const supported = hasResolvableEffect(s, c);
-    const castAt = c.spellUses ? s.level : (slot ?? s.level);
+    // Going back is only for somebody who is something else.
+    if (s.shapes === 'own' && !c.shape) continue;
+    // Of the borrowed ones, only what this build can carry out.
+    if (given && !(playable(s, c) && supported)) continue;
+    const trade = s.bySlot || s.makes ? slotTrades(c, s) : [];
+    const castAt = trade.length ? trade[s.makes ? trade.length - 1 : 0].level : c.spellUses ? s.level : (slot ?? s.level);
     out.push({
       name: s.name,
       level: s.level,
       school: s.school,
       castAt,
-      ...(charm ? { item: { name: charm.item, left: charm.left, uses: charm.uses, only: charm.only, ...(charm.feature ? { feature: true } : {}) } } : {}),
+      ...(charm ? { item: { name: charm.item, left: charm.left, uses: charm.uses, only: charm.only, ...(charm.feature ? { feature: true } : {}), ...(charm.pool ? { pool: charm.pool } : {}), ...(charm.lent ? { lent: true          } : {}), ...(insteadOf(c, charm) ? { pays: `${charm.instead .cost} ${charm.instead .pool}` } : {}) } } : {}),
+      ...(moving ? { moving: true } : {}),
       auto: s.auto,
       concentration: s.concentration,
-      range: s.range,
+      range: rangeFor(s, c),
       rangeText: s.rangeText,
       cost,
       castingTime: s.castingTime,
@@ -673,7 +889,7 @@ export function castable(c           )                  {
       // At the *currently offered* slot; the UI re-asks (`/api/spell-preview`
       // carries no count today, so the aim card reads this field) whenever the
       // player picks a different slot, the same way the odds are re-fetched.
-      targetCount: targetCountFor(s, castAt),
+      targetCount: targetCountFor(s, castAt, c),
       // A reaction is cast by the engine itself, when it matters (D54), and is
       // never offered from the list -- checked before "not implemented" so a
       // reaction the engine cannot yet resolve still reads as a reaction first.
@@ -693,7 +909,7 @@ export function castable(c           )                  {
 // ------------------------------------------------------------ concentration
 
 /** DC 10, or half the damage taken, whichever is higher (§8.5). */
-export const concentrationDc = (damage        )         => Math.max(10, Math.floor(damage / 2));
+export const concentrationDc = (damage        )         => Math.min(30, Math.max(10, Math.floor(damage / 2)));
 
 export function breakConcentration(c           )                {
   const was = c.concentration?.spell ?? null;

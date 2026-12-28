@@ -1,15 +1,17 @@
 // Things that go off when they break: powder barrels (D101). One place decides who is caught, so that a barrel
 // broken by a sword, by a fireball or by the barrel beside it does the same thing.
-import { bodySees, canStopAt, groundDistance, groundLevel, idx, letDown, occupancyOf, occupiedCells, terrainAt } from '../grid.js?v=my4ofzn0';
+import { bodySees, canStopAt, groundDistance, groundLevel, idx, letDown, occupancyOf, occupiedCells, terrainAt } from '../grid.js?v=my7rbcfw';
                                                   
-import { resolveSaveEffect } from '../saves.js?v=my4ofzn0';
+import { resolveSaveEffect } from '../saves.js?v=my7rbcfw';
                                              
                                                       
-import { newZoneId, NO_TRIGGER } from '../zones.js?v=my4ofzn0';
-import { rollDamage } from '../dice.js?v=my4ofzn0';
+import { newZoneId, NO_TRIGGER } from '../zones.js?v=my7rbcfw';
+import { rollDamage } from '../dice.js?v=my7rbcfw';
                                               
-import { byId, checkConcentration, fallFrom, legendaryRescue, living, markDown, say, shelterFrom } from './shared.js?v=my4ofzn0';
+import { byId, checkConcentration, fallFrom, legendaryRescue, living, markDown, objectAsCombatant, say, shelterFrom } from './shared.js?v=my7rbcfw';
                                                  
+import { breakPanel, panelOf, walled } from './walls.js?v=my7rbcfw';
+import { damageMultiplier } from '../attack.js?v=my7rbcfw';
 
 /** Whether something standing at `at` is inside `obj`'s blast. A wall in between shelters it, and so does being up on a ledge when it is something falling. */
 export function inBlast(m           , obj                 , at                                           , objects                    = [])          {
@@ -22,6 +24,7 @@ export function inBlast(m           , obj                 , at                  
 
 /** Break an object. If it goes off, everyone near saves, and whatever else it breaks goes off after it. */
 export function breakObject(e           , c           , first                 )       {
+  if (first.wall) { breakPanel(e, c, first); return; }
   const queue = [first];
   while (queue.length) {
     const obj = queue.shift() ;
@@ -64,7 +67,8 @@ function bringDown(e           , c           , obj                 )       {
   const falling = heldUp({ map: before, combatants: e.combatants }, { ...obj, broken: false });
   // The other end of the same bridge has nothing left to hold.
   for (const o of e.objects) if (o.holds && o.holds.cells.join() === cells.join()) { o.broken = true; if (o.hp != null) o.hp = 0; }
-  e.map = letDown(before, cells, to);
+  for (const o of e.objects) if (o.wall && on.has(idx(before, o.position.x, o.position.y))) o.wall.over = '.';
+  e.map = walled(letDown(before, cells, to), e.objects);
   for (const t of e.combatants) {
     if (!t.position || t.band > 0 || !occupiedCells(before, t.position, t.footprint).some(i => on.has(i))) continue;
     if (falling.includes(t)) { fallFrom(e, t, (groundLevel(before, t.position, t.footprint) - to) * 5); continue; }
@@ -122,24 +126,28 @@ export const lights = (dice              )          => dice.some(d => d.type ===
 
 /** Whether damage of this kind can ever set a thing off or bring it down. Loose straw only burns. */
 export const willBreak = (o                 , dice              )          =>
-  lights(dice) || (o.hp != null && dice.some(d => BREAKS.has(d.type)));
+  (!o.wall && lights(dice)) || (o.hp != null && dice.some(d => BREAKS.has(d.type) && !o.wall?.immune?.includes(d.type)));
 
 /** Take `dealt` off a thing. True when that is the end of it. */
-export function strikeThing(o                 , dealt        , burning         )          {
-  if (burning) return true;
+export function strikeThing(e           , o                 , dealt        , burning         )          {
+  if (burning && !o.wall) return true;
   if (o.hp == null) return false;
   o.hp = Math.max(0, o.hp - dealt);
+  if (o.wall) for (const x of panelOf(e, o)) x.hp = o.hp;
   return o.hp <= 0;
 }
 
 /** An area that does damage does it to whatever stands in it that could go off or come down (D120). */
 export function batterObjects(e           , c           , cells          , dice              )       {
   if (!e.objects.length || !dice.length) return;
-  const hit = new Set(cells);
-  for (const o of e.objects) {
-    if (o.broken || !(o.blast || o.holds) || !willBreak(o, dice) || !occupiedCells(e.map, o.position, o.footprint).some(i => hit.has(i))) continue;
-    const burning = lights(dice), dealt = burning ? 0 : dice.filter(d => BREAKS.has(d.type)).reduce((n, d) => n + rollDamage(e.rng, d).total, 0);
-    if (strikeThing(o, dealt, burning)) breakObject(e, c, o);
+  const hit = new Set(cells), panels = new Set        ();
+  for (const o of [...e.objects]) {
+    if (o.broken || !(o.blast || o.holds || o.wall) || !willBreak(o, dice) || !occupiedCells(e.map, o.position, o.footprint).some(i => hit.has(i))) continue;
+    // One panel is hit once, however much of it stands in the blast.
+    if (o.wall && (panels.has(o.wall.part) || !panels.add(o.wall.part))) continue;
+    const times = (d            )         => (o.wall ? damageMultiplier(d.type, objectAsCombatant(o).defenses) : 1);
+    const burning = !o.wall && lights(dice), dealt = burning ? 0 : dice.filter(d => BREAKS.has(d.type)).reduce((n, d) => n + Math.floor(rollDamage(e.rng, d).total * times(d)), 0);
+    if (strikeThing(e, o, dealt, burning)) breakObject(e, c, o);
     else say(e, c, 'note', `  The ${o.name} takes ${dealt}: ${o.hp}/${o.maxHp}.`, { detail: { object: o.id, damage: dealt } });
   }
 }

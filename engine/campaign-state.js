@@ -9,23 +9,28 @@
 // The campaign owns the characters and a run borrows them. `active.run` stays as
 // it was when the fight began until `finishFight` brings the results home, so
 // the fight can be saved, reloaded or thrown away without the campaign noticing.
-import { Rng } from './rng.js?v=my4ofzn0';
-import { baseClass, campaignContent, catalogued, characterOptions, mission, ware } from './content.js?v=my4ofzn0';
+import { Rng } from './rng.js?v=my7rbcfw';
+import { featuresFor } from './packs.js?v=my7rbcfw';
+import { baseClass, campaignContent, catalogued, content, characterOptions, mission, packsHere, usePacks, ware } from './content.js?v=my7rbcfw';
                                                                  
-import { abilityMod, deriveCharacter } from './character.js?v=my4ofzn0';
-import { MAX_LEVEL } from './build.js?v=my4ofzn0';
-import { newBook, PAGES_A_LEVEL, spellbookFor, unwritten } from './spellbook.js?v=my4ofzn0';
+import { abilityMod, deriveCharacter } from './character.js?v=my7rbcfw';
+import { MAX_LEVEL } from './build.js?v=my7rbcfw';
+import { newBook, PAGES_A_LEVEL, spellbookFor, unwritten } from './spellbook.js?v=my7rbcfw';
                                                      
+import { classRow, hireClasses, savantOf } from './classes.js?v=my7rbcfw';
+import { featuresOf } from './features.js?v=my7rbcfw';
+import { knowsMore } from './newcomers.js?v=my7rbcfw';
+import { featCalled, withOrigin } from './feats.js?v=my7rbcfw';
 import {
   beginEncounter, deserializeRun, finishEncounter, partyAlive, serializeRun, shortRest, startRun,
-} from './campaign.js?v=my4ofzn0';
+} from './campaign.js?v=my7rbcfw';
                                          
                                                            
-import { deserializeEncounter, serializeEncounter } from './encounter.js?v=my4ofzn0';
+import { deserializeEncounter, serializeEncounter } from './encounter.js?v=my7rbcfw';
                                                 
-import { armorProblems, hasProperty, weaponProblems } from './proficiency.js?v=my4ofzn0';
-import { ATTUNED, BELT, PLACES, riderOf } from './magic.js?v=my4ofzn0';
-import { RARITIES, usedUp } from './campaign-content.js?v=my4ofzn0';
+import { armorProblems, hasProperty, weaponProblems } from './proficiency.js?v=my7rbcfw';
+import { ATTUNED, BELT, PLACES, riderOf } from './magic.js?v=my7rbcfw';
+import { RARITIES, usedUp } from './campaign-content.js?v=my7rbcfw';
                                                         
 
 /**
@@ -76,6 +81,8 @@ export const FATIGUE = { death: 2, defeat: 1, fades: 1, gone: 6 }         ;
                     
                                                                      
                   
+                                                                
+                      
  
 
 /** How a mission ended, until the player has seen it. A failure is one of these too, and pays nothing. */
@@ -96,6 +103,13 @@ export const FATIGUE = { death: 2, defeat: 1, fades: 1, gone: 6 }         ;
                            
                                                 
                
+                                                                                                                                   
+                     
+                   
+                                                                
+                     
+                                                                                                                 
+                                          
                    
                                                                                               
                 
@@ -126,6 +140,20 @@ export const yes = (campaign          )                                   => ({ 
 export const AWAY = 'the party is out on a mission';
 
 // ----------------------------------------------------------------- looking
+
+/** The keys of the packs a campaign is played with. */
+export const packsOf = (c                 )           => (c?.packs ?? []).map(p => p.key);
+/** And those of them this device does not have, by name. */
+export const packsGone = (c          )           => (c.packs ?? []).filter(p => !packsHere().some(x => x.key === p.key)).map(p => p.name);
+
+/** What somebody has that no pack in use knows of. It gives nothing until the pack is back, and stays on their sheet. */
+export function missingFrom(m                     )           {
+  const own = Object.values     (characterOptions().classes).find(x => x.name === m.def.class)?.subclasses ?? [];
+  return [
+    ...(m.def.subclass && !own.some((s     ) => s.name === m.def.subclass) ? [m.def.subclass] : []),
+    ...(m.def.feats ?? []).filter(t => !featCalled(t.feat)).map(t => t.feat),
+  ];
+}
 
 export function member(c          , key        )         {
   const found = c.roster.find(m => m.def.key === key);
@@ -229,10 +257,12 @@ function addItems(c          , key        , qty        )           {
 export function enlist(c          , sheet                               )          {
   const { level: _l, armor, armorBonus: _a, shield, shieldBonus: _s, weapons, masteries: _m, worn: _w, look, ...def } = sheet;
   if (c.roster.some(m => m.def.key === def.key)) throw new Error(`${JSON.stringify(def.key)} is already on the roster`);
+  // With the feat their background teaches (feats.ts).
+  const { armor: _1, shield: _2, weapons: _3, ...taught } = withOrigin({ ...def, level: c.level, armor, shield, weapons });
   let next           = {
     ...c,
     met: [...c.met, def.key],
-    roster: [...c.roster, { def: withBook({ ...def, level: c.level }), look, fatigue: 0, owed: [], gear: { armor: null, shield: null, weapons: [], wondrous: [], belt: [] } }],
+    roster: [...c.roster, { def: withBook(taught                                 ), look, fatigue: 0, owed: [], gear: { armor: null, shield: null, weapons: [], wondrous: [], belt: [] } }],
   };
   for (const base of [armor, shield ? 'srd-2024_shield' : null, ...weapons.map(w => w.key)]) {
     if (!base) continue;
@@ -262,6 +292,9 @@ export function emptyCampaign(seed        )           {
     itemCount: 0,
     missions: {},
     sorties: 0,
+    newcomers: 0,
+    classes: hireClasses(),
+    packs: (content().packs ?? []).map(({ key, name }) => ({ key, name })),
     active: null,
     rewards: null,
   };
@@ -321,7 +354,11 @@ export const withMember = (c          , key        , change                     
 
 /** Why somebody cannot use a weapon, armour or shield, counting what else they wear. */
 const unfit = (def           , abilities               , w      )           =>
-  (!w.base ? [] : (w.kind === 'weapon' ? weaponProblems : armorProblems)({ ...def, abilities }, w.base));
+  (!w.base ? [] : (w.kind === 'weapon' ? weaponProblems : armorProblems)({ ...def, abilities, ...(w.kind === 'weapon' && bondsWith(def, w.base) ? { training: [...def.training ?? [], 'martial'] } : {}) }, w.base));
+
+/** A pact makes them trained with the weapon it is made with, any melee weapon there is (Pact of the Blade). */
+const bondsWith = (def           , base        )          => !hasProperty(base, 'Ammunition')
+  && featuresFor(content().packs ?? [], def.class, def.subclass, 20, { options: def.picks?.options ?? {} }                                     ).some(f => f.sheet?.bond);
 
 /** Why an item cannot be worn along with everything else they have on. `leaving` is what it takes the place of. */
 function magicProblems(c          , m        , w      , leaving               )           {
@@ -435,8 +472,8 @@ export function missionProblems(c          , missionKey        )           {
   if (!c.party.length) out.push('the party is empty');
   for (const key of c.party) {
     const { def, gear } = member(c, key);
-    // The engine has no unarmed strike, so they would stand there.
-    if (!gear.weapons.length && !def.spellcasting?.cantrips.length) out.push(`${def.name} has nothing to fight with`);
+    // Only somebody trained in it has an Unarmed Strike; anybody else would stand there.
+    if (!gear.weapons.length && !def.spellcasting?.cantrips.length && !featuresOf(def.class, def.subclass, def.level).does.some(w => w.power.unarmed)) out.push(`${def.name} has nothing to fight with`);
   }
   return out;
 }
@@ -456,7 +493,9 @@ export function startMission(c          , missionKey        )          {
     }),
     fatigue: Object.fromEntries(party.filter(m => m.fatigue).map(m => [m.def.key, m.fatigue])),
   });
-  return yes({ ...c, sorties: c.sorties + 1, active: { missionKey, run, fighting: false, rested: false } });
+  // Setting out is what fixes the spells of somebody who only changes one a level.
+  const roster = c.roster.map(m => (c.party.includes(m.def.key) && !m.def.spellcasting?.was ? { ...m, def: settled(m.def) } : m));
+  return yes({ ...c, roster, sorties: c.sorties + 1, active: { missionKey, run, fighting: false, rested: false } });
 }
 
 const onMission = (c          )                => {
@@ -493,7 +532,7 @@ export function finishFight(c          , fight           )          {
   let run = structuredClone(a.run);
   finishEncounter(run, fight);
   run = structuredClone(run);                 // and nothing of the fight's is shared
-  if (!run.finished) return yes({ ...c, active: { ...a, run, fighting: false, rested: false } });
+  if (!run.finished) return yes({ ...c, active: { ...a, run, fighting: false, rested: false, recalled: [] } });
   return yes(comeHome(c, a.missionKey, run, fight.winner === 'party' ? 'cleared' : 'defeat'));
 }
 
@@ -506,7 +545,7 @@ export function abandonMission(c          )          {
 
 function checkSameFight(run     , fight           )       {
   const sent = partyAlive(run).map(x => x.sourceKey).sort().join();
-  const there = fight.combatants.filter(x => x.side === 'party').map(x => x.sourceKey).sort().join();
+  const there = fight.combatants.filter(x => (x.own ?? x.side) === 'party').map(x => x.sourceKey).sort().join();
   if (sent !== there || fight.map.key !== run.plans[run.index].mapKey) throw new Error('that is not the fight this mission is in');
 }
 
@@ -580,15 +619,13 @@ export function claimRewards(c          , pick         )          {
 
 // ------------------------------------------------------------------ levels
 
-/** The SRD's Rogue table has an increase at 10 as well; the bundle's class data leaves it out (D27). */
-const MISSING_INCREASES                           = { Rogue: [10] };
-
 /** The choices reaching this level gives a class. */
 export function choicesAt(className        , level        )               {
   const features        = baseClass(className).featuresByLevel?.[level] ?? [];
   const casting = Object.values     (characterOptions().classes).find(x => x.name === className)?.spellcasting;
   const more = (table                                    )         => (table?.[level] ?? 0) - (table?.[level - 1] ?? 0);
-  const increase = features.some(f => f.name === 'Ability Score Improvement') || MISSING_INCREASES[className]?.includes(level);
+  // The pack adds the ones the bundle's class table leaves out, like a Rogue's at 10 (D27).
+  const increase = features.some(f => f.name === 'Ability Score Improvement') || classRow(className)?.increases?.includes(level);
   const all               = [
     { level, kind: 'ability-increase', count: increase ? 1 : 0 },
     { level, kind: 'cantrip', count: more(casting?.cantripsByLevel) },
@@ -600,7 +637,7 @@ export function choicesAt(className        , level        )               {
 /** Their choices, with the spells the subclass always has prepared by the campaign's level. Those are nobody's choice. */
 function withGranted(c          , m        )            {
   if (!m.def.spellcasting) return m.def;
-  const granted = spellbookFor(fieldMember(c, m)).spells.filter(s => s.alwaysPrepared).map(s => s.name);
+  const granted = spellbookFor(fieldMember(c, m)).spells.filter(s => s.alwaysPrepared && !s.discovered).map(s => s.name);
   const { prepared } = m.def.spellcasting;
   return { ...m.def, spellcasting: { ...m.def.spellcasting, prepared: [...new Set([...prepared, ...granted])] } };
 }
@@ -609,15 +646,33 @@ function withGranted(c          , m        )            {
 const morePages = (def           )            => (def.spellcasting?.book
   ? { ...def, spellcasting: { ...def.spellcasting, free: (def.spellcasting.free ?? 0) + PAGES_A_LEVEL } } : def);
 
+/**
+ * The lists as they stand, for a class that may only replace one spell with each
+ * level (spellbook.ts). Nobody else's choices are remembered.
+ */
+function settled(def           )            {
+  const s = def.spellcasting;
+  if (!s || classRow(def.class)?.changes !== 'level') return def;
+  return { ...def, spellcasting: { ...s, was: { cantrips: [...s.cantrips], prepared: [...s.prepared], ...(s.found ? { found: [...s.found] } : {}) } } };
+}
+
 /** A wizard who joins brings a spellbook. */
 function withBook(def                                )            {
   const { level, ...rest } = def, book = level && !def.spellcasting?.book && newBook(def                );
   return book ? { ...rest, spellcasting: { ...rest.spellcasting , ...book } } : rest;
 }
 
+/** An Evoker's Evocation Savant: two Evocation spells for the book at level 3, and one with each new level of slot, free (D128). */
+export function savantFree(c          , m        )         {
+  if (!savantOf({ ...m.def, level: c.level })) return 0;
+  return Math.max(0, 1 + Math.min(9, Math.floor((c.level - 1) / 2)) - (m.def.spellcasting?.savant ?? 0));
+}
+const bySavant = (c          , m        , s                    )          =>
+  savantFree(c, m) > 0 && s.school.toLowerCase() === savantOf({ ...m.def, level: c.level }) .toLowerCase();
+
 /** What a spell costs a wizard to copy: nothing while they have a level's free ones to choose. */
-export function copyPrice(m        , level        )         {
-  return m.def.spellcasting?.free ? 0 : campaignContent().settings.copyPrice * level;
+export function copyPrice(c          , m        , s                                   )         {
+  return m.def.spellcasting?.free || bySavant(c, m, s) ? 0 : campaignContent().settings.copyPrice * s.level;
 }
 
 /** What the library has for one wizard. */
@@ -631,10 +686,10 @@ export function copySpell(c          , key        , name        )          {
   if (casting.book.includes(name)) return no(`${name} is in ${m.def.name}'s book already`);
   const found = libraryFor(c, key).find(s => s.name === name);
   if (!found) return no(`the library has no ${name} that ${m.def.name} could cast`);
-  const cost = copyPrice(m, found.level);
+  const cost = copyPrice(c, m, found), savant = bySavant(c, m, found);
   if (c.gold < cost) return no(`that costs ${cost} gold, and there is ${c.gold}`);
   return yes(withMember({ ...c, gold: c.gold - cost }, key, x => ({
-    ...x, def: { ...x.def, spellcasting: { ...x.def.spellcasting , book: [...casting.book , name], free: Math.max(0, (casting.free ?? 0) - 1) } },
+    ...x, def: { ...x.def, spellcasting: { ...x.def.spellcasting , book: [...casting.book , name], ...(savant ? { savant: (casting.savant ?? 0) + 1 } : { free: Math.max(0, (casting.free ?? 0) - 1) }) } },
   })));
 }
 
@@ -643,7 +698,14 @@ function gainLevel(c          )           {
   const level = Math.min(MAX_LEVEL, c.level + 1);
   if (level === c.level) return c;
   const up = { ...c, level };
-  return { ...up, roster: c.roster.map(m => ({ ...m, def: morePages(withGranted(up, m)), owed: [...m.owed, ...choicesAt(m.def.class, level)] })) };
+  return {
+    ...up,
+    roster: c.roster.map(m => {
+      const def = morePages(withGranted(up, m));
+      // A new level is a new swap, for whoever has set out before.
+      return { ...m, def: def.spellcasting?.was ? settled(def) : def, owed: [...m.owed, ...choicesAt(m.def.class, level)] };
+    }),
+  };
 }
 
 // ------------------------------------------------------------- persistence
@@ -676,6 +738,9 @@ export function deserializeCampaign(json        )                               
   if (raw.schemaVersion !== CAMPAIGN_SCHEMA_VERSION) {
     throw new Error(`campaign schemaVersion ${raw.schemaVersion} is not supported (this build reads ${CAMPAIGN_SCHEMA_VERSION})`);
   }
+  usePacks(Array.isArray(raw.packs) ? raw.packs.map((p     ) => p?.key) : []);
+  // Who is at the bar is worked out, not stored: a save from before there were more classes keeps its strangers until the next mission.
+  knowsMore(raw);
   const campaign           = {
     ...raw, active: raw.active && { ...raw.active, run: deserializeRun(JSON.stringify(raw.active.run)) },
   };
