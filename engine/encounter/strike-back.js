@@ -1,26 +1,26 @@
 // A Reaction to being hurt (D129): Retaliation. Whatever deals damage tells `answerHurt`
 // who did it, and somebody with a `hurt` reaction and their attacker close by may strike.
 // Below: what one attack leads to in the same turn, a further one or a guard.
-import { previewAttack } from '../attack.js?v=my7rbcfw';
+import { previewAttack } from '../attack.js?v=my825u0j';
                                                             
                                                  
-import { strike } from './attacks.js?v=my7rbcfw';
-import { spreadHarm } from './marks.js?v=my7rbcfw';
-import { purse, reaches, takes } from './reacts.js?v=my7rbcfw';
-import { living, say, shelterFrom, tellAgain } from './shared.js?v=my7rbcfw';
-import { poolOf } from './strikes.js?v=my7rbcfw';
-import { hurt } from './sure.js?v=my7rbcfw';
-import { attackOptions, canReachInMelee, inRange, smokeBetween } from './targeting.js?v=my7rbcfw';
-import { bodySees, creatureDistance, sightCell } from '../grid.js?v=my7rbcfw';
+import { strike } from './attacks.js?v=my825u0j';
+import { spreadHarm } from './marks.js?v=my825u0j';
+import { purse, reaches, takes } from './reacts.js?v=my825u0j';
+import { living, say, shelterFrom, tellAgain } from './shared.js?v=my825u0j';
+import { poolOf } from './strikes.js?v=my825u0j';
+import { hurt } from './sure.js?v=my825u0j';
+import { attackOptions, canReachInMelee, inRange, smokeBetween } from './targeting.js?v=my825u0j';
+import { bodySees, creatureDistance, sightCell } from '../grid.js?v=my825u0j';
                                        
-import { charmOf, charmReady, spendCharm } from '../magic.js?v=my7rbcfw';
-import { previewSaveEffect, rollSave, saveFailChance } from '../saves.js?v=my7rbcfw';
-import * as C from '../conditions.js?v=my7rbcfw';
-import { givesAny, ruleOf } from '../effects.js?v=my7rbcfw';
-import { showSelf } from './effects.js?v=my7rbcfw';
-import { lowestSlotFor, mute, saveEffectFor, spellData, spendSlot, tooWild } from '../spells.js?v=my7rbcfw';
-import { creatureTargetProblem, saveAndSay } from './spellcasting.js?v=my7rbcfw';
-import { holds } from '../traits.js?v=my7rbcfw';
+import { charmOf, charmReady, spendCharm } from '../magic.js?v=my825u0j';
+import { previewSaveEffect, rollSave, saveFailChance } from '../saves.js?v=my825u0j';
+import * as C from '../conditions.js?v=my825u0j';
+import { givesAny, ruleOf } from '../effects.js?v=my825u0j';
+import { showSelf } from './effects.js?v=my825u0j';
+import { lowestSlotFor, mute, saveEffectFor, spellData, spendSlot, tooWild } from '../spells.js?v=my825u0j';
+import { creatureTargetProblem, saveAndSay } from './spellcasting.js?v=my825u0j';
+import { holds, under } from '../traits.js?v=my825u0j';
 
 /** Their best melee attack on this one from where they stand. */
 function bestBlow(e           , c           , t           )                                              {
@@ -83,12 +83,19 @@ export function answerHurt(e           , c           , dealer                   
   if (dealer && taken > 0) showSelf(e, dealer);
   if (e.caught?.by === c.id) throwOn(e, c, dealer);
   if (dealer && taken > 0 && rebuke(e, c, dealer, taken)) return;
-  if (!c.reacts || taken <= 0 || c.hp <= 0 || !dealer || dealer.side === c.side || dealer.hp <= 0) return;
+  if (taken > 0) hitBack(e, c, dealer, 'hurt', `deals ${taken} damage to`);
+}
+
+/** An attack that missed them can be answered as well (D133). */
+export const answerMiss = (e           , c           , dealer           )       => hitBack(e, c, dealer, 'dodged', 'misses');
+
+function hitBack(e           , c           , dealer                       , when                   , what        )       {
+  if (!c.reacts || c.hp <= 0 || !dealer || dealer.side === c.side || dealer.hp <= 0) return;
   for (const r of c.reacts) {
-    if (r.when !== 'hurt' || !r.does.strike || !reaches(e, c, dealer, r)) continue;
+    if (r.when !== when || !r.does.strike || !(r.while ?? []).every(name => under(c, name)) || !reaches(e, c, dealer, r)) continue;
     const cost = purse(e, c, r), blow = cost && bestBlow(e, c, dealer);
     if (!cost || !blow) continue;
-    if (!takes(e, c, r.name, true, `${dealer.name} deals ${taken} damage to ${c.name}`,
+    if (!takes(e, c, r.name, true, `${dealer.name} ${what} ${c.name}`,
       `${r.name}: ${blow.p.name ?? 'strike'}, ${Math.round(blow.chance * 100)}% (${cost.left})`, 'Strike back', dealer)) return;
     cost.pay();
     say(e, c, 'note', `${c.name} strikes back (${r.name}).`, { detail: { target: dealer.id, react: true } });

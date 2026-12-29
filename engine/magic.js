@@ -44,6 +44,9 @@ export const PLACES = { head: 1, eyes: 1, neck: 1, cloak: 1, arms: 1, hands: 1, 
                                            
                                                                                                                                 
                 
+                                                                                                          
+                   
+               
                                                                                                                                         
                
               
@@ -104,8 +107,8 @@ export const PLACES = { head: 1, eyes: 1, neck: 1, cloak: 1, arms: 1, hands: 1, 
 
 /** A worn thing and what it does, as a character sheet carries it. */
 /** When a trigger goes off. 'fall' is dropping to 0 hit points; 'slam' is pushing somebody into a creature or something solid; 'start' is the wearer's turn beginning. */
-                                                                                                       
-export const MOMENTS           = ['hit', 'crit', 'kill', 'cast', 'cantrip', 'hurt', 'fall', 'slam', 'start'];
+                                                                                                                         
+export const MOMENTS           = ['hit', 'crit', 'kill', 'cast', 'cantrip', 'hurt', 'fall', 'slam', 'start', 'miss', 'used'];
 export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'you']         ;
 
 /**
@@ -114,6 +117,15 @@ export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'you']    
  */
                           
              
+                                             
+              
+                                                                                                     
+                   
+                
+                                                                      
+               
+                                                                               
+                 
                                                              
                   
                                                                               
@@ -189,6 +201,9 @@ export const awake = (c           , t             )          => t.left !== 0 && 
                 
                                            
                 
+                                                                                                          
+                   
+               
                
               
                                                      
@@ -217,7 +232,7 @@ export const charmOf = (c           , spell        )               =>
 /** Whether an item will pay for this spell, cast at its own level. */
 export const charmReady = (c           , spell        )          => {
   const charm = charmOf(c, spell);
-  return charm !== null && (charm.left === null || charm.left >= (charm.cost ?? 1) || insteadOf(c, charm) !== null);
+  return charm !== null && (charm.while ?? []).every(name => c.boons?.some(b => b.spell === name)) && (charm.left === null || charm.left >= (charm.cost ?? 1) || insteadOf(c, charm) !== null);
 };
 
 /** The other pool that pays for this now that its own uses are gone, or null. */
@@ -258,7 +273,7 @@ export function charmsFrom(
       ...(usedUp || had?.usedUp ? { usedUp: true } : {}),
       ...(feature ? { feature: true, plus: s.plus ?? 0, back: s.back ?? 0, ...(s.pool ? { pool: s.pool } : {}), ...(s.times ? { times: s.times } : {}),
         ...(s.cost !== undefined ? { cost: s.cost } : {}), ...(s.die ? { die: s.die } : {}), ...(s.least ? { least: s.least } : {}), ...(s.flat ? { flat: s.flat } : {}),
-        ...(s.instead ? { instead: s.instead } : {}), ...(s.seldom ? { seldom: true } : {}), ...(s.opens ? { opens: true } : {}), ...(s.most ? { most: true } : {}) } : {}),
+        ...(s.instead ? { instead: s.instead } : {}), ...(s.seldom ? { seldom: true } : {}), ...(s.while ? { while: s.while } : {}), ...(s.quiet ? { quiet: true } : {}), ...(s.opens ? { opens: true } : {}), ...(s.most ? { most: true } : {}) } : {}),
       ...(usedUp || feature ? (had?.kept ? { kept: had.kept } : {}) : { kept: (had?.kept ?? 0) + (s.uses ?? 0) }),
       item: !had || had.item === item ? item : `${had.item}, ${item}`,
       left: uses,
@@ -326,7 +341,7 @@ const NAMES                                         = {
   hit: t => `${t.melee === undefined ? 'Hit' : t.melee ? 'Melee hit' : 'Ranged hit'}${t.moved ? ` after moving ${t.moved} ft` : ''}${t.above ? ' from high ground' : ''}${t.hampered ? ' on somebody Stunned, Restrained, Blinded, Frightened or Prone' : ''}`,
   crit: () => 'Critical hit', kill: () => 'Kill', cast: () => 'Cast a spell with a slot or an item', cantrip: () => 'Cast a cantrip',
   hurt: t => (t.melee ? 'Hit in melee' : 'Hit by an attack'), fall: () => 'Drop to 0 hit points',
-  slam: () => 'Push somebody into a creature or something solid', start: () => 'Your turn starts',
+  slam: () => 'Push somebody into a creature or something solid', start: () => 'Your turn starts', miss: () => 'Miss with an attack', used: t => `Use ${t.of}`,
 };
 
 /** "Kill: attack once more." Made from the same fields that make it happen. */
@@ -341,7 +356,7 @@ export function describeTrigger(t         )         {
     t.push && (t.push > 0 ? `pushed ${t.push} ft` : `dragged ${-t.push} ft to you`), t.slow && `${t.slow} ft slower`, t.sap && 'Disadvantage on their next attack',
   ].filter(Boolean)            ;
   const good = [
-    t.edge && 'Advantage on your next attack on them', t.heal && (t.on === 'fall' ? `get up with ${t.heal} hit points` : `${t.to === 'you' ? 'heal' : `${whom} heals`} ${t.heal}`),
+    t.power, t.edge && 'Advantage on your next attack on them', t.heal && (t.on === 'fall' ? `get up with ${t.heal} hit points` : `${t.to === 'you' ? 'heal' : `${whom} heals`} ${t.heal}`),
     t.ac && `+${t.ac} AC${t.to === 'you' ? '' : ` for ${whom}`} until the next turn`, t.step && `move ${t.step} ft more`, t.slip && 'no Opportunity Attacks',
     t.swing && 'attack once more', t.slot && 'keep the slot', t.refill && 'every other item gets a use back',
   ].filter(Boolean)            ;

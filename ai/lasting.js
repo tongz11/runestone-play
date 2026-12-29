@@ -1,19 +1,19 @@
 // The computer player and spells that go on for turns (D129, 2d): where to put a Moonbeam or
 // a pack down, when to move one, and what the turns to come are worth when a spell with a
 // later use is cast. What a single use does is scored with every other spell in policy.ts.
-import { holdsOff, ruleOf } from '../engine/effects.js?v=my7rbcfw';
-import { markTargets } from '../engine/alters.js?v=my7rbcfw';
-import { attacksPerAction } from '../engine/encounter.js?v=my7rbcfw';
-import { orderOn } from '../engine/encounter/orders.js?v=my7rbcfw';
+import { holdsOff, ruleOf } from '../engine/effects.js?v=my825u0j';
+import { markTargets } from '../engine/alters.js?v=my825u0j';
+import { attacksPerAction } from '../engine/encounter.js?v=my825u0j';
+import { orderOn } from '../engine/encounter/orders.js?v=my825u0j';
                                                      
-import { creatureDistance, sightCell } from '../engine/grid.js?v=my7rbcfw';
-import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from '../engine/saves.js?v=my7rbcfw';
-import { areaOf, castName, saveEffectFor, targetCountFor } from '../engine/spells.js?v=my7rbcfw';
+import { creatureDistance, sightCell } from '../engine/grid.js?v=my825u0j';
+import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from '../engine/saves.js?v=my825u0j';
+import { areaOf, castName, saveEffectFor, targetCountFor } from '../engine/spells.js?v=my825u0j';
                                                      
-import { living } from '../engine/encounter/shared.js?v=my7rbcfw';
+import { living } from '../engine/encounter/shared.js?v=my825u0j';
                                                      
-import { areaRangeProblem, creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my7rbcfw';
-import { newlyIn, stopsFor, thingOf } from '../engine/encounter/lasting.js?v=my7rbcfw';
+import { areaRangeProblem, creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my825u0j';
+import { newlyIn, stopsFor, thingOf } from '../engine/encounter/lasting.js?v=my825u0j';
                                                         
                                                                           
 

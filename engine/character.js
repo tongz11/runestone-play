@@ -4,16 +4,16 @@
 //
 // This is the seed of the eventual character builder; for the slice it only has
 // to serve four hand-authored presets.
-import { baseClass, content, item, rules } from './content.js?v=my7rbcfw';
-import { chooseMasteries, masteryOf } from './mastery.js?v=my7rbcfw';
-import { parseDice } from './dice.js?v=my7rbcfw';
-import { ABILITIES } from './types.js?v=my7rbcfw';
+import { baseClass, content, item, rules } from './content.js?v=my825u0j';
+import { chooseMasteries, masteryOf } from './mastery.js?v=my825u0j';
+import { parseDice } from './dice.js?v=my825u0j';
+import { ABILITIES } from './types.js?v=my825u0j';
                                                                                            
                                               
-import { featuresOf } from './features.js?v=my7rbcfw';
-import { kinSkills, picksOf } from './picks.js?v=my7rbcfw';
+import { featuresOf } from './features.js?v=my825u0j';
+import { kinSkills, picksOf } from './picks.js?v=my825u0j';
                                         
-import { featSkills } from './feats.js?v=my7rbcfw';
+import { featSkills } from './feats.js?v=my825u0j';
                                             
 
                                
@@ -166,6 +166,7 @@ function weaponProfile(
     ...(magic ? { plus: magic } : {}),
     ...(choice.rider ? { rider: choice.rider } : {}),
     ...(choice.sweeps ? { sweeps: true } : {}),
+    kinds: [...props.map(p => p.toLowerCase()), String(w.damage_type.key), ...(attackType !== 'ranged' && !props.includes('Two-Handed') && !(choice.versatile && versatile) ? ['one-handed'] : [])],
     abilityMod: mod,
     ability: choice.ability,
     // A weapon's mastery is printed on every weapon; it only *applies* to a

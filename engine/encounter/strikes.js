@@ -4,17 +4,18 @@
 //
 // Also what a choice made with an attack does once it lands (`Landing`): Stunning Strike,
 // and what a flurry does to whoever it hits.
-import * as C from '../conditions.js?v=my7rbcfw';
-import { spendCharm } from '../magic.js?v=my7rbcfw';
+import * as C from '../conditions.js?v=my825u0j';
+import { spendCharm } from '../magic.js?v=my825u0j';
                                          
-import { rollSave, saveFailChance } from '../saves.js?v=my7rbcfw';
-import { meets } from '../traits.js?v=my7rbcfw';
+import { rollSave, saveFailChance } from '../saves.js?v=my825u0j';
+import { meets } from '../traits.js?v=my825u0j';
                                                           
                                                             
                                                  
-import { give } from './effects.js?v=my7rbcfw';
-import { say, tellAgain } from './shared.js?v=my7rbcfw';
-import { thrown } from './triggers.js?v=my7rbcfw';
+import { give } from './effects.js?v=my825u0j';
+import { hurt } from './sure.js?v=my825u0j';
+import { say, tellAgain } from './shared.js?v=my825u0j';
+import { thrown } from './triggers.js?v=my825u0j';
 
 /** The count of uses several powers share, by its name. */
 export const poolOf = (c           , pool        )                    => Object.values(c.charms ?? {}).find(x => x.pool === pool);
@@ -84,6 +85,9 @@ export function playLandings(e           , c           , t           , chosen   
     if (x.pool) spendCharm(c, poolOf(c, x.pool) , x.cost ?? 1);
     if (x.once) e.turn.fired = [...(e.turn.fired ?? []), landKey(c, x)];
     const paid = x.pool ? `, ${holdsOf(c, x.pool)} ${x.pool} left` : '';
+    // Its own dice are part of the hit, saved against or not.
+    if (it.dice) hurt(e, c, t, x.name, [{ count: it.dice.count, die: it.dice.die, bonus: it.dice.plus ?? 0, type: it.dice.type }]);
+    if (t.hp <= 0) return;
     if (it.save) {
       const dc = landDc(c, x), r = rollSave(e.rng, t, it.save, dc, [], !x.pool, it.condition ? [it.condition] : []);
       tellAgain(e, t, r);
@@ -116,7 +120,7 @@ export function playLandings(e           , c           , t           , chosen   
       give(e, t, { spell: x.name, source: c.id, appliesTo: [], gives: structuredClone(it.gives), ...(it.until === 'yourStart' ? { untilSource: true          } : { brief: true          }) });
       say(e, c, 'note', `  ${x.name}: ${t.name}, until ${it.until === 'yourStart' ? `${c.name}'s` : 'its'} next turn.`, { detail });
     }
-    if (it.push && c.position && t.position) {
+    if (it.push && t.hp > 0 && c.position && t.position) {
       const { moved, fell } = thrown(e, c, c.position, t, it.push);
       say(e, c, 'note', moved ? `  ${t.name} is driven back ${moved} feet${fell ? ' and over the edge' : ''}.` : `  There is no room behind ${t.name}.`, { detail: { ...detail, shoved: moved } });
     }

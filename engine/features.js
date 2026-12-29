@@ -9,9 +9,9 @@
 // Who has which of them, and from what level, is data: sim/content/packs/ (D129).
 // The open rules are there for the classes that can be played, up to level 12
 // (D128). The choices inside a class are in picks.ts.
-import { content } from './content.js?v=my7rbcfw';
+import { content } from './content.js?v=my825u0j';
                                        
-import { featuresFor, gathered } from './packs.js?v=my7rbcfw';
+import { featuresFor, gathered } from './packs.js?v=my825u0j';
                                           
                                          
                                                                 
@@ -89,6 +89,12 @@ import { featuresFor, gathered } from './packs.js?v=my7rbcfw';
                 
                                                                         
                
+                                                                                                                              
+                 
+                  
+                   
+                                                                        
+                   
                                                                       
                
  
@@ -100,7 +106,7 @@ export const FLAGS                                           = {
   pairs: 'yes', athlete: 'yes', thinks: 'yes', indomitable: 'number', masterful: 'yes', heroic: 'yes',
   strikes: 'number', fervent: 'yes', sears: 'yes', tricks: 'number', reliable: 'yes', fast: 'yes', climbs: 'yes',
   unseen: 'yes', empowers: 'yes', jack: 'yes', recalls: 'yes', rallies: 'yes', nimble: 'yes', respite: 'yes', rekindles: 'yes',
-  swift: 'number', trades: 'yes', savage: 'yes', lucky: 'yes', eager: 'yes',
+  swift: 'number', trades: 'yes', savage: 'yes', lucky: 'yes', eager: 'yes', threads: 'yes', longshot: 'yes', closeshot: 'yes', attacks: 'number',
 };
 
 /** What somebody's class gives them, out of the packs that are in use (packs.ts). */

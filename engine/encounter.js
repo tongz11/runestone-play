@@ -4,67 +4,67 @@
 // preview, apply. D11 requires the AI to drive the fight through exactly these
 // calls, so anything a player can do must be expressible as an Intent and
 // anything the AI needs to know must be readable from here.
-import { Rng } from './rng.js?v=my7rbcfw';
-import { rollD20 } from './dice.js?v=my7rbcfw';
-import { previewAttack } from './attack.js?v=my7rbcfw';
-import * as C from './conditions.js?v=my7rbcfw';
-import { givesAny } from './effects.js?v=my7rbcfw';
-import { spreadAuras } from './auras.js?v=my7rbcfw';
-import { resetZoneIds } from './zones.js?v=my7rbcfw';
+import { Rng } from './rng.js?v=my825u0j';
+import { rollD20 } from './dice.js?v=my825u0j';
+import { previewAttack } from './attack.js?v=my825u0j';
+import * as C from './conditions.js?v=my825u0j';
+import { givesAny } from './effects.js?v=my825u0j';
+import { spreadAuras } from './auras.js?v=my825u0j';
+import { resetZoneIds } from './zones.js?v=my825u0j';
                                        
 import {
   canStopAt, footprintFits, loadMap, movementClass, occupancyOf, speedOf,
-} from './grid.js?v=my7rbcfw';
+} from './grid.js?v=my825u0j';
                                            
                                                                
-import { loadObjects, loadScenario } from './scenario.js?v=my7rbcfw';
+import { loadObjects, loadScenario } from './scenario.js?v=my825u0j';
                                                                                                                
 import {
   active, byId, checkConcentration, checkFalls, dodgers, dropConcentrationEffects,
   expireMasteryRiders, freshMasteryFlags, freshTurn, hasVex, isSapped, legendaryRescue, living,
   markDown, profileFor, say, slowPenalty, spendMasteryRiders, spiral, vexKey,
-} from './encounter/shared.js?v=my7rbcfw';
+} from './encounter/shared.js?v=my825u0j';
                                                           
 import {
   attackOptions, canReachInMelee, coverFor, getLegalActions, inRange, movementField, occupancy,
   reachableCells, reachOf,
-} from './encounter/targeting.js?v=my7rbcfw';
+} from './encounter/targeting.js?v=my825u0j';
                                                                            
 import {
   placeZone, refreshEmanations, refreshZoneBoons, turnStamp, zonesEntered, zonesOnTurn,
-} from './encounter/zone-effects.js?v=my7rbcfw';
-import { checkBonds } from './encounter/lasting.js?v=my7rbcfw';
-import { heal } from './encounter/shared.js?v=my7rbcfw';
-import { doCast } from './encounter/spellcasting.js?v=my7rbcfw';
-import { doEscape, escapableConditions } from './encounter/escape.js?v=my7rbcfw';
+} from './encounter/zone-effects.js?v=my825u0j';
+import { checkBonds } from './encounter/lasting.js?v=my825u0j';
+import { heal } from './encounter/shared.js?v=my825u0j';
+import { doCast } from './encounter/spellcasting.js?v=my825u0j';
+import { doEscape, escapableConditions } from './encounter/escape.js?v=my825u0j';
                                                                 
-import { doMove, opportunityThreats, swings } from './encounter/movement.js?v=my7rbcfw';
-import { attacksPerAction, doAttack } from './encounter/attacks.js?v=my7rbcfw';
-import { doShove } from './encounter/unarmed.js?v=my7rbcfw';
-import { doSaveAction } from './encounter/save-actions.js?v=my7rbcfw';
-import { doDrop, doPickup, doUse } from './encounter/objects.js?v=my7rbcfw';
+import { doMove, opportunityThreats, swings } from './encounter/movement.js?v=my825u0j';
+import { attacksPerAction, doAttack } from './encounter/attacks.js?v=my825u0j';
+import { doShove } from './encounter/unarmed.js?v=my825u0j';
+import { doSaveAction } from './encounter/save-actions.js?v=my825u0j';
+import { doDrop, doPickup, doUse } from './encounter/objects.js?v=my825u0j';
 import {
   evaluateScenarioEnd, initObjectiveProgress, objectivesView,
-} from './encounter/objectives.js?v=my7rbcfw';
-import { beginWork, hiddenZones, workZones } from './encounter/objectives.js?v=my7rbcfw';
-import { callDue, callEarly, wavesView } from './encounter/waves.js?v=my7rbcfw';
-import { mayTrade, trade } from './encounter/trade.js?v=my7rbcfw';
+} from './encounter/objectives.js?v=my825u0j';
+import { beginWork, hiddenZones, workZones } from './encounter/objectives.js?v=my825u0j';
+import { callDue, callEarly, wavesView } from './encounter/waves.js?v=my825u0j';
+import { mayTrade, trade } from './encounter/trade.js?v=my825u0j';
                                                      
-import { inOmen, omensView } from './encounter/omens.js?v=my7rbcfw';
+import { inOmen, omensView } from './encounter/omens.js?v=my825u0j';
                                                  
                                                                                                     
-import { endTurn } from './encounter/turns.js?v=my7rbcfw';
-import { seated } from './reacts.js?v=my7rbcfw';
-import { tableFor } from './encounter/reacts.js?v=my7rbcfw';
-import { atLeast } from './magic.js?v=my7rbcfw';
-import { doHide, hideProblem } from './encounter/hiding.js?v=my7rbcfw';
-import { endStates } from './encounter/states.js?v=my7rbcfw';
-import { endShapes } from './encounter/shapes.js?v=my7rbcfw';
-import { chain, primeUp } from './encounter/focus.js?v=my7rbcfw';
-import { openUp } from './encounter/gifts.js?v=my7rbcfw';
-import { goHome, mustDo, settleSides } from './encounter/orders.js?v=my7rbcfw';
-import { breakConcentration } from './spells.js?v=my7rbcfw';
-import { letGoOfNobody } from './encounter/effects.js?v=my7rbcfw';
+import { endTurn } from './encounter/turns.js?v=my825u0j';
+import { seated } from './reacts.js?v=my825u0j';
+import { tableFor } from './encounter/reacts.js?v=my825u0j';
+import { atLeast } from './magic.js?v=my825u0j';
+import { doHide, hideProblem } from './encounter/hiding.js?v=my825u0j';
+import { endStates } from './encounter/states.js?v=my825u0j';
+import { endShapes } from './encounter/shapes.js?v=my825u0j';
+import { chain, primeUp } from './encounter/focus.js?v=my825u0j';
+import { openUp } from './encounter/gifts.js?v=my825u0j';
+import { goHome, mustDo, settleSides } from './encounter/orders.js?v=my825u0j';
+import { breakConcentration } from './spells.js?v=my825u0j';
+import { letGoOfNobody } from './encounter/effects.js?v=my825u0j';
                                                                      
 
                     
@@ -527,22 +527,22 @@ export { endTurn };
 export { doEscape, escapableConditions };
                                    
 // D80: scenario loading, objects/items, and objective evaluation/view.
-export { loadScenario } from './scenario.js?v=my7rbcfw';
+export { loadScenario } from './scenario.js?v=my825u0j';
              
                                                                                                                
                        
 export {
   canAffordUse, checkObjectAttack, inOperatingReach, objectProfile, operableObjects,
-} from './encounter/objects.js?v=my7rbcfw';
+} from './encounter/objects.js?v=my825u0j';
 export { hiddenZones, inOmen, objectivesView, omensView, wavesView, workZones };
                                                                                                     
 // D75: the reaction policy hook's own types, and the deep-copy helper a host
 // uses to find out -- on a throwaway copy, never the real encounter -- whether
 // a step would ask anything before applying it for real.
                                                                                                     
-export { ReactionPause } from './encounter/reaction-policy.js?v=my7rbcfw';
-export { cloneEncounter, deserializeEncounter, serializeEncounter } from './encounter/clone.js?v=my7rbcfw';
-export { openingRoutes, shelterOf } from './encounter/stations.js?v=my7rbcfw';
+export { ReactionPause } from './encounter/reaction-policy.js?v=my825u0j';
+export { cloneEncounter, deserializeEncounter, serializeEncounter } from './encounter/clone.js?v=my825u0j';
+export { openingRoutes, shelterOf } from './encounter/stations.js?v=my825u0j';
                                                        
 
 function checkEnd(e           )       {

@@ -3,23 +3,24 @@
 // mover leaves a threatened square. `opportunityThreats` stays pure (no
 // reaction spent, nothing resolved) so `/api/move-preview` can call it on a
 // route the player has only hovered or locked.
-import { flySpeed, givesAny, ruleOf, unseenBy } from '../effects.js?v=my7rbcfw';
-import { previewAttack, resolveAttack } from '../attack.js?v=my7rbcfw';
-import { canAct } from '../conditions.js?v=my7rbcfw';
-import { CELL_FEET, bodySees, canStand, canStopAt, costMap, distance, enterCost, idx, inBounds, jumpsIn, movementClass, occupiedCells, pathTo, terrainAt } from '../grid.js?v=my7rbcfw';
+import { holds } from '../traits.js?v=my825u0j';
+import { flySpeed, givesAny, ruleOf, unseenBy } from '../effects.js?v=my825u0j';
+import { previewAttack, resolveAttack } from '../attack.js?v=my825u0j';
+import { canAct } from '../conditions.js?v=my825u0j';
+import { CELL_FEET, bodySees, canStand, canStopAt, costMap, distance, enterCost, idx, inBounds, jumpsIn, movementClass, occupiedCells, pathTo, terrainAt } from '../grid.js?v=my825u0j';
                                        
                                               
                                                                    
-import { attackOptions, canReachInMelee, inRange, occupancy, reachOf } from './targeting.js?v=my7rbcfw';
-import { uncannyDodge } from './attacks.js?v=my7rbcfw';
-import { checkConcentration, living, markDown, say, spendMasteryRiders, spent } from './shared.js?v=my7rbcfw';
-import { shieldReaction } from './spellcasting.js?v=my7rbcfw';
-import { zonesEntered } from './zone-effects.js?v=my7rbcfw';
-import { inOmen } from './omens.js?v=my7rbcfw';
-import { answerHurt } from './strike-back.js?v=my7rbcfw';
-import { creatureDistance } from '../grid.js?v=my7rbcfw';
-import { hurt } from './sure.js?v=my7rbcfw';
-import { asPosts, runGauntlet, without } from './walls.js?v=my7rbcfw';
+import { attackOptions, canReachInMelee, inRange, occupancy, reachOf } from './targeting.js?v=my825u0j';
+import { uncannyDodge } from './attacks.js?v=my825u0j';
+import { checkConcentration, living, markDown, say, spendMasteryRiders, spent } from './shared.js?v=my825u0j';
+import { shieldReaction } from './spellcasting.js?v=my825u0j';
+import { zonesEntered } from './zone-effects.js?v=my825u0j';
+import { inOmen } from './omens.js?v=my825u0j';
+import { answerHurt } from './strike-back.js?v=my825u0j';
+import { creatureDistance } from '../grid.js?v=my825u0j';
+import { hurt } from './sure.js?v=my825u0j';
+import { asPosts, runGauntlet, without } from './walls.js?v=my825u0j';
                                                  
 
 export function doMove(e           , c           , to       , hover          , round          )       {
@@ -43,13 +44,15 @@ export function doMove(e           , c           , to       , hover          , r
   // Opportunity attacks fire when leaving a threatened square (§7.2).
   // `opportunityThreats` honours Disengage itself, so there is nothing left
   // to gate here.
-  triggerOpportunity(e, c, from, path);
+  const stopped = triggerOpportunity(e, c, from, path);
 
   // An opportunity attack can drop the mover mid-step; it does not arrive.
   if (c.hp <= 0) {
     say(e, c, 'note', `${c.name} falls before completing the move.`);
     return;
   }
+
+  if (stopped) return;
 
   // Somebody on overwatch may stop it part of the way there (D113).
   const fell = watchersStrike(e, c, path);
@@ -173,8 +176,7 @@ function letSlip(e           , t           )       {
 /** Getting away with a Reaction, off one's own turn: anybody left behind has their swing, and what is walked into counts. */
 export function crossTo(e           , c           , to       , path         , cost        )       {
   const from = c.position ;
-  triggerOpportunity(e, c, from, path);
-  if (c.hp <= 0) return;
+  if (triggerOpportunity(e, c, from, path) || c.hp <= 0) return;
   const fell = watchersStrike(e, c, path);
   if (fell >= 0 || runGauntlet(e, c, path)) return;
   c.position = to;
@@ -194,13 +196,15 @@ export function crossTo(e           , c           , to       , path         , co
  * this turn draws nothing, whether this is asked as a real move or a preview.
  */
 export function opportunityThreats(e           , mover           , from       , path         )              {
-  if (e.turn.id === mover.id && e.turn.disengaged) return [];
+  const slips = e.turn.id === mover.id && e.turn.disengaged;
+  if (slips && !living(e).some(x => x.side !== mover.side && x.traits?.some(t => t.halts))) return [];
   // Getting out of the way of something marked is what everybody expects (D118).
   if (inOmen(e, mover, from)) return [];
 
   const threats              = [];
   for (const foe of living(e).filter(x => x.side !== mover.side)) {
     if (e.reactionsUsed.has(foe.id) || !canAct(foe) || givesAny(foe, 'noReactions') || givesAny(foe, 'noOpportunity')) continue;
+    if (slips && !foe.traits?.some(t => t.halts && holds(foe, t))) continue;
     // "A creature that you can see."
     if (unseenBy(foe, mover)) continue;
     const reach = reachOf(foe);
@@ -276,9 +280,10 @@ export function watchersStrike(e           , mover           , path         )   
   return -1;
 }
 
-function triggerOpportunity(e           , mover           , from       , path         )       {
+/** True if it was stopped where it stood. */
+function triggerOpportunity(e           , mover           , from       , path         )          {
   const foe = opportunityThreats(e, mover, from, path)[0];
-  if (!foe) return;
+  if (!foe) return false;
 
   const profile = (foe.actions.flatMap(a => (a.kind === 'attack' ? a.attacks ?? [] : []))
     .find(p => p.attackType !== 'ranged')) ;
@@ -310,4 +315,8 @@ function triggerOpportunity(e           , mover           , from       , path   
   answerHurt(e, mover, foe, r.taken ?? 0);
   mover.position = now;
   // one reaction resolves per move in this build
+  if (!r.hit || mover.hp <= 0 || !foe.traits?.some(t => t.halts && holds(foe, t))) return false;
+  if (e.turn.id === mover.id) e.turn.movementRemaining = 0;
+  say(e, foe, 'note', `  ${mover.name} is stopped and goes no further.`, { detail: { target: mover.id } });
+  return true;
 }

@@ -10,14 +10,14 @@
  * otherwise do by hand: a skill's bonus rather than the bare fact of
  * proficiency, passive Perception, and the token to draw.
  */
-import { deriveCharacter } from './character.js?v=my7rbcfw';
-import { combatantFromCharacter, combatantFromMonster } from './combatant.js?v=my7rbcfw';
-import { spriteFor, typeKeyFor } from './art.js?v=my7rbcfw';
-import { characterOptions, monster as monsterRecord, spell as spellRecord } from './content.js?v=my7rbcfw';
-import { discoveriesOf } from './classes.js?v=my7rbcfw';
-import { featuresOf } from './features.js?v=my7rbcfw';
-import { picksOf } from './picks.js?v=my7rbcfw';
-import { ABILITIES } from './types.js?v=my7rbcfw';
+import { deriveCharacter } from './character.js?v=my825u0j';
+import { combatantFromCharacter, combatantFromMonster } from './combatant.js?v=my825u0j';
+import { spriteFor, typeKeyFor } from './art.js?v=my825u0j';
+import { characterOptions, monster as monsterRecord, spell as spellRecord } from './content.js?v=my825u0j';
+import { discoveriesOf } from './classes.js?v=my825u0j';
+import { featuresOf } from './features.js?v=my825u0j';
+import { picksOf } from './picks.js?v=my825u0j';
+import { ABILITIES } from './types.js?v=my825u0j';
                                                          
                                                 
                                                    

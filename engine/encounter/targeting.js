@@ -3,29 +3,29 @@
 // and safe for `preview()` to call. Owns `attackOptions`, the one function
 // that turns distance, cover, conditions and mastery riders into advantage/
 // disadvantage -- `preview` and every attack-resolution site route through it.
-import * as C from '../conditions.js?v=my7rbcfw';
+import * as C from '../conditions.js?v=my825u0j';
 import {
   CELL_FEET, HIGH_GROUND_BONUS, HIGH_GROUND_LEVELS, bodyCover, bodySees, canStopAt, costMap, creatureDistance,
   TERRAIN, groundDistance, groundLevel, occupancyOf, sightCell, speedOf, xy,
-} from '../grid.js?v=my7rbcfw';
+} from '../grid.js?v=my825u0j';
                                                              
                                                          
                                           
                                                                    
-import { boonDice } from '../spells.js?v=my7rbcfw';
-import { escapableConditions } from './escape.js?v=my7rbcfw';
-import { canGiveUpAttack, shoveProblem } from './unarmed.js?v=my7rbcfw';
+import { boonDice } from '../spells.js?v=my825u0j';
+import { escapableConditions } from './escape.js?v=my825u0j';
+import { canGiveUpAttack, shoveProblem } from './unarmed.js?v=my825u0j';
 import {
   behindWall, byId, hasVex, isSapped, living, objectAsCombatant,
-} from './shared.js?v=my7rbcfw';
-import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=my7rbcfw';
-import { lights } from './blasts.js?v=my7rbcfw';
-import { hardToCatch, trueEyes, typeOf } from '../effects.js?v=my7rbcfw';
-import { crosses } from './walls.js?v=my7rbcfw';
-import { followsUp, guardOf } from './strike-back.js?v=my7rbcfw';
-import { markDice } from './marks.js?v=my7rbcfw';
-import { zoneDice } from './zone-effects.js?v=my7rbcfw';
-import { asTaken, blowDice, blowOf, firstHits } from './stances.js?v=my7rbcfw';
+} from './shared.js?v=my825u0j';
+import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=my825u0j';
+import { lights } from './blasts.js?v=my825u0j';
+import { hardToCatch, trueEyes, typeOf } from '../effects.js?v=my825u0j';
+import { crosses } from './walls.js?v=my825u0j';
+import { followsUp, guardOf } from './strike-back.js?v=my825u0j';
+import { markDice } from './marks.js?v=my825u0j';
+import { zoneDice } from './zone-effects.js?v=my825u0j';
+import { asTaken, blowDice, blowOf, firstHits } from './stances.js?v=my825u0j';
                                                          
 
 export function occupancy(e           )            {
@@ -66,7 +66,7 @@ export function coverFor(e           , attacker           , target           )  
 
 /** Ranged attacks have disadvantage beyond normal range and while threatened. */
 export function attackOptions(e           , attacker           , target           , p               , leaving = false)                {
-  const cover = coverFor(e, attacker, target);
+  const met = coverFor(e, attacker, target), cover = attacker.features?.threads && p.attackType !== 'melee' && met !== 'total' ? 'none' : met;
   let disadvantage = false;
   let advantage = false;
   // Short, human-readable reasons the roll is bent one way or the other
@@ -76,11 +76,11 @@ export function attackOptions(e           , attacker           , target         
 
   if (attacker.position && target.position) {
     const d = creatureDistance(attacker, target, e.map);
-    if (p.attackType !== 'melee' && p.range && d > p.range) {
+    if (p.attackType !== 'melee' && p.range && d > p.range && !attacker.features?.longshot) {
       disadvantage = true;
       reasons.push(`long range: ${d} ft, normal ${p.range}`);
     }
-    if (p.attackType === 'ranged') {
+    if (p.attackType === 'ranged' && !attacker.features?.closeshot) {
       const threat = living(e)
         .filter(c => c.side !== attacker.side)
         .find(c => canReachInMelee(c, attacker, reachOf(c), e.map));

@@ -1,13 +1,13 @@
 // Ability checks in a fight: getting loose, hiding (D128). One place, so what a
 // class adds to a check is added to all of them.
-import { abilityCheckBonus } from '../combatant.js?v=my7rbcfw';
-import { lucky, rollD20 } from '../dice.js?v=my7rbcfw';
-import * as C from '../conditions.js?v=my7rbcfw';
-import { checkAbilities, effectDice, rollSigned } from '../effects.js?v=my7rbcfw';
-import { charmOf } from '../magic.js?v=my7rbcfw';
+import { abilityCheckBonus } from '../combatant.js?v=my825u0j';
+import { lucky, rollD20 } from '../dice.js?v=my825u0j';
+import * as C from '../conditions.js?v=my825u0j';
+import { checkAbilities, effectDice, rollSigned } from '../effects.js?v=my825u0j';
+import { charmOf } from '../magic.js?v=my825u0j';
                                                                   
                                                  
-import { say } from './shared.js?v=my7rbcfw';
+import { say } from './shared.js?v=my825u0j';
 
 const LABEL                         = { athletics: 'Athletics', acrobatics: 'Acrobatics', stealth: 'Stealth' };
 

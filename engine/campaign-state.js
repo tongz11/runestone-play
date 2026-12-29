@@ -9,28 +9,28 @@
 // The campaign owns the characters and a run borrows them. `active.run` stays as
 // it was when the fight began until `finishFight` brings the results home, so
 // the fight can be saved, reloaded or thrown away without the campaign noticing.
-import { Rng } from './rng.js?v=my7rbcfw';
-import { featuresFor } from './packs.js?v=my7rbcfw';
-import { baseClass, campaignContent, catalogued, content, characterOptions, mission, packsHere, usePacks, ware } from './content.js?v=my7rbcfw';
+import { Rng } from './rng.js?v=my825u0j';
+import { featuresFor } from './packs.js?v=my825u0j';
+import { baseClass, campaignContent, catalogued, content, characterOptions, mission, packsHere, usePacks, ware } from './content.js?v=my825u0j';
                                                                  
-import { abilityMod, deriveCharacter } from './character.js?v=my7rbcfw';
-import { MAX_LEVEL } from './build.js?v=my7rbcfw';
-import { newBook, PAGES_A_LEVEL, spellbookFor, unwritten } from './spellbook.js?v=my7rbcfw';
+import { abilityMod, deriveCharacter } from './character.js?v=my825u0j';
+import { MAX_LEVEL } from './build.js?v=my825u0j';
+import { newBook, PAGES_A_LEVEL, spellbookFor, unwritten } from './spellbook.js?v=my825u0j';
                                                      
-import { classRow, hireClasses, savantOf } from './classes.js?v=my7rbcfw';
-import { featuresOf } from './features.js?v=my7rbcfw';
-import { knowsMore } from './newcomers.js?v=my7rbcfw';
-import { featCalled, withOrigin } from './feats.js?v=my7rbcfw';
+import { classRow, hireClasses, savantOf } from './classes.js?v=my825u0j';
+import { featuresOf } from './features.js?v=my825u0j';
+import { knowsMore } from './newcomers.js?v=my825u0j';
+import { featCalled, withOrigin } from './feats.js?v=my825u0j';
 import {
   beginEncounter, deserializeRun, finishEncounter, partyAlive, serializeRun, shortRest, startRun,
-} from './campaign.js?v=my7rbcfw';
+} from './campaign.js?v=my825u0j';
                                          
                                                            
-import { deserializeEncounter, serializeEncounter } from './encounter.js?v=my7rbcfw';
+import { deserializeEncounter, serializeEncounter } from './encounter.js?v=my825u0j';
                                                 
-import { armorProblems, hasProperty, weaponProblems } from './proficiency.js?v=my7rbcfw';
-import { ATTUNED, BELT, PLACES, riderOf } from './magic.js?v=my7rbcfw';
-import { RARITIES, usedUp } from './campaign-content.js?v=my7rbcfw';
+import { armorProblems, hasProperty, weaponProblems } from './proficiency.js?v=my825u0j';
+import { ATTUNED, BELT, PLACES, riderOf } from './magic.js?v=my825u0j';
+import { RARITIES, usedUp } from './campaign-content.js?v=my825u0j';
                                                         
 
 /**

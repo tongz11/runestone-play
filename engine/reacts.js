@@ -7,7 +7,7 @@
                                     
                                                                                             
 
-export const WHEN = ['hit', 'allyHit', 'saveFailed', 'allySaveFailed', 'foeSucceeds', 'hurt']         ;
+export const WHEN = ['hit', 'allyHit', 'saveFailed', 'allySaveFailed', 'foeSucceeds', 'hurt', 'missed', 'allyMissed', 'dodged']         ;
 export const ROLLS = ['attack', 'check', 'damage']         ;
 
                                        
@@ -48,6 +48,8 @@ export const ROLLS = ['attack', 'check', 'damage']         ;
     
                  
                
+                                             
+                   
                                                                                 
                      
                                                                                           
@@ -104,7 +106,7 @@ export function reactProblems(r     , amount                         )          
   const only = (o                     , keys          , where        )       => {
     for (const k of Object.keys(o)) if (!keys.includes(k)) out.push(`${where} has a "${k}" that means nothing here`);
   };
-  only(r, ['when', 'on', 'does', 'costs', 'range', 'sight', 'against', 'checks', 'types', 'back'], '"reacts"');
+  only(r, ['when', 'on', 'does', 'costs', 'while', 'range', 'sight', 'against', 'checks', 'types', 'back'], '"reacts"');
   if (r.checks !== undefined && !(r.checks === true && r.when === 'saveFailed')) out.push('"checks" is true, and goes with saveFailed');
   if ((r.types !== undefined || r.back !== undefined) && !(plain(r.does) && r.does.less)) out.push('"types" and "back" go with less');
   if (r.types !== undefined && !(Array.isArray(r.types) && r.types.length)) out.push('"types" lists damage types');
@@ -120,7 +122,7 @@ export function reactProblems(r     , amount                         )          
     out.push(`"on" goes with foeSucceeds and lists ${ROLLS.join(', ')}`);
   }
   const does = plain(r.does) ? r.does : {};
-  const fits                           = { hit: ['take', 'again', 'less'], allyHit: ['take', 'again', 'less'], saveFailed: ['add', 'again'], allySaveFailed: ['add', 'again'], foeSucceeds: ['take', 'again', 'less'], hurt: ['strike'] };
+  const fits                           = { hit: ['take', 'again', 'less'], allyHit: ['take', 'again', 'less'], missed: ['add', 'again'], allyMissed: ['add', 'again'], dodged: ['strike'], saveFailed: ['add', 'again'], allySaveFailed: ['add', 'again'], foeSucceeds: ['take', 'again', 'less'], hurt: ['strike'] };
   if (Object.keys(does).length !== 1) out.push('"reacts" has to do one of add, take, again, less, strike');
   only(does, ['add', 'take', 'again', 'less', 'strike'], '"does"');
   for (const [k, v] of Object.entries(does)) {

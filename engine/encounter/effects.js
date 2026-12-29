@@ -1,30 +1,30 @@
 // Timed effects in a fight (D129): casting what effects.json describes, what each does as
 // turns go by, and every way one ends. What it changes while it lasts is ../effects.ts.
-import { applyDamage } from '../attack.js?v=my7rbcfw';
-import * as C from '../conditions.js?v=my7rbcfw';
-import { rollDamage } from '../dice.js?v=my7rbcfw';
-import { charmOf } from '../magic.js?v=my7rbcfw';
-import { effectOf, givesAny, ruleOf, typeOf } from '../effects.js?v=my7rbcfw';
+import { applyDamage } from '../attack.js?v=my825u0j';
+import * as C from '../conditions.js?v=my825u0j';
+import { rollDamage } from '../dice.js?v=my825u0j';
+import { charmOf } from '../magic.js?v=my825u0j';
+import { effectOf, givesAny, ruleOf, typeOf } from '../effects.js?v=my825u0j';
                                                                     
-import { bodySees, sightCell, speedOf } from '../grid.js?v=my7rbcfw';
+import { bodySees, sightCell, speedOf } from '../grid.js?v=my825u0j';
                                        
-import { numbersFor } from '../magic.js?v=my7rbcfw';
-import { areaCells, creaturesIn, rollSave } from '../saves.js?v=my7rbcfw';
-import { markTargets, marksOf, plainDice } from '../alters.js?v=my7rbcfw';
-import { areaOf, castName, damageOf, isSelfCentred, removeBoons, spellData, targetCountFor } from '../spells.js?v=my7rbcfw';
+import { numbersFor } from '../magic.js?v=my825u0j';
+import { areaCells, creaturesIn, rollSave } from '../saves.js?v=my825u0j';
+import { markTargets, marksOf, plainDice } from '../alters.js?v=my825u0j';
+import { areaOf, castName, damageOf, isSelfCentred, removeBoons, spellData, targetCountFor } from '../spells.js?v=my825u0j';
                                               
                                                                                     
                                                          
-import { creatureTargetProblem } from './spellcasting.js?v=my7rbcfw';
-import { beyondHelp, byId, checkConcentration, dropConcentrationEffects, giveTemp, heal, legendaryRescue, living, markDown, say, setDown, shelterFrom } from './shared.js?v=my7rbcfw';
-import { rollD20 } from '../dice.js?v=my7rbcfw';
-import { begun } from './states.js?v=my7rbcfw';
-import { answerHurt } from './strike-back.js?v=my7rbcfw';
-import { readPrey } from './marks.js?v=my7rbcfw';
-import { playActs } from './focus.js?v=my7rbcfw';
-import { armsFor, lending, unbind } from './lasting.js?v=my7rbcfw';
-import { bolt, letFall } from './orders.js?v=my7rbcfw';
-import { turnStamp } from './zone-effects.js?v=my7rbcfw';
+import { creatureTargetProblem } from './spellcasting.js?v=my825u0j';
+import { beyondHelp, byId, checkConcentration, dropConcentrationEffects, giveTemp, heal, legendaryRescue, living, markDown, say, setDown, shelterFrom } from './shared.js?v=my825u0j';
+import { rollD20 } from '../dice.js?v=my825u0j';
+import { begun } from './states.js?v=my825u0j';
+import { answerHurt } from './strike-back.js?v=my825u0j';
+import { readPrey } from './marks.js?v=my825u0j';
+import { playActs } from './focus.js?v=my825u0j';
+import { armsFor, lending, unbind } from './lasting.js?v=my825u0j';
+import { bolt, letFall } from './orders.js?v=my825u0j';
+import { turnStamp } from './zone-effects.js?v=my825u0j';
 
                                               
 const ABILITY                          = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
@@ -112,7 +112,7 @@ const rollAll = (e           , specs              , critical = false)           
 
 /** Harm from an effect, with what harm always brings. */
 function harm(e           , c           , t           , spell        , packets                                        )         {
-  const { applied, taken } = applyDamage(t, packets);
+  const { applied, taken } = applyDamage(t, packets, c);
   say(e, c, 'damage', `  ${spell}: ${t.name} takes ${applied}. ${t.name}: ${t.hp}/${t.maxHp}.`, { detail: { target: t.id, damage: applied } });
   if (applied > 0) checkConcentration(e, t, applied);
   if (t.hp <= 0) markDown(e, t, c);
@@ -133,6 +133,16 @@ export function give(e           , t           , boon      )       {
   if (boon.gives?.extraAction) e.turn.extra = true;
 }
 
+/** How long something lasts that ends with somebody's turn or the next attack. "The end of your next turn" counts the one under way as well as the next. */
+const until = (e           , c           , t           , fx             )                => ({
+  ...(fx.lasts === 'yourEnd' ? { sourceTurns: e.turn.id === c.id ? 2 : 1 } : {}),
+  ...(fx.lasts === 'yourStart' ? { untilSource: true          } : {}),
+  ...(fx.lasts === 'theirStart' ? { brief: true          } : {}),
+  ...(fx.lasts === 'theirEnd' ? { turns: e.turn.id === t.id ? 2 : 1 } : {}),
+  ...(fx.spentBy === 'attackOnIt' ? { onceOn: true          } : {}),
+  ...(fx.spentBy === 'itsAttack' ? { once: true          } : {}),
+});
+
 /** What follows a hit or a failed save: a change until somebody's next turn, a condition, or damage still to come. */
 export function follow(e           , c           , t           , s           , castAt        )       {
   let fx = ruleOf(s.name) ;
@@ -146,15 +156,10 @@ export function follow(e           , c           , t           , s           , c
   t.conditions = t.conditions.filter(x => x.spell !== spell);
   const boon       = { spell, source: c.id, appliesTo: [] };
   if (fx.gives) boon.gives = structuredClone(fx.gives);
-  // "The end of your next turn" counts the one under way as well as the next.
-  if (fx.lasts === 'yourEnd') boon.sourceTurns = e.turn.id === c.id ? 2 : 1;
-  if (fx.lasts === 'yourStart') boon.untilSource = true;
+  Object.assign(boon, until(e, c, t, fx));
+  if (s.brought && !fx.lasts && /^1 minute$/i.test(s.duration ?? '')) boon.turns = 10;
   if (fx.gives?.order && !fx.lasts && /^1 minute$/i.test(s.duration ?? '')) boon.turns = 10;
   if (fx.gives?.order && fx.wakes) boon.wakes = true;
-  if (fx.lasts === 'theirStart') boon.brief = true;
-  if (fx.lasts === 'theirEnd') boon.turns = e.turn.id === t.id ? 2 : 1;
-  if (fx.spentBy === 'attackOnIt') boon.onceOn = true;
-  if (fx.spentBy === 'itsAttack') boon.once = true;
   if (fx.later) {
     const more = (fx.later.perSlot ?? 0) * Math.max(0, castAt - s.level);
     boon.later = [{ count: fx.later.count + more, die: fx.later.die, bonus: 0, type: fx.later.type }];
@@ -325,7 +330,8 @@ function caughtBy(e           , c           , s           , fx             , cas
 
 /** Casts a spell effects.json describes. It is paid for, and Concentration is already on it. */
 export function castEffect(e           , c           , s           , castAt        , intent      )       {
-  const fx = effectOf(s.name) ;
+  // One that also teleports or acts is no effect to the rest of the engine, and still leaves what it says (D133).
+  const fx = effectOf(s.name) ?? ruleOf(s.name) ;
   const { targets, middle } = caughtBy(e, c, s, fx, castAt, intent);
   if (!targets.length) say(e, c, 'note', '  It catches nobody.');
   s = markTargets(c, s, targets);
@@ -357,11 +363,11 @@ export function castEffect(e           , c           , s           , castAt     
     }
     if (fx.temp) {
       const bonus = (fx.temp.flat ?? 0) + (fx.temp.perSlot ?? 0) * above + (charmOf(c, s.name)?.plus ?? 0);
-      const total = charmOf(c, s.name)?.most ? fx.temp.count * fx.temp.die + bonus : rollDamage(e.rng, { count: fx.temp.count, die: fx.temp.die, bonus }).total;
+      const total = charmOf(c, s.name)?.most ? fx.temp.count * fx.temp.die + bonus : rollDamage(e.rng, { count: fx.temp.count * (s.brought ? charmOf(c, s.name)?.times ?? 1 : 1), die: (s.brought && charmOf(c, s.name)?.die) || fx.temp.die, bonus }).total;
       if (!giveTemp(e, t, total, s.name)) say(e, c, 'note', `  ${t.name} has as many temporary hit points already.`, { detail: { target: t.id } });
       if (!gives) continue;
     }
-    const boon       = { spell: s.name, source: c.id, appliesTo: [], ...turns };
+    const boon       = { spell: s.name, source: c.id, appliesTo: [], ...turns, ...until(e, c, t, fx) };
     if (gives) boon.gives = settle(e, c, t, gives, s.name);
     if (fx.again) boon.lends = lending(e, c, s, castAt);
     if (fx.weapon) {
@@ -380,7 +386,7 @@ export function castEffect(e           , c           , s           , castAt     
     if (fx.strike) {
       if (fx.strike !== true) {
         const more = fx.strikeMore?.against.includes(typeOf(t)) ? fx.strikeMore.count : 0;
-        const bigger = (d            ) => ({ count: d.count + above + more, die: d.die, bonus: 0, type: d.type  });
+        const bigger = (d            ) => ({ count: d.count * (s.brought ? charmOf(c, s.name)?.times ?? 1 : 1) + above + more, die: (s.brought && charmOf(c, s.name)?.die) || d.die, bonus: 0, type: d.type  });
         harm(e, c, t, s.name, rollAll(e, [bigger(fx.strike)], e.turn.struck?.crit));
       }
       if (boon.gives?.eachTurn?.dice) boon.gives.eachTurn.dice.count += above;
@@ -426,7 +432,7 @@ export function castEffect(e           , c           , s           , castAt     
       say(e, c, 'note', `  ${t.name} is ${fx.condition}.`, { detail: { target: t.id } });
     }
     if (fx.hides) { boon.holds = 'invisible'; if (fx.hides === 'once') boon.breaks = true; }
-    if (boon.gives || boon.held || boon.lends || fx.hides) {
+    if (boon.gives || boon.held || boon.lends || fx.hides || (s.brought && fx.to && (fx.lasts || s.duration !== 'instantaneous') && !fx.condition && !fx.temp && !fx.lifts && !fx.strike)) {
       give(e, t, boon);
       if (fx.hides) {
         // Better than hiding, which it takes the place of.
@@ -434,7 +440,7 @@ export function castEffect(e           , c           , s           , castAt     
         C.apply(t, { name: 'invisible', source: c.id, until: 'permanent', spell: s.name });
       }
       if (fx.state) begun(e, t, boon);
-      else say(e, c, 'note', `  ${t.name} is under ${s.name}: ${fx.card.charAt(0).toLowerCase()}${fx.card.slice(1)}.`, { detail: { target: t.id } });
+      else say(e, c, 'note', `  ${t.name} is under ${s.name}: ${/^[A-Z][A-Z]/.test(fx.card) ? fx.card[0] : fx.card.charAt(0).toLowerCase()}${fx.card.slice(1)}.`, { detail: { target: t.id } });
       if (fx.moves) readPrey(e, c, t, s.name);
       if (fx.acts) playActs(e, c, { ...s, acts: fx.acts });
     }

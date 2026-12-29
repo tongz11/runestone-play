@@ -1,16 +1,16 @@
 // Builds runtime combatants (§12). Party members and monsters converge on one
 // shape here so that nothing downstream -- resolution, scoring, the UI -- has to
 // branch on which side a creature is on.
-import { content, item, monster, spell } from './content.js?v=my7rbcfw';
-import { castingOf, freshUses } from './monster-spells.js?v=my7rbcfw';
-import { deriveCharacter } from './character.js?v=my7rbcfw';
+import { content, item, monster, spell } from './content.js?v=my825u0j';
+import { castingOf, freshUses } from './monster-spells.js?v=my825u0j';
+import { deriveCharacter } from './character.js?v=my825u0j';
                                                        
-import { featuresOf } from './features.js?v=my7rbcfw';
-import { featuresFor } from './packs.js?v=my7rbcfw';
-import { picksOf } from './picks.js?v=my7rbcfw';
-import { charmsFrom, triggersFrom } from './magic.js?v=my7rbcfw';
-import { alwaysOf, chosenAlways, discoveriesOf } from './classes.js?v=my7rbcfw';
-import { ABILITIES, FOOTPRINT } from './types.js?v=my7rbcfw';
+import { featuresOf } from './features.js?v=my825u0j';
+import { featuresFor } from './packs.js?v=my825u0j';
+import { picksOf } from './picks.js?v=my825u0j';
+import { charmsFrom, triggersFrom } from './magic.js?v=my825u0j';
+import { alwaysOf, chosenAlways, discoveriesOf } from './classes.js?v=my825u0j';
+import { ABILITIES, FOOTPRINT } from './types.js?v=my825u0j';
              
                                                                                             
                     
@@ -135,6 +135,8 @@ export function combatantFromCharacter(
 )            {
   const c                   = 'maxHp' in def ? def                     : deriveCharacter(def);
 
+  // Extra attacks can come from a pack as well (D133).
+  const swings = Math.max(c.attacksPerAction ?? 1, featuresOf(c.class, c.subclass, c.level, picksOf(c), c.mods).features.attacks ?? 1);
   const actions                    = c.attacks.map(a => ({
     name: a.name ?? 'Attack',
     type: 'action',
@@ -145,13 +147,13 @@ export function combatantFromCharacter(
 
   // Extra Attack and the like are represented the same way monsters are, so the
   // turn loop never needs a party-specific branch.
-  if ((c.attacksPerAction ?? 1) > 1) {
+  if (swings > 1) {
     actions.unshift({
       name: 'Multiattack',
       type: 'action',
       kind: 'multiattack',
       uses: null,
-      text: `${c.name} makes ${c.attacksPerAction} weapon attacks.`,
+      text: `${c.name} makes ${swings} weapon attacks.`,
     });
   }
 
@@ -166,7 +168,7 @@ export function combatantFromCharacter(
   }
   const own = [...prepared, ...cantrips];
   const picks = picksOf(c);
-  const { features, does, reacts = [], traits, choices, strikes, alters } = featuresOf(c.class, c.subclass, c.level, picks, c.mods);
+  const { features, does, reacts = [], traits, choices, strikes, alters, pools } = featuresOf(c.class, c.subclass, c.level, picks, c.mods);
   const forms = featuresFor(content().packs ?? [], c.class, c.subclass, c.level, picks).flatMap(f => f.form ?? []);
   const triggers = triggersFrom([...does, ...(c.worn ?? [])]);
   const charms = charmsFrom([...does, ...(c.worn ?? [])], own, { dc: c.spellSaveDc, toHit: c.spellAttackBonus, pb: c.proficiencyBonus, mods: c.mods });
@@ -176,8 +178,15 @@ export function combatantFromCharacter(
   }
   // So is what can be done once a long rest as a fight starts.
   for (const t of traits ?? []) if (t.primes) charms[t.name] = { item: t.name, left: 1, uses: 1, back: 0, feature: true, self: true, only: true, dc: 0, toHit: 0 };
+  // A pool with no button of its own; and what names a pool without saying how much is in it has what the pool has.
+  for (const p of pools ?? []) charms[p.name] = { item: p.name, left: p.uses, uses: p.uses, back: p.back, pool: p.name, feature: true, self: true, only: true, dc: 0, toHit: 0 };
+  for (const x of Object.values(charms)) if (x.feature && x.pool && x.uses === null) {
+    const from = Object.values(charms).find(y => y.pool === x.pool && y.uses !== null);
+    x.left = x.uses = from?.uses ?? 0;
+    if (from?.back) x.back = from.back;
+  }
   // Neither is anything they could choose to cast.
-  const byItself = new Set([...reacts, ...(traits ?? []).filter(t => t.primes)].map(x => x.name));
+  const byItself = new Set([...Object.entries(charms).filter(([, x]) => x.quiet).map(([name]) => ({ name })), ...(pools ?? []), ...reacts, ...(traits ?? []).filter(t => t.primes)].map(x => x.name));
 
   return {
     id: nextId(c.key),

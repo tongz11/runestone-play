@@ -4,15 +4,15 @@
 // breath, a Fireball, a Hold Person -- is the same shape: pick an area, find who
 // is in it, roll a save each, apply damage and conditions by outcome.
                                     
-import { averageDice, luckOdds, lucky, rethrow, rollD20, rollDamage } from './dice.js?v=my7rbcfw';
-import { atTable } from './reacts.js?v=my7rbcfw';
-import { applyDamage, damageMultiplier, weaken } from './attack.js?v=my7rbcfw';
-import { boonDice } from './spells.js?v=my7rbcfw';
-import { defensesOf, meanSigned, rollSigned } from './effects.js?v=my7rbcfw';
-import * as C from './conditions.js?v=my7rbcfw';
+import { averageDice, luckOdds, lucky, rethrow, rollD20, rollDamage } from './dice.js?v=my825u0j';
+import { atTable } from './reacts.js?v=my825u0j';
+import { applyDamage, damageMultiplier, weaken } from './attack.js?v=my825u0j';
+import { boonDice } from './spells.js?v=my825u0j';
+import { defensesOf, meanSigned, rollSigned } from './effects.js?v=my825u0j';
+import * as C from './conditions.js?v=my825u0j';
 import {
   CELL_FEET, hasLineOfSight, idx, inBounds, occupiedCells, sightCell, xy,
-} from './grid.js?v=my7rbcfw';
+} from './grid.js?v=my825u0j';
                                            
              
                                                                                            

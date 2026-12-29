@@ -7,12 +7,12 @@
 //
 // A background teaches one from level 1. A sheet with no `feats` is from before
 // there were any: it plays as it always did, and the tavern offers it that one.
-import { characterOptions, content } from './content.js?v=my7rbcfw';
-import { hasResolvableEffect, playable, spellData } from './spells.js?v=my7rbcfw';
-import { combatantFromCharacter } from './combatant.js?v=my7rbcfw';
-import { deriveCharacter } from './character.js?v=my7rbcfw';
-import { classFeatures } from './classes.js?v=my7rbcfw';
-import { chosenKinSkills, picksOf, STYLES } from './picks.js?v=my7rbcfw';
+import { characterOptions, content } from './content.js?v=my825u0j';
+import { hasResolvableEffect, playable, spellData } from './spells.js?v=my825u0j';
+import { combatantFromCharacter } from './combatant.js?v=my825u0j';
+import { deriveCharacter } from './character.js?v=my825u0j';
+import { classFeatures } from './classes.js?v=my825u0j';
+import { chosenKinSkills, picksOf, STYLES } from './picks.js?v=my825u0j';
                                         
                                                    
                                                         

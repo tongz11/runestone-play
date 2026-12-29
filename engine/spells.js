@@ -5,16 +5,16 @@
 // The rest keep their text and are surfaced as unimplemented (D9) rather than
 // silently doing nothing.
                                     
-import { parseDice } from './dice.js?v=my7rbcfw';
-import { spell as lookupSpell, content } from './content.js?v=my7rbcfw';
-import { bestType, damageLessOf, diceFor, effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, typeOf } from './effects.js?v=my7rbcfw';
+import { parseDice } from './dice.js?v=my825u0j';
+import { spell as lookupSpell, content, spellHere } from './content.js?v=my825u0j';
+import { bestType, damageLessOf, diceFor, effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, typeOf } from './effects.js?v=my825u0j';
                                                                                                                  
                                                    
-import { charmOf, charmReady, insteadOf, numbersFor } from './magic.js?v=my7rbcfw';
-import { holds } from './traits.js?v=my7rbcfw';
-import { obscuresFromText } from './zones.js?v=my7rbcfw';
-import { lentTo, notYet } from './again.js?v=my7rbcfw';
-import { kinOf, marksOf, slotTrades } from './alters.js?v=my7rbcfw';
+import { charmOf, charmReady, insteadOf, numbersFor } from './magic.js?v=my825u0j';
+import { holds } from './traits.js?v=my825u0j';
+import { obscuresFromText } from './zones.js?v=my825u0j';
+import { lentTo, notYet } from './again.js?v=my825u0j';
+import { kinOf, marksOf, slotTrades } from './alters.js?v=my825u0j';
                                            
 
                             
@@ -101,6 +101,11 @@ import { kinOf, marksOf, slotTrades } from './alters.js?v=my7rbcfw';
                 
 
                                                                                              
+                                                                                                                             
+                 
+              
+                                               
+                  
                                                                                                                 
                
                 
@@ -135,6 +140,22 @@ export function spellProfile(s           , c           , dice              )    
 export const TURNED = 'Turn Undead';
 /** Whether this creature is a kind the spell can touch. */
 export const touches = (s           , t           )          => !s.only || typeOf(t) === s.only;
+
+/**
+ * Somebody read back from a save, without the powers nothing here knows any more: the pack file they came from was taken off
+ * this device, or no longer has them (D133). What is already on them runs its course.
+ */
+export function withoutGone                              (c   )    {
+  const gone = new Set([...(c.spells ?? []), ...(c.cantrips ?? [])].filter(n => !spellHere(n)));
+  if (gone.size) {
+    c.spells = c.spells?.filter(n => !gone.has(n));
+    c.cantrips = c.cantrips?.filter(n => !gone.has(n));
+    for (const n of gone) delete c.charms?.[n];
+  }
+  if (c.triggers?.some(t => t.power && !spellHere(t.power))) c.triggers = c.triggers.filter(t => !t.power || spellHere(t.power));
+  for (const b of c.boons ?? []) if (b.lends && !spellHere(b.lends.name)) delete b.lends;
+  return c;
+}
 
 export const spellData = (name        )            => lookupSpell(name)             ;
 
@@ -327,7 +348,7 @@ export function damageFor(s           , castAt        , casterLevel        )    
 /** The same for one caster: with what their class adds to one damage roll (D128), or to its own powers' dice. */
 export function damageOf(s           , castAt        , c           )               {
   const charm = charmOf(c, s.name), lent = charm?.lent, times = charm?.times ?? 1, more = addedBy(s, c) + honedFor(s, c).adds + (s.addsMod ? castingMod(c, s.name) : 0);
-  const dice = damageFor(s, lent && s.level ? lent.castAt : castAt, c.level ?? 1).map(d => (lent?.type ? { ...d, type: lent.type } : d));
+  const dice = damageFor(s, lent && s.level ? lent.castAt : castAt, c.level ?? 1).map(d => (lent?.type ? { ...d, type: lent.type } : s.brought && charm?.die ? { ...d, die: charm.die } : d));
   const again = s.altered?.rerolls, bursts = ruleOf(s.name)?.bursts ? castingMod(c, s.name) : 0;
   return times === 1 && !more && !again && !bursts ? dice : dice.map((d, i) => ({ ...d, count: d.count * times, bonus: d.bonus + (i ? 0 : more), ...(again ? { rerolls: again } : {}), ...(bursts > 0 ? { bursts } : {}) }));
 }
@@ -336,7 +357,7 @@ export function damageOf(s           , castAt        , c           )            
 export function typedFor(s           , c           , dice              , t           , first = true)               {
   const types = ruleOf(s.name)?.chooses;
   if (!types) return dice;
-  const kin = s.of || charmOf(c, s.name)?.only ? null : kinOf(c), best = bestType(types, t);
+  const kin = s.of || charmOf(c, s.name)?.only ? null : kinOf(c, types), best = bestType(types, t);
   const own = kin && types.includes(kin.type) && bestType([kin.type, best], t) === kin.type;
   return dice.map((d, i) => ({ ...d, type: own ? kin.type : best, bonus: d.bonus + (own && first && !i ? kin.plus : 0) }));
 }
@@ -344,10 +365,11 @@ export function typedFor(s           , c           , dice              , t      
 function addedBy(s           , c           )         {
   const f = c.features, charm = charmOf(c, s.name);
   if (s.of) return 0;
+  if (s.brought) return charm?.plus ?? 0;
   if (s.art) return charm?.feature && charm.mod === undefined && s.save && s.damage && !s.mends ? Math.max(0, c.mods.wis) : 0;   // Divine Spark
   if (charm?.only) return 0;
   // Not where it lies on the ground and burns turn after turn: it is for one damage roll.
-  const kin = kinOf(c);
+  const kin = kinOf(c, s.damageTypes);
   if (kin && s.damageTypes.includes(kin.type) && !ruleOf(s.name)?.chooses && !ruleOf(s.name)?.zone) return kin.plus;
   if (f?.empowers && s.school === 'Evocation' && s.classes.includes('Wizard')) return Math.max(0, c.mods.int);
   return f?.fervent && s.level === 0 && s.classes.includes(c.identity?.class ?? '') ? Math.max(0, c.mods.wis) : 0;
@@ -359,6 +381,7 @@ function addedBy(s           , c           )         {
  */
 export function isHealing(s           )          {
   if (s.heals === false) return false;
+  if (s.brought) return true;
   const text = Array.isArray(s.description) ? s.description.join(' ') : String(s.description ?? '');
   // Not Chill Touch's "it can't regain Hit Points".
   return /(?<!(?:can't|cannot|can’t) )\bregains?\b[^.]*\bHit Points\b/i.test(text);
@@ -399,7 +422,7 @@ export function targetCountFor(s           , castAt         , caster            
   const text = Array.isArray(s.description) ? s.description.join(' ') : String(s.description ?? '');
   const m = text.match(/\bUp to (one|two|three|four|five|six|\d+) creatures\b/i);
   const words                         = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6 };
-  const base = effectOf(s.name)?.targets ?? (m ? (words[m[1].toLowerCase()] ?? Number(m[1]) ?? 1) : (s.targetCount ?? 1));
+  const base = effectOf(s.name)?.targets ?? (m && !s.brought ? (words[m[1].toLowerCase()] ?? Number(m[1]) ?? 1) : (s.targetCount ?? 1));
 
   const from = gainsTargets(s);
   if (from && castAt != null) {
@@ -440,7 +463,7 @@ export function needsTargetFor(s           , caster           )                 
  */
 export function boonFor(s           , caster           )              {
   // What effects.json describes is cast from there, whatever its words look like (D129).
-  if (ruleOf(s.name)) return null;
+  if (s.brought || ruleOf(s.name)) return null;
   const text = Array.isArray(s.description) ? s.description.join(' ') : String(s.description ?? '');
   if (isHealing(s)) return null;
 
@@ -512,7 +535,7 @@ export function areaOf(s           )              {
     // so every aura spell arrives shapeless -- Spirit Guardians came through
     // with no area at all and was asking for a single enemy to hit. Read the
     // shape back out of the text (D27).
-    const m = EMANATION.exec(textOf(s));
+    const m = s.brought ? null : EMANATION.exec(textOf(s));
     return m ? { shape: 'emanation', size: Number(m[1]) } : null;
   }
   const shape = s.shape.type.toLowerCase();
@@ -537,7 +560,7 @@ export function saveEffectFor(
   castAt        ,
 )                    {
   if (s.sure) {
-    return { ability: 'con', dc: 0, sure: true, damage: dealsItsOwnDamage(s) ? damageFor(s, castAt, caster.level ?? 1) : [], onSuccess: 'none', conditions: conditionsFromText(s), source: caster.id, spell: s.name };
+    return { ability: 'con', dc: 0, sure: true, damage: dealsItsOwnDamage(s) ? s.brought ? damageOf(s, castAt, caster) : damageFor(s, castAt, caster.level ?? 1) : [], onSuccess: 'none', conditions: conditionsFromText(s), source: caster.id, spell: s.name };
   }
   // A spell that bursts after its attack asks the save of the burst, not of the target first.
   if (!s.save || ruleOf(s.name)?.burst) return null;
@@ -648,7 +671,7 @@ export const dealsItsOwnDamage = (s           )          => spellDamageVerdict(s
  * badly wrong. Only 44 of the 57 damaging save spells say a success halves it.
  */
 export function halvesOnSuccess(s           )          {
-  return dealsItsOwnDamage(s) && HALF_ON_SAVE.test(textOf(s));
+  return dealsItsOwnDamage(s) && (s.brought ? Boolean(s.half) : HALF_ON_SAVE.test(textOf(s)));
 }
 
 /**
@@ -687,7 +710,7 @@ export const isScripted = (s           )          => SCRIPTED_SPELLS.has(s.name)
 /** "is pushed 10 feet away from you" on a failed save: Thunderwave and Gust of Wind. */
 export function pushOf(s           )                                                  {
   if (s.push) return s.push;
-  const m = s.save ? /\bpushed (\d+) feet away from you\b/i.exec(textOf(s)) : null;
+  const m = s.save && !s.brought ? /\bpushed (\d+) feet away from you\b/i.exec(textOf(s)) : null;
   return m ? { feet: Number(m[1]), from: 'you' } : null;
 }
 
@@ -696,11 +719,11 @@ export const playable = (s           , c           )          =>
   Boolean(s.auto || isScripted(s) || ruleOf(s.name) || boonFor(s, c)?.leap || obscures(s));
 
 /** Leaves a cloud nobody sees through, on a patch of ground. */
-export const obscures = (s           )          => Boolean(areaOf(s)) && Boolean(ruleOf(s.name)?.zone?.obscures || obscuresFromText(textOf(s)));
+export const obscures = (s           )          => Boolean(areaOf(s)) && Boolean(ruleOf(s.name)?.zone?.obscures || (!s.brought && obscuresFromText(textOf(s))));
 
 export function hasResolvableEffect(s           , caster           )          {
   return isScripted(s) || Boolean(ruleOf(s.name))
-    || Boolean(pushOf(s) || s.swaps || s.surges || s.acts || s.preserves || s.intercedes || s.recharges || s.makes || s.shapes || obscures(s))
+    || Boolean(pushOf(s) || s.swaps || s.swings || s.surges || s.acts || s.preserves || s.intercedes || s.recharges || s.makes || s.shapes || obscures(s))
     // A healing match is only resolvable when there is a die to roll. Beacon
     // of Hope reads as healing ("regains the maximum number of Hit Points
     // possible from any healing") but carries no damage/healing notation of
@@ -766,7 +789,7 @@ export function conditionsFromText(s           )                                
   if (s.inflicts) return [s.inflicts.name, s.inflicts.also].filter(n => n !== undefined).map(name => ({ name, until: 'rounds'         , rounds: s.inflicts .rounds }));
   // Open5e gives description as a string; the PHB parser gives an array.
   const text = Array.isArray(s.description) ? s.description.join(' ') : String(s.description ?? '');
-  if (!s.save) return [];
+  if (!s.save || s.brought) return [];
   const found                  = [];
 
   for (const word of CONDITION_WORDS) {

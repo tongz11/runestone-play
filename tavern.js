@@ -959,7 +959,7 @@
   const setOn = keys => { try { localStorage.setItem(ON, JSON.stringify(keys)); } catch { /* it holds until the page is closed */ } };
 
   // Their own files. They are kept in this browser and read by the engine on this device, and go nowhere else.
-  const OWN = 'sim-own-packs', LONGEST = 200_000;
+  const OWN = 'sim-own-packs', LONGEST = 600_000;
   const ownFiles = () => { try { const l = JSON.parse(localStorage.getItem(OWN)); return Array.isArray(l) ? l.filter(f => typeof f?.text === 'string') : []; } catch { return []; } };
   const keep = files => { try { localStorage.setItem(OWN, JSON.stringify(files)); return true; } catch { return false; } };
   /** The browser build reads them as it starts (web/boot.ts). A server on this computer has to be told. */
@@ -972,7 +972,7 @@
     const load = async () => { await changed(); all = (await call('/api/campaign/packs'))?.packs ?? all; draw(); };
     async function read(file) {
       const name = file.name, sorry = problems => { said = { name, problems }; draw(); };
-      if (file.size > LONGEST * 3) return sorry(['The file is too big: 200 thousand letters at most.']);
+      if (file.size > LONGEST * 3) return sorry(['The file is too big: 600 thousand letters at most.']);
       const text = await file.text(), r = await call('/api/packs/own', { text });
       if (!r) return;
       if (r.problems) return sorry(r.problems);

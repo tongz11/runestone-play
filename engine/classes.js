@@ -1,10 +1,10 @@
 // What a class is to the campaign (D129): who can be hired, and what its
 // features say about choices and spell lists. All of it comes from the packs, so
 // that no module has a list of classes of its own.
-import { characterOptions, content, rules } from './content.js?v=my7rbcfw';
-import { featuresFor } from './packs.js?v=my7rbcfw';
+import { characterOptions, content, rules } from './content.js?v=my825u0j';
+import { featuresFor } from './packs.js?v=my825u0j';
                                                          
-import { picksOf } from './picks.js?v=my7rbcfw';
+import { picksOf } from './picks.js?v=my825u0j';
                                                    
 
                                                                                  

@@ -4,11 +4,11 @@
 // the UI shows "68% to hit" from it, so the maths lives here once and nowhere
 // else. It is pure -- it consumes no randomness and mutates nothing.
                                     
-import { averageDice, averageDie, bestOfTwo, luckOdds, lucky, rethrow, rollD20, rollDamage, resolveMode } from './dice.js?v=my7rbcfw';
-import { atTable } from './reacts.js?v=my7rbcfw';
-import * as C from './conditions.js?v=my7rbcfw';
-import { acWith, armed, bestType, damageLessOf, defensesOf, hitDice, imageChance, imagesBetween, meanSigned, rollSigned, strikeFlat } from './effects.js?v=my7rbcfw';
-import { rollSave, saveFailChance } from './saves.js?v=my7rbcfw';
+import { averageDice, averageDie, bestOfTwo, luckOdds, lucky, rethrow, rollD20, rollDamage, resolveMode } from './dice.js?v=my825u0j';
+import { atTable } from './reacts.js?v=my825u0j';
+import * as C from './conditions.js?v=my825u0j';
+import { acWith, armed, bestType, damageLessOf, defensesTo, hitDice, imageChance, imagesBetween, meanSigned, rollSigned, strikeFlat } from './effects.js?v=my825u0j';
+import { rollSave, saveFailChance } from './saves.js?v=my825u0j';
                    
                                                                       
                                                        
@@ -159,7 +159,7 @@ export function previewAttack(
   let critChance = opts.autoCrit ? hitChance : applyMode((21 - critOn(attacker, profile)) / 20, mode);
   if (found && mode !== 'disadvantage' && !opts.autoCrit) critChance += found * (21 - critOn(attacker, profile)) / 20 / once;
 
-  const packets = partsOf(attacker, profile, opts), least = leastOf(attacker, profile), defenses = defensesOf(target);
+  const packets = partsOf(attacker, profile, opts), least = leastOf(attacker, profile), defenses = defensesTo(target, attacker);
   let averageOnHit = 0;
   let averageOnCrit = 0;
   packets.forEach((d, i) => {
@@ -218,12 +218,12 @@ export function shave(damage                , off        )       {
 }
 
 /** Applies damage to a combatant, spending temporary hit points first. `taken` counts those too. */
-export function applyDamage(target           , packets                )   
+export function applyDamage(target           , packets                , from            )   
                                                                 
   {
   const before = target.hp;
   let applied = 0, taken = 0;
-  const defenses = defensesOf(target);
+  const defenses = defensesTo(target, from);
 
   // Resistance, the cantrip: a die off one type of damage, once a turn, before anything halves it.
   const table = atTable();
@@ -365,7 +365,7 @@ export function resolveAttack(
   if (hit && opts.halve?.(damage.reduce((n, d) => n + d.amount, 0))) for (const d of damage) d.amount = Math.floor(d.amount / 2);
 
   const { applied, before, after, taken } = hit
-    ? applyDamage(target, damage)
+    ? applyDamage(target, damage, attacker)
     : { applied: 0, before: target.hp, after: target.hp, taken: 0 };
 
   const shield = hit && opts.adjacent && profile.attackType !== 'ranged' && target.boons?.find(b => b.gives?.hurtsBack);

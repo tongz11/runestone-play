@@ -23,11 +23,13 @@
 // `map` is shared by reference rather than cloned: the battle map's terrain
 // never changes once a fight starts, so copying it would only cost time for
 // no safety.
-import { Rng } from '../rng.js?v=my7rbcfw';
-import { spreadAuras } from '../auras.js?v=my7rbcfw';
-import { letDown, loadMap } from '../grid.js?v=my7rbcfw';
-import { walled } from './walls.js?v=my7rbcfw';
+import { Rng } from '../rng.js?v=my825u0j';
+import { spreadAuras } from '../auras.js?v=my825u0j';
+import { withoutGone } from '../spells.js?v=my825u0j';
+import { letDown, loadMap } from '../grid.js?v=my825u0j';
+import { walled } from './walls.js?v=my825u0j';
                                                  
+                                             
                                                            
 
 function cloneRng(rng     )      {
@@ -158,6 +160,9 @@ export function deserializeEncounter(json        )            {
     sap: new Map(turnFlags.mastery.sap),
     slow: new Map(turnFlags.mastery.slow),
   };
+
+  // A pack file taken off this device takes its powers with it, and not the fight.
+  for (const c of rest.combatants               ) if (c.side === 'party') withoutGone(c);
 
   // A bridge that was cut stays cut (D109): the map file does not know.
   let map = loadMap(mapKey);

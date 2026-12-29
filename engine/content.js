@@ -5,11 +5,12 @@
 // lets the same engine run under Node, in a browser, and in D18's Web Worker:
 // only the two small adapters -- load-node.ts and load-web.ts -- know how bytes
 // arrive.
-import { checkCampaignContent } from './campaign-content.js?v=my7rbcfw';
-import { packProblems,           } from './packs.js?v=my7rbcfw';
-import { effectProblems,                  } from './effects.js?v=my7rbcfw';
-import { withLater } from './again.js?v=my7rbcfw';
-import { withForms } from './forms.js?v=my7rbcfw';
+import { checkCampaignContent } from './campaign-content.js?v=my825u0j';
+import { packProblems,           } from './packs.js?v=my825u0j';
+import { effectProblems,                  } from './effects.js?v=my825u0j';
+import { withLater } from './again.js?v=my825u0j';
+import { powerEffect, powerSpell } from './pack-powers.js?v=my825u0j';
+import { withForms } from './forms.js?v=my825u0j';
                                                                                     
                                                
                                                                                    
@@ -217,6 +218,14 @@ export function shelve(pack      )       {
   const [one] = withForms([pack], content().monsters), at = shelf.findIndex(p => p.key === pack.key);
   shelf = at < 0 ? [...shelf, one] : shelf.map((p, i) => (i === at ? one : p));
   using = '';
+  // Its powers can be looked up from now on, whether or not it is in use: a fight may still be going on that has them.
+  const c = content();
+  for (const p of one.powers ?? []) {
+    const fx = powerEffect(p);
+    c.bySpellName.set(p.name.toLowerCase(), powerSpell(p));
+    c.effects ??= {};
+    if (fx) c.effects[p.name] = fx; else delete c.effects[p.name];
+  }
 }
 export function unshelve(key        )       {
   shelf = shelf.filter((p, i) => !i || p.key !== key);
@@ -247,6 +256,9 @@ export function spell(name        ) {
   if (!found) throw new Error(`no spell in the bundle called ${JSON.stringify(name)}`);
   return found;
 }
+
+/** Whether there is a spell or power of this name here. One out of a pack taken off this device is not. */
+export const spellHere = (name        )          => content().bySpellName.has(name.toLowerCase());
 
 export function item(key        ) {
   const found = content().byItemKey.get(key);

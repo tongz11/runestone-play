@@ -2,19 +2,19 @@
 // (Flurry of Blows, Stunning Strike, Step of the Wind, Patient Defense; D129). As in
 // stances.ts nothing is named: it reads what the creature has, and weighs it with the
 // engine's own previews (D12).
-import { attackOptions, attacksPerAction, inRange, living, occupancy } from '../engine/encounter.js?v=my7rbcfw';
+import { attackOptions, attacksPerAction, inRange, living, occupancy } from '../engine/encounter.js?v=my825u0j';
                                                                 
-import { previewAttack } from '../engine/attack.js?v=my7rbcfw';
-import * as C from '../engine/conditions.js?v=my7rbcfw';
-import { canStopAt, creatureDistance, xy } from '../engine/grid.js?v=my7rbcfw';
-import { defensesOf, effectOf, givesAny, typeOf } from '../engine/effects.js?v=my7rbcfw';
-import { armsFor } from '../engine/encounter/lasting.js?v=my7rbcfw';
-import { creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my7rbcfw';
+import { previewAttack } from '../engine/attack.js?v=my825u0j';
+import * as C from '../engine/conditions.js?v=my825u0j';
+import { canStopAt, creatureDistance, xy } from '../engine/grid.js?v=my825u0j';
+import { defensesOf, effectOf, givesAny, typeOf } from '../engine/effects.js?v=my825u0j';
+import { armsFor } from '../engine/encounter/lasting.js?v=my825u0j';
+import { creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my825u0j';
                                                  
-import { charmReady } from '../engine/magic.js?v=my7rbcfw';
-import { landingChance, poolOf, strikesLeft, strikesNow } from '../engine/encounter/strikes.js?v=my7rbcfw';
-import { beyondHelp, profileFor } from '../engine/encounter/shared.js?v=my7rbcfw';
-import { castable, slotsRemaining, spellData } from '../engine/spells.js?v=my7rbcfw';
+import { charmOf, charmReady } from '../engine/magic.js?v=my825u0j';
+import { landingChance, poolOf, strikesLeft, strikesNow } from '../engine/encounter/strikes.js?v=my825u0j';
+import { beyondHelp, profileFor } from '../engine/encounter/shared.js?v=my825u0j';
+import { castable, slotsRemaining, spellData } from '../engine/spells.js?v=my825u0j';
                                                         
                                                            
 
@@ -157,7 +157,7 @@ export function rideTheBlow(e           , c           )       {
     const levels = c.spellSlots?.length ? slots.flatMap((n, i) => (n > 0 && i + 1 >= s.level && !(free && i + 1 === s.level) ? [i + 1] : [])) : [];
     if (free || !c.spellSlots?.length) levels.push(s.level);
     for (const castAt of levels) {
-      const each = (dice.count + castAt - s.level) * (dice.die + 1) / 2, now = (each + more * (dice.die + 1) / 2) * (hit .crit ? 2 : 1) * times;
+      const own = charmOf(c, s.name), each = spellData(s.name).brought ? dice.count * (own?.times ?? 1) * ((own?.die ?? dice.die) + 1) / 2 : (dice.count + castAt - s.level) * (dice.die + 1) / 2, now = (each + more * (dice.die + 1) / 2) * (hit .crit ? 2 : 1) * times;
       // What goes on burning, or leaves it open to the rest of the party, is worth something only on somebody left standing.
       const after = t.hp > now ? (fx .gives?.eachTurn ? each * times : fx .gives?.attacked ? 4 : 0) : 0;
       const n = Math.min(t.hp, now) + after - (free && castAt === s.level ? 0 : 1 + (c.features?.respite ? 2.5 : 4.5) * castAt);

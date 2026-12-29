@@ -3,15 +3,15 @@
 // out loud, or are found. Being found is each enemy's passive Perception
 // against what was rolled, at the start of its turn, once nothing much stands
 // between the two.
-import { abilityCheckBonus } from '../combatant.js?v=my7rbcfw';
-import * as C from '../conditions.js?v=my7rbcfw';
-import { atTable } from '../reacts.js?v=my7rbcfw';
+import { abilityCheckBonus } from '../combatant.js?v=my825u0j';
+import * as C from '../conditions.js?v=my825u0j';
+import { atTable } from '../reacts.js?v=my825u0j';
                                              
                                                  
-import { checkRoll, quickThinking } from './checks.js?v=my7rbcfw';
-import { without } from './walls.js?v=my7rbcfw';
-import { living, say } from './shared.js?v=my7rbcfw';
-import { coverFor, smokeBetween } from './targeting.js?v=my7rbcfw';
+import { checkRoll, quickThinking } from './checks.js?v=my825u0j';
+import { without } from './walls.js?v=my825u0j';
+import { living, say } from './shared.js?v=my825u0j';
+import { coverFor, smokeBetween } from './targeting.js?v=my825u0j';
 
 export const HIDE_DC = 15;
 const HIDDEN = 'Hide';

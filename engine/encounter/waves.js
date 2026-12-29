@@ -3,20 +3,20 @@
 // get ready for it. When the round turns over it is there, and runs to the
 // nearest cover -- through whatever overwatch was set for it. It acts after
 // everybody else, so nobody is struck by somebody they had no turn to answer.
-import { combatantFromMonster, resetIds } from '../combatant.js?v=my7rbcfw';
-import { parseEnemyList } from '../enemies.js?v=my7rbcfw';
-import { monster } from '../content.js?v=my7rbcfw';
-import { CELL_FEET, canStand, canStopAt, costMap, creatureDistance, groundLevel, idx, inBounds, occupancyOf, pathTo, xy } from '../grid.js?v=my7rbcfw';
+import { combatantFromMonster, resetIds } from '../combatant.js?v=my825u0j';
+import { parseEnemyList } from '../enemies.js?v=my825u0j';
+import { monster } from '../content.js?v=my825u0j';
+import { CELL_FEET, canStand, canStopAt, costMap, creatureDistance, groundLevel, idx, inBounds, occupancyOf, pathTo, xy } from '../grid.js?v=my825u0j';
                                                     
                                                 
                                                  
-import { living, markDown, say } from './shared.js?v=my7rbcfw';
-import { coverFor } from './targeting.js?v=my7rbcfw';
-import { watchersStrike } from './movement.js?v=my7rbcfw';
-import { zonesEntered } from './zone-effects.js?v=my7rbcfw';
-import { sweeps } from './shove.js?v=my7rbcfw';
-import { inOmen } from './omens.js?v=my7rbcfw';
-import { spreadAuras } from '../auras.js?v=my7rbcfw';
+import { living, markDown, say } from './shared.js?v=my825u0j';
+import { coverFor } from './targeting.js?v=my825u0j';
+import { watchersStrike } from './movement.js?v=my825u0j';
+import { zonesEntered } from './zone-effects.js?v=my825u0j';
+import { sweeps } from './shove.js?v=my825u0j';
+import { inOmen } from './omens.js?v=my825u0j';
+import { spreadAuras } from '../auras.js?v=my825u0j';
 
 /** Where one lot of reinforcements has got to. */
                             

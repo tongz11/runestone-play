@@ -1,20 +1,21 @@
 // Dice held and reactions that change a roll (D129). Each is offered only when it
 // could change the result: a hero's player is asked (reaction-policy.ts), and an
 // enemy, or a hero left to itself, takes it by a simple rule.
-import { rethrow, rollD20 } from '../dice.js?v=my7rbcfw';
-import * as C from '../conditions.js?v=my7rbcfw';
-import { givesAny } from '../effects.js?v=my7rbcfw';
-import { charmOf, spendCharm } from '../magic.js?v=my7rbcfw';
+import { rethrow, rollD20 } from '../dice.js?v=my825u0j';
+import * as C from '../conditions.js?v=my825u0j';
+import { givesAny } from '../effects.js?v=my825u0j';
+import { charmOf, spendCharm } from '../magic.js?v=my825u0j';
                                          
                                                                      
-import { creatureDistance, bodySees } from '../grid.js?v=my7rbcfw';
+import { creatureDistance, bodySees } from '../grid.js?v=my825u0j';
                                        
-import { lowestSlotFor, spendSlot } from '../spells.js?v=my7rbcfw';
+import { under } from '../traits.js?v=my825u0j';
+import { lowestSlotFor, spendSlot } from '../spells.js?v=my825u0j';
                                                          
                                                  
-import { consultReactionPolicy } from './reaction-policy.js?v=my7rbcfw';
-import { smokeBetween } from './targeting.js?v=my7rbcfw';
-import { say } from './shared.js?v=my7rbcfw';
+import { consultReactionPolicy } from './reaction-policy.js?v=my825u0j';
+import { smokeBetween } from './targeting.js?v=my825u0j';
+import { say } from './shared.js?v=my825u0j';
 
 const most = (c        )         => (c.die ?? 0) + (c.flat ?? 0);
 const usual = (c        )         => Math.ceil((c.die ? (c.die + 1) / 2 : 0) + (c.flat ?? 0));
@@ -80,7 +81,7 @@ const note = (e           , c           , text        , target           )      
 /** Everybody's reactions of one kind, about one creature. */
 function offers(e           , when               , about           , who                           )          {
   return e.combatants.filter(c => c.reacts && c.hp > 0 && who(c))
-    .flatMap(c => c.reacts .filter(r => r.when === when && reaches(e, c, about, r)).map(react => ({ reactor: c, react, about })));
+    .flatMap(c => c.reacts .filter(r => r.when === when && (r.while ?? []).every(name => under(c, name)) && reaches(e, c, about, r)).map(react => ({ reactor: c, react, about })));
 }
 
 /** One reaction on a d20 test, if it could turn it. */
@@ -111,7 +112,7 @@ function onTest(e           , o       , roll            , t      , head        )
   if (again) {
     // Advantage on the new roll; with Disadvantage already, the two cancel.
     out = again === 'advantage' ? rollD20(e.rng, roll.modifiers, roll.mode === 'disadvantage' ? 'normal' : 'advantage') : rethrow(e.rng, roll);
-    note(e, c, `  ${c.name}: ${o.about === c ? '' : `${o.about.name} `}rolls again (${r.name}): ${roll.total} becomes ${out.total}.`, o.about);
+    note(e, c, `  ${c.name}: ${t.kind === 'attack' && r.when.endsWith('it') ? 'the attack is rolled' : `${o.about === c ? '' : `${o.about.name} `}rolls`} again (${r.name}): ${roll.total} becomes ${out.total}.`, o.about);
   } else {
     const n = (passed ? -1 : 1) * rolled(e, (passed ? take : add) );
     out = shifted(roll, r.name, n);
@@ -154,6 +155,8 @@ function test(e           , who           , roll            , t      )          
     return roll;
   }
   if (t.kind === 'check' && !t.passes(roll)) run(offers(e, 'saveFailed', who, mine).filter(o => o.react.checks));
+  if (t.kind === 'attack' && !t.passes(roll)) run(offers(e, 'missed', who, mine));
+  if (t.kind === 'attack' && !t.passes(roll)) run(offers(e, 'allyMissed', who, c => c.side === who.side && !mine(c)));
   const rolls = t.kind;
   if (t.passes(roll)) run(offers(e, 'foeSucceeds', who, c => c.side !== who.side).filter(o => (o.react.on ?? [rolls]).includes(rolls)));
   if (t.target && t.passes(roll)) run(offers(e, 'hit', t.target, c => c.id === t.target .id));

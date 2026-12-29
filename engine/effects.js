@@ -4,9 +4,10 @@
 // gives which, so nothing in code names a spell. Every rule asks here, in the one place
 // where that rule already lives, so a preview, the AI and the real roll read one answer.
 // Pure: no dice are rolled here but by `rollSigned`, and nothing here needs a fight.
-import { content } from './content.js?v=my7rbcfw';
-import { meets, standing, under } from './traits.js?v=my7rbcfw';
-import { aurasOn, inHalo } from './auras.js?v=my7rbcfw';
+import { holds } from './traits.js?v=my825u0j';
+import { content } from './content.js?v=my825u0j';
+import { meets, standing, under } from './traits.js?v=my825u0j';
+import { aurasOn, inHalo } from './auras.js?v=my825u0j';
                                         
                                     
                                                                                                                
@@ -30,6 +31,8 @@ import { aurasOn, inHalo } from './auras.js?v=my7rbcfw';
                      
                                                  
                        
+                                                       
+                        
                                            
                     
                      
@@ -97,7 +100,7 @@ import { aurasOn, inHalo } from './auras.js?v=my7rbcfw';
                                                                                                  
                                           
                                                                                                            
-                                                         
+                                                                        
                     
                                                                         
                                                     
@@ -367,14 +370,14 @@ export const WALLS = ['fire', 'thorns', 'wind', 'blades', 'stone', 'ice', 'force
  
 
 const GIVES = [
-  'ac', 'acAtLeast', 'acBare', 'speed', 'speedTimes', 'attacks', 'attacked', 'against', 'attacksCaster', 'attacksStr',
+  'ac', 'acAtLeast', 'acBare', 'speed', 'speedTimes', 'attacks', 'attacked', 'against', 'attacksCaster', 'attackedCaster', 'attacksStr',
   'attackDie', 'saveDie', 'checkDie', 'saves', 'saveFlat', 'saveAll', 'savesAgainst', 'checks', 'checksBest', 'deathSaves', 'hits',
   'weaponLess', 'damageLess', 'resist', 'resistOne', 'less', 'lessOne', 'immune', 'eachTurn', 'hurtsBack', 'warded', 'noReactions', 'oneThing',
   'oneAttack', 'extraAction', 'fumbles', 'deathWard', 'seesInvisible', 'freeMove', 'climb', 'fly', 'trueEyes', 'maxHealing', 'noHealing',
   'noOpportunity', 'immuneDamage', 'silenced', 'noCasting', 'casting', 'strikeFlat', 'initiative', 'checksAs', 'marked', 'onLeaving', 'wades', 'jumpTimes', 'images', 'arms', 'shared',
   'order', 'oneOf',
 ];
-const SWAYS = ['attacks', 'attacked', 'attacksCaster', 'attacksStr', 'checksBest', 'deathSaves', 'initiative', 'onLeaving'];
+const SWAYS = ['attacks', 'attacked', 'attacksCaster', 'attackedCaster', 'attacksStr', 'checksBest', 'deathSaves', 'initiative', 'onLeaving'];
 const ENTRY = [
   'to', 'card', 'gives', 'foe', 'targets', 'only', 'saveEnds', 'harm', 'condition', 'worsens', 'wakes', 'passes', 'onSave',
   'then', 'lifts', 'strike', 'unarmoured', 'worth', 'held', 'follows', 'lasts', 'spentBy', 'later', 'miss', 'chooses', 'bursts', 'leaps',
@@ -492,8 +495,8 @@ const withStrength = (p                           )          =>
 /** A number on the damage of every attack made with an ability: Rage's. */
 export const strikeFlat = (c           , p               )         =>
   (p.magic || !p.damage.length ? 0 : bundles(c, g => Boolean(g.strikeFlat)).reduce((n, [g]) => {
-    const { ability, flat } = g.strikeFlat ;
-    return n + (typeof flat === 'number' && (ability === 'str' ? withStrength(p) : p.ability === ability) ? flat : 0);
+    const { ability, flat, arm } = g.strikeFlat ;
+    return n + (typeof flat === 'number' && (!arm || p.kinds?.includes(arm)) && (!ability || (ability === 'str' ? withStrength(p) : p.ability === ability)) ? flat : 0);
   }, 0));
 
 export function attackBends(attacker           , target           , p                )        {
@@ -504,7 +507,10 @@ export function attackBends(attacker           , target           , p           
     if (p?.own) bend(out, g.casting?.attacks, `attacker: ${b.spell}`);
     if (b.source === target.id) bend(out, g.attacksCaster, `attacker: ${b.spell}`);
   }
-  for (const [g, b] of bundles(target)) if (counts(g, typeOf(attacker))) bend(out, g.attacked, `target: ${b.spell}`);
+  for (const [g, b] of bundles(target)) {
+    if (counts(g, typeOf(attacker))) bend(out, g.attacked, `target: ${b.spell}`);
+    if (b.source === attacker.id) bend(out, g.attackedCaster, `target: ${b.spell}`);
+  }
   return out;
 }
 
@@ -548,6 +554,12 @@ export const rollSigned = (rng     , die        )                               
 });
 
 /** Their defences, with what is on them now. */
+/** The same to somebody whose harm goes through some kinds of Resistance (D133). */
+export function defensesTo(c           , from            )           {
+  const d = defensesOf(c), through = from?.traits?.length ? from.traits.flatMap(t => (t.pierces && holds(from, t) ? t.pierces : [])) : [];
+  return through.length ? { ...d, resistances: d.resistances.filter(r => !through.includes(r)) } : d;
+}
+
 export function defensesOf(c           )           {
   const more = bundles(c).flatMap(([g]) => g.resist ?? []), none = bundles(c).flatMap(([g]) => g.immuneDamage ?? []);
   return more.length || none.length

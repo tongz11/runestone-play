@@ -7,34 +7,34 @@
 // spells, saves, zones, grid) and on `Encounter` / `Intent` / `LogEntry` /
 // `TurnState` as *types* from encounter.ts -- never as values -- so nothing
 // here can form a runtime import cycle with the modules that use it.
-import { breakConcentration, concentrationDc, removeBoons } from '../spells.js?v=my7rbcfw';
-import { rollSave } from '../saves.js?v=my7rbcfw';
+import { breakConcentration, concentrationDc, removeBoons } from '../spells.js?v=my825u0j';
+import { rollSave } from '../saves.js?v=my825u0j';
                                                     
-import { dropZonesFor } from '../zones.js?v=my7rbcfw';
+import { dropZonesFor } from '../zones.js?v=my825u0j';
                                         
-import * as C from '../conditions.js?v=my7rbcfw';
-import { roll, rollDamage } from '../dice.js?v=my7rbcfw';
-import { applyDamage, COVER_AC } from '../attack.js?v=my7rbcfw';
+import * as C from '../conditions.js?v=my825u0j';
+import { roll, rollDamage } from '../dice.js?v=my825u0j';
+import { applyDamage, COVER_AC } from '../attack.js?v=my825u0j';
                                           
-import { bodyCover, canStand, movementClass, occupancyOf, sightCell, speedOf } from '../grid.js?v=my7rbcfw';
-import { crosses, dropWalls } from './walls.js?v=my7rbcfw';
-import { TERRAIN } from '../grid.js?v=my7rbcfw';
+import { bodyCover, canStand, movementClass, occupancyOf, sightCell, speedOf } from '../grid.js?v=my825u0j';
+import { crosses, dropWalls } from './walls.js?v=my825u0j';
+import { TERRAIN } from '../grid.js?v=my825u0j';
                                                               
                                                                                   
                                                       
                                                                               
-import { giveAway, quietKey } from './hiding.js?v=my7rbcfw';
-import { endStates, standsUp } from './states.js?v=my7rbcfw';
-import { asChosen } from './tricks.js?v=my7rbcfw';
-import { flySpeed, givesAny } from '../effects.js?v=my7rbcfw';
-import { awake } from '../magic.js?v=my7rbcfw';
-import { afterAttack, dropEffects } from './effects.js?v=my7rbcfw';
-import { wasHit } from './strike-back.js?v=my7rbcfw';
-import { shareHarm } from './lasting.js?v=my7rbcfw';
-import { goHome } from './orders.js?v=my7rbcfw';
-import { loosen } from './marks.js?v=my7rbcfw';
-import { feast } from './gifts.js?v=my7rbcfw';
-import { softened } from './focus.js?v=my7rbcfw';
+import { giveAway, quietKey } from './hiding.js?v=my825u0j';
+import { endStates, standsUp } from './states.js?v=my825u0j';
+import { asChosen } from './tricks.js?v=my825u0j';
+import { flySpeed, givesAny } from '../effects.js?v=my825u0j';
+import { awake } from '../magic.js?v=my825u0j';
+import { afterAttack, dropEffects } from './effects.js?v=my825u0j';
+import { wasHit } from './strike-back.js?v=my825u0j';
+import { shareHarm } from './lasting.js?v=my825u0j';
+import { goHome } from './orders.js?v=my825u0j';
+import { loosen } from './marks.js?v=my825u0j';
+import { feast } from './gifts.js?v=my825u0j';
+import { softened } from './focus.js?v=my825u0j';
 
 /**
  * What cover adds to a Dexterity save against something that comes from `at`

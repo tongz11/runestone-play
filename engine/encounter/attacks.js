@@ -2,29 +2,29 @@
 // (`doAttack`), multiattack's count, and everything a mastery property does
 // once a hit (or, for Graze, a miss) has resolved -- Cleave's second swing,
 // Sap/Vex/Slow/Topple/Push, and the shove they share.
-import { applyDamage, effectiveAc, resolveAttack } from '../attack.js?v=my7rbcfw';
-import * as C from '../conditions.js?v=my7rbcfw';
-import { armed, givesAny } from '../effects.js?v=my7rbcfw';
-import { rollSave } from '../saves.js?v=my7rbcfw';
-import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=my7rbcfw';
+import { applyDamage, effectiveAc, resolveAttack } from '../attack.js?v=my825u0j';
+import * as C from '../conditions.js?v=my825u0j';
+import { armed, givesAny } from '../effects.js?v=my825u0j';
+import { rollSave } from '../saves.js?v=my825u0j';
+import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=my825u0j';
                                                                           
-import { attackOptions, canReachInMelee, inRange, sneakKey } from './targeting.js?v=my7rbcfw';
-import { keepQuiet, playTricks } from './tricks.js?v=my7rbcfw';
+import { attackOptions, canReachInMelee, inRange, sneakKey } from './targeting.js?v=my825u0j';
+import { keepQuiet, playTricks } from './tricks.js?v=my825u0j';
 import {
   byId, checkConcentration, fallFrom, heal, legendaryRescue, living, markDown, objectAsCombatant, profileFor, say, spendMasteryRiders, spent, stride, tellAgain, vexKey,
-} from './shared.js?v=my7rbcfw';
-import { attackObject } from './objects.js?v=my7rbcfw';
-import { thingOptions } from './things.js?v=my7rbcfw';
-import { tooBig } from './shove.js?v=my7rbcfw';
-import { setOff, thrown } from './triggers.js?v=my7rbcfw';
-import { takesHold } from './sure.js?v=my7rbcfw';
-import { blowSpent, landingsOf, playBlow, takeUp } from './stances.js?v=my7rbcfw';
-import { payStrike, playLandings } from './strikes.js?v=my7rbcfw';
-import { drinkDeep } from './gifts.js?v=my7rbcfw';
-import { rolledAttack } from './states.js?v=my7rbcfw';
-import { shareHarm } from './lasting.js?v=my7rbcfw';
-import { answerHurt, followsUp, followUpSpent, sayFollowUp, wentFor } from './strike-back.js?v=my7rbcfw';
-import { shieldReaction } from './spellcasting.js?v=my7rbcfw';
+} from './shared.js?v=my825u0j';
+import { attackObject } from './objects.js?v=my825u0j';
+import { thingOptions } from './things.js?v=my825u0j';
+import { tooBig } from './shove.js?v=my825u0j';
+import { setOff, thrown } from './triggers.js?v=my825u0j';
+import { takesHold } from './sure.js?v=my825u0j';
+import { blowSpent, landingsOf, playBlow, takeUp } from './stances.js?v=my825u0j';
+import { payStrike, playLandings } from './strikes.js?v=my825u0j';
+import { drinkDeep } from './gifts.js?v=my825u0j';
+import { rolledAttack } from './states.js?v=my825u0j';
+import { shareHarm } from './lasting.js?v=my825u0j';
+import { answerHurt, answerMiss, followsUp, followUpSpent, sayFollowUp, wentFor } from './strike-back.js?v=my825u0j';
+import { shieldReaction } from './spellcasting.js?v=my825u0j';
                                                          
 
 /**
@@ -316,6 +316,8 @@ export function strike(e           , c           , target           , profile   
       { roll: r.attackRoll, detail: { target: target.id, far } });
     // An image that took the blow is not grazed.
     if (profile.mastery === 'Graze' && !r.imaged) applyGraze(e, c, target, armed(c, profile));
+    setOff(e, c, 'miss', { other: target, weapon: profile.name, kinds: profile.kinds, melee: !far });
+    answerMiss(e, target, c);
     return;
   }
   say(e, c, 'attack',
@@ -337,7 +339,7 @@ export function strike(e           , c           , target           , profile   
   if (landings.length) playLandings(e, c, target, landings);
 
   const melee = profile.attackType !== 'ranged' && canReachInMelee(c, target, profile.reach ?? CELL_FEET, e.map);
-  const how = { other: target, weapon: profile.name, melee, above: high, hampered };
+  const how = { other: target, weapon: profile.name, kinds: profile.kinds, melee, above: high, hampered };
   setOff(e, c, 'hit', how);
   if (r.critical) setOff(e, c, 'crit', how);
   if (target.hp <= 0) setOff(e, c, 'kill', how);

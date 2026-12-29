@@ -5,15 +5,15 @@
 // `attackOptions` asks here before the choice is made, so that the odds shown, the
 // computer's sums and the roll are one answer.
                                           
-import { bestType } from '../effects.js?v=my7rbcfw';
-import { holds, under } from '../traits.js?v=my7rbcfw';
+import { bestType } from '../effects.js?v=my825u0j';
+import { holds, under } from '../traits.js?v=my825u0j';
                                                  
                                                                   
                                                  
-import { give } from './effects.js?v=my7rbcfw';
-import { say, stride } from './shared.js?v=my7rbcfw';
-import { landingProblem } from './strikes.js?v=my7rbcfw';
-import { thrown } from './triggers.js?v=my7rbcfw';
+import { give } from './effects.js?v=my825u0j';
+import { say, stride } from './shared.js?v=my825u0j';
+import { landingProblem } from './strikes.js?v=my825u0j';
+import { thrown } from './triggers.js?v=my825u0j';
 
 const blowKey = (c           , x              )         => `${x.of}/${c.id}`;
 
@@ -96,8 +96,9 @@ export function playBlow(e           , c           , t           , x            
 /** Dice a feature adds to the first hit of a turn: Frenzy, Colossus Slayer. `c` is the attacker with this attack's choices on. */
 export const firstHits = (e           , c           , target           , p               )          =>
   (!p.damage.length || p.magic ? [] : (c.traits ?? []).flatMap(t => {
+    if (t.firstHit?.arm && !p.kinds?.includes(t.firstHit.arm)) return [];
     const key = `${t.name}/${c.id}`;
-    if (!t.firstHit || (e.turn.id !== c.id && !t.firstHit.anyTurn) || (t.firstHit.ability && p.ability !== t.firstHit.ability)) return [];
-    if ((t.firstHit.wounded && target.hp >= target.maxHp) || (t.firstHit.bonded && !p.bonded) || e.turn.fired?.includes(key) || !holds(c, t)) return [];
-    return [{ name: t.name, key, count: t.firstHit.count, die: t.firstHit.die, bonus: 0, type: t.firstHit.types ? bestType(t.firstHit.types, target) : p.damage[0].type }];
+    if (!t.firstHit || (t.firstHit.melee !== undefined && t.firstHit.melee !== (p.attackType === 'melee')) || (e.turn.id !== c.id && !t.firstHit.anyTurn) || (t.firstHit.ability && p.ability !== t.firstHit.ability)) return [];
+    if ((t.firstHit.wounded && target.hp >= target.maxHp) || (t.firstHit.bonded && !p.bonded) || (!t.firstHit.every && e.turn.fired?.includes(key)) || !holds(c, t)) return [];
+    return [{ name: t.name, key, count: t.firstHit.count, die: t.firstHit.die, bonus: t.firstHit.plus ?? 0, type: t.firstHit.types ? bestType(t.firstHit.types, target) : p.damage[0].type }];
   }));

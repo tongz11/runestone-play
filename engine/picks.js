@@ -6,11 +6,11 @@
 // answer that already counts, so an old save, a hire and a hero all work from
 // the first minute, and the tavern can still ask.
                                                    
-import { characterOptions, content, spell } from './content.js?v=my7rbcfw';
-import { classFeatures } from './classes.js?v=my7rbcfw';
-import { amountAt, featuresFor } from './packs.js?v=my7rbcfw';
+import { characterOptions, content, spell } from './content.js?v=my825u0j';
+import { classFeatures } from './classes.js?v=my825u0j';
+import { amountAt, featuresFor } from './packs.js?v=my825u0j';
                                                           
-import { featFeatures, featSkills, featStyles } from './feats.js?v=my7rbcfw';
+import { featFeatures, featSkills, featStyles } from './feats.js?v=my825u0j';
 
                                                                           
 

@@ -5,15 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Combat Simulator</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ctext y='13' font-size='13'%3E%E2%9A%94%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="style.css?v=my7rbcfw">
-<link rel="stylesheet" href="sheet.css?v=my7rbcfw">
-<link rel="stylesheet" href="seal.css?v=my7rbcfw">
-<link rel="stylesheet" href="bubble.css?v=my7rbcfw">
-<link rel="stylesheet" href="conditions.css?v=my7rbcfw">
-<link rel="stylesheet" href="spellbook.css?v=my7rbcfw">
-<link rel="stylesheet" href="board3d/board3d.css?v=my7rbcfw">
-<link rel="stylesheet" href="fight.css?v=my7rbcfw">
-<link rel="stylesheet" href="tavern/tavern.css?v=my7rbcfw">
+<link rel="stylesheet" href="style.css?v=my825u0j">
+<link rel="stylesheet" href="sheet.css?v=my825u0j">
+<link rel="stylesheet" href="seal.css?v=my825u0j">
+<link rel="stylesheet" href="bubble.css?v=my825u0j">
+<link rel="stylesheet" href="conditions.css?v=my825u0j">
+<link rel="stylesheet" href="spellbook.css?v=my825u0j">
+<link rel="stylesheet" href="board3d/board3d.css?v=my825u0j">
+<link rel="stylesheet" href="fight.css?v=my825u0j">
+<link rel="stylesheet" href="tavern/tavern.css?v=my825u0j">
 </head>
 <body class="ws-page">
 
@@ -183,23 +183,23 @@
   <input id="advFile" type="file" accept="application/json" hidden>
 </div>
 
-<script src="api-client.js?v=my7rbcfw"></script>
-<script src="icons.js?v=my7rbcfw"></script>
+<script src="api-client.js?v=my825u0j"></script>
+<script src="icons.js?v=my825u0j"></script>
 <!-- The 3D board kit (D25: three.js is vendored, nothing is fetched). Plain
      classic scripts under window.Board3D, so scripts/build-web.mjs picks them
      up from these tags like every other one. -->
-<script src="vendor/three.min.js?v=my7rbcfw"></script>
-<script src="board3d.js?v=my7rbcfw"></script>
+<script src="vendor/three.min.js?v=my825u0j"></script>
+<script src="board3d.js?v=my825u0j"></script>
 <!-- The tavern the campaign is played from (D98). -->
-<script src="tavern.js?v=my7rbcfw"></script>
-<script src="idle-driver.js?v=my7rbcfw"></script>
-<script src="seal.js?v=my7rbcfw"></script>
-<script src="strike.js?v=my7rbcfw"></script>
-<script src="bubble.js?v=my7rbcfw"></script>
-<script src="conditions.js?v=my7rbcfw"></script>
-<script src="music.js?v=my7rbcfw"></script>
-<script src="spellbook.js?v=my7rbcfw"></script>
-<script src="sheet.js?v=my7rbcfw"></script>
+<script src="tavern.js?v=my825u0j"></script>
+<script src="idle-driver.js?v=my825u0j"></script>
+<script src="seal.js?v=my825u0j"></script>
+<script src="strike.js?v=my825u0j"></script>
+<script src="bubble.js?v=my825u0j"></script>
+<script src="conditions.js?v=my825u0j"></script>
+<script src="music.js?v=my825u0j"></script>
+<script src="spellbook.js?v=my825u0j"></script>
+<script src="sheet.js?v=my825u0j"></script>
 <!-- app.js was split along its own natural groups (HANDOFF's "largest
      remaining piece of work"): core state/helpers/dispatch, then the board
      (grid, tokens/sprites/facing, camera), animation, the log and zones, the
@@ -207,10 +207,10 @@
      what the player is choosing (turn.js), and the bar and the card that show
      it (card.js, D105). Their order hardly matters: nearly all of it is
      function and const declarations -- only boot (below) must stay last. -->
-<script>window.SIM_WEB = true; window.SIM_BUILD = {"sha":"c0f6df3","date":"2026-12-28"};</script>
-<script src="app.js?v=my7rbcfw"></script>
-<script src="tavern/screens.js?v=my7rbcfw"></script>
-<script src="app/boot.js?v=my7rbcfw"></script>
+<script>window.SIM_WEB = true; window.SIM_BUILD = {"sha":"ef1aa10","date":"2026-12-29"};</script>
+<script src="app.js?v=my825u0j"></script>
+<script src="tavern/screens.js?v=my825u0j"></script>
+<script src="app/boot.js?v=my825u0j"></script>
 <!-- The idle system is engine code (D39), served as JavaScript by the server's
      type stripper so the board runs exactly what the tests exercise (the web
      build's engine modules are stripped once, at build time, into the same
@@ -218,11 +218,11 @@
      deferred, so app.js is already parsed when this lands; the idle loop
      simply does nothing until it arrives. -->
 <script type="module">
-  import * as Idle from './engine/idle.js?v=my7rbcfw';
+  import * as Idle from './engine/idle.js?v=my825u0j';
   window.Idle = Idle;
   window.dispatchEvent(new Event('idle-ready'));
 </script>
 
-<script type="module" src="web/boot.js?v=my7rbcfw"></script>
+<script type="module" src="web/boot.js?v=my825u0j"></script>
 </body>
 </html>

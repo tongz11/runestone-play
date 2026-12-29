@@ -1,24 +1,24 @@
 // How the computer player uses what goes on while it is fed (Rage) and what is chosen with
 // an attack (Reckless Attack, Brutal Strike), D129. It names none of them: it finds them on
 // the creature, and weighs them with the engine's own previews (D12). Marks are below.
-import { attackOptions, attacksPerAction, living, reachOf } from '../engine/encounter.js?v=my7rbcfw';
+import { attackOptions, attacksPerAction, living, reachOf } from '../engine/encounter.js?v=my825u0j';
                                                                 
-import { previewAttack } from '../engine/attack.js?v=my7rbcfw';
-import { flySpeed, keepsUp, ruleOf, stateProblem } from '../engine/effects.js?v=my7rbcfw';
-import { creatureDistance, speedOf } from '../engine/grid.js?v=my7rbcfw';
-import { charmReady } from '../engine/magic.js?v=my7rbcfw';
-import { choiceProblem } from '../engine/encounter/stances.js?v=my7rbcfw';
-import { profileFor } from '../engine/encounter/shared.js?v=my7rbcfw';
-import { shove } from '../engine/encounter/shove.js?v=my7rbcfw';
-import * as C from '../engine/conditions.js?v=my7rbcfw';
+import { previewAttack } from '../engine/attack.js?v=my825u0j';
+import { flySpeed, keepsUp, ruleOf, stateProblem } from '../engine/effects.js?v=my825u0j';
+import { creatureDistance, speedOf } from '../engine/grid.js?v=my825u0j';
+import { charmReady } from '../engine/magic.js?v=my825u0j';
+import { choiceProblem } from '../engine/encounter/stances.js?v=my825u0j';
+import { profileFor } from '../engine/encounter/shared.js?v=my825u0j';
+import { shove } from '../engine/encounter/shove.js?v=my825u0j';
+import * as C from '../engine/conditions.js?v=my825u0j';
                                                         
                                                                    
-import { creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my7rbcfw';
-import { castable, damageOf, isHealing, slotsRemaining, spellCost, spellData } from '../engine/spells.js?v=my7rbcfw';
-import { takeOn } from '../engine/forms.js?v=my7rbcfw';
-import { shapeProblem } from '../engine/encounter/shapes.js?v=my7rbcfw';
-import { beyondHelp } from '../engine/encounter/shared.js?v=my7rbcfw';
-import { landingWorth } from './strikes.js?v=my7rbcfw';
+import { creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my825u0j';
+import { castable, damageOf, isHealing, slotsRemaining, spellCost, spellData } from '../engine/spells.js?v=my825u0j';
+import { takeOn } from '../engine/forms.js?v=my825u0j';
+import { shapeProblem } from '../engine/encounter/shapes.js?v=my825u0j';
+import { beyondHelp } from '../engine/encounter/shared.js?v=my825u0j';
+import { landingWorth } from './strikes.js?v=my825u0j';
 
                                                   
 const foesOf = (e           , c           )              => living(e).filter(t => t.side !== c.side && t.position);
@@ -140,7 +140,8 @@ export function withChoices(e           , c           , intent        )         
   const lands = new Map                                        ();
   for (const x of c.choices.filter(y => y.lands && !choiceProblem(e, c, p, y))) {
     const n = landingWorth(e, c, t, x, p.by, feet => besides(e, c, t, { ...x, push: feet }));
-    if (n > (lands.get(x.of)?.n ?? 0)) lands.set(x.of, { x, n });
+    const d = x.lands .dice, all = n + (d ? d.count * (d.die + 1) / 2 + (d.plus ?? 0) : 0);
+    if (all > (lands.get(x.of)?.n ?? 0)) lands.set(x.of, { x, n: all });
   }
   const tricks = [...(intent.tricks ?? []), ...chosen.map(x => x.name), ...(blow ? [blow.name] : []), ...[...lands.values()].map(y => y.x.name)];
   return tricks.length ? { ...intent, tricks } : intent;

@@ -19,11 +19,16 @@
      
                                                                                                   
                                                                                                                        
-                                                                                                                      
+                                                                                                                                     
+                                                                                                                       
      
-                                                                                                                                                   
+                                                                                                                                                                                                               
                                                                                                                        
                                
+                                                           
+                         
+                                                                                                            
+               
                                                                                          
                 
                                                                                                                 
@@ -70,6 +75,8 @@
 
 /** What a hit does besides, chosen before the roll and carried out once it lands (encounter/strikes.ts). */
                           
+                                
+                                                                         
                                                                                                        
                  
                

@@ -5,25 +5,25 @@
 // What stands on the board is a `Zone` with a `thing`: a Spiritual Weapon is an area of its
 // own square which does nothing to anybody by itself, a Moonbeam one that burns. So both are
 // drawn, end with Concentration, and are saved like any other lingering area.
-import { damageMultiplier, previewAttack } from '../attack.js?v=my7rbcfw';
-import { lentBy, lentCharm } from '../again.js?v=my7rbcfw';
-import { content } from '../content.js?v=my7rbcfw';
-import { defensesOf, ruleOf, withCasting } from '../effects.js?v=my7rbcfw';
+import { damageMultiplier, previewAttack } from '../attack.js?v=my825u0j';
+import { lentBy, lentCharm } from '../again.js?v=my825u0j';
+import { content } from '../content.js?v=my825u0j';
+import { defensesOf, ruleOf, withCasting } from '../effects.js?v=my825u0j';
                                                         
-import { CELL_FEET, bodySees, canStand, creatureDistance, groundDistance, occupiedCells, sightCell, xy } from '../grid.js?v=my7rbcfw';
+import { CELL_FEET, bodySees, canStand, creatureDistance, groundDistance, occupiedCells, sightCell, xy } from '../grid.js?v=my825u0j';
                                        
-import { numbersFor } from '../magic.js?v=my7rbcfw';
-import { areaCells } from '../saves.js?v=my7rbcfw';
-import { areaOf, castName, castingMod, rangeFor } from '../spells.js?v=my7rbcfw';
+import { numbersFor } from '../magic.js?v=my825u0j';
+import { areaCells } from '../saves.js?v=my825u0j';
+import { areaOf, castName, castingMod, rangeFor } from '../spells.js?v=my825u0j';
                                               
                                                                                      
                                         
-import { NO_TRIGGER, newZoneId } from '../zones.js?v=my7rbcfw';
+import { NO_TRIGGER, newZoneId } from '../zones.js?v=my825u0j';
                                                  
-import { endBoon, give, saveWhenHurt } from './effects.js?v=my7rbcfw';
-import { checkConcentration, living, markDown, say } from './shared.js?v=my7rbcfw';
-import { attackOptions, inRange, occupancy } from './targeting.js?v=my7rbcfw';
-import { catchOne, moveZone, victimsIn } from './zone-effects.js?v=my7rbcfw';
+import { endBoon, give, saveWhenHurt } from './effects.js?v=my825u0j';
+import { checkConcentration, living, markDown, say } from './shared.js?v=my825u0j';
+import { attackOptions, inRange, occupancy } from './targeting.js?v=my825u0j';
+import { catchOne, moveZone, victimsIn } from './zone-effects.js?v=my825u0j';
 
                                                    
 
