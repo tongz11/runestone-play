@@ -1,16 +1,16 @@
 // Builds runtime combatants (§12). Party members and monsters converge on one
 // shape here so that nothing downstream -- resolution, scoring, the UI -- has to
 // branch on which side a creature is on.
-import { content, item, monster, spell } from './content.js?v=my825u0j';
-import { castingOf, freshUses } from './monster-spells.js?v=my825u0j';
-import { deriveCharacter } from './character.js?v=my825u0j';
+import { content, item, monster, spell } from './content.js?v=my827y9r';
+import { castingOf, freshUses } from './monster-spells.js?v=my827y9r';
+import { deriveCharacter } from './character.js?v=my827y9r';
                                                        
-import { featuresOf } from './features.js?v=my825u0j';
-import { featuresFor } from './packs.js?v=my825u0j';
-import { picksOf } from './picks.js?v=my825u0j';
-import { charmsFrom, triggersFrom } from './magic.js?v=my825u0j';
-import { alwaysOf, chosenAlways, discoveriesOf } from './classes.js?v=my825u0j';
-import { ABILITIES, FOOTPRINT } from './types.js?v=my825u0j';
+import { featuresOf } from './features.js?v=my827y9r';
+import { featuresFor } from './packs.js?v=my827y9r';
+import { picksOf } from './picks.js?v=my827y9r';
+import { charmsFrom, triggersFrom } from './magic.js?v=my827y9r';
+import { alwaysOf, chosenAlways, discoveriesOf } from './classes.js?v=my827y9r';
+import { ABILITIES, FOOTPRINT } from './types.js?v=my827y9r';
              
                                                                                             
                     

@@ -23,11 +23,11 @@
 // `map` is shared by reference rather than cloned: the battle map's terrain
 // never changes once a fight starts, so copying it would only cost time for
 // no safety.
-import { Rng } from '../rng.js?v=my825u0j';
-import { spreadAuras } from '../auras.js?v=my825u0j';
-import { withoutGone } from '../spells.js?v=my825u0j';
-import { letDown, loadMap } from '../grid.js?v=my825u0j';
-import { walled } from './walls.js?v=my825u0j';
+import { Rng } from '../rng.js?v=my827y9r';
+import { spreadAuras } from '../auras.js?v=my827y9r';
+import { withoutGone } from '../spells.js?v=my827y9r';
+import { letDown, loadMap } from '../grid.js?v=my827y9r';
+import { walled } from './walls.js?v=my827y9r';
                                                  
                                              
                                                            

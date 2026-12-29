@@ -1,30 +1,30 @@
 // Timed effects in a fight (D129): casting what effects.json describes, what each does as
 // turns go by, and every way one ends. What it changes while it lasts is ../effects.ts.
-import { applyDamage } from '../attack.js?v=my825u0j';
-import * as C from '../conditions.js?v=my825u0j';
-import { rollDamage } from '../dice.js?v=my825u0j';
-import { charmOf } from '../magic.js?v=my825u0j';
-import { effectOf, givesAny, ruleOf, typeOf } from '../effects.js?v=my825u0j';
+import { applyDamage } from '../attack.js?v=my827y9r';
+import * as C from '../conditions.js?v=my827y9r';
+import { rollDamage } from '../dice.js?v=my827y9r';
+import { charmOf } from '../magic.js?v=my827y9r';
+import { effectOf, givesAny, ruleOf, typeOf } from '../effects.js?v=my827y9r';
                                                                     
-import { bodySees, sightCell, speedOf } from '../grid.js?v=my825u0j';
+import { bodySees, sightCell, speedOf } from '../grid.js?v=my827y9r';
                                        
-import { numbersFor } from '../magic.js?v=my825u0j';
-import { areaCells, creaturesIn, rollSave } from '../saves.js?v=my825u0j';
-import { markTargets, marksOf, plainDice } from '../alters.js?v=my825u0j';
-import { areaOf, castName, damageOf, isSelfCentred, removeBoons, spellData, targetCountFor } from '../spells.js?v=my825u0j';
+import { numbersFor } from '../magic.js?v=my827y9r';
+import { areaCells, creaturesIn, rollSave } from '../saves.js?v=my827y9r';
+import { markTargets, marksOf, plainDice } from '../alters.js?v=my827y9r';
+import { areaOf, castName, damageOf, isSelfCentred, removeBoons, spellData, targetCountFor } from '../spells.js?v=my827y9r';
                                               
                                                                                     
                                                          
-import { creatureTargetProblem } from './spellcasting.js?v=my825u0j';
-import { beyondHelp, byId, checkConcentration, dropConcentrationEffects, giveTemp, heal, legendaryRescue, living, markDown, say, setDown, shelterFrom } from './shared.js?v=my825u0j';
-import { rollD20 } from '../dice.js?v=my825u0j';
-import { begun } from './states.js?v=my825u0j';
-import { answerHurt } from './strike-back.js?v=my825u0j';
-import { readPrey } from './marks.js?v=my825u0j';
-import { playActs } from './focus.js?v=my825u0j';
-import { armsFor, lending, unbind } from './lasting.js?v=my825u0j';
-import { bolt, letFall } from './orders.js?v=my825u0j';
-import { turnStamp } from './zone-effects.js?v=my825u0j';
+import { creatureTargetProblem } from './spellcasting.js?v=my827y9r';
+import { beyondHelp, byId, checkConcentration, dropConcentrationEffects, giveTemp, heal, legendaryRescue, living, markDown, say, setDown, shelterFrom } from './shared.js?v=my827y9r';
+import { rollD20 } from '../dice.js?v=my827y9r';
+import { begun } from './states.js?v=my827y9r';
+import { answerHurt } from './strike-back.js?v=my827y9r';
+import { readPrey } from './marks.js?v=my827y9r';
+import { playActs } from './focus.js?v=my827y9r';
+import { armsFor, lending, unbind } from './lasting.js?v=my827y9r';
+import { bolt, letFall } from './orders.js?v=my827y9r';
+import { turnStamp } from './zone-effects.js?v=my827y9r';
 
                                               
 const ABILITY                          = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };

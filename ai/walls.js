@@ -2,16 +2,16 @@
 // shuts it off, and where it draws one of its own.
 import {
   climbs, creatureDistance, flowField, groundDistance, idx, inBounds, jumperOf, movementClass, canStopAt, xy,
-} from '../engine/grid.js?v=my825u0j';
+} from '../engine/grid.js?v=my827y9r';
                                                  
-import { previewSaveEffect } from '../engine/saves.js?v=my825u0j';
-import { saveEffectFor } from '../engine/spells.js?v=my825u0j';
+import { previewSaveEffect } from '../engine/saves.js?v=my827y9r';
+import { saveEffectFor } from '../engine/spells.js?v=my827y9r';
                                                      
-import { ruleOf } from '../engine/effects.js?v=my825u0j';
-import { wallPlan, without } from '../engine/encounter/walls.js?v=my825u0j';
-import { willBreak } from '../engine/encounter/blasts.js?v=my825u0j';
-import { inRange, occupancy } from '../engine/encounter/targeting.js?v=my825u0j';
-import { living, objectAsCombatant } from '../engine/encounter/shared.js?v=my825u0j';
+import { ruleOf } from '../engine/effects.js?v=my827y9r';
+import { wallPlan, without } from '../engine/encounter/walls.js?v=my827y9r';
+import { willBreak } from '../engine/encounter/blasts.js?v=my827y9r';
+import { inRange, occupancy } from '../engine/encounter/targeting.js?v=my827y9r';
+import { living, objectAsCombatant } from '../engine/encounter/shared.js?v=my827y9r';
                                                              
                                                            
                                                                 

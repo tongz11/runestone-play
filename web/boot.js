@@ -13,10 +13,10 @@
 // module's only job with it is to resolve (or reject) that same promise once
 // install and the store are ready. This module has no Node import (D24): the
 // whole point is that it runs somewhere Node cannot.
-import { installFromFetch } from '../engine/load-web.js?v=my825u0j';
-import { createApi } from '../api.js?v=my825u0j';
-import { addOwnPack } from '../engine/own-pack.js?v=my825u0j';
-import { createBrowserStore } from './store-browser.js?v=my825u0j';
+import { installFromFetch } from '../engine/load-web.js?v=my827y9r';
+import { createApi } from '../api.js?v=my827y9r';
+import { addOwnPack } from '../engine/own-pack.js?v=my827y9r';
+import { createBrowserStore } from './store-browser.js?v=my827y9r';
 
 /** The old, run-only save. Superseded by `STATE_KEY` below; still read once
  *  on boot, as a fallback, so a phone that reloaded before this build never

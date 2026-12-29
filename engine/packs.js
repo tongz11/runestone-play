@@ -12,19 +12,19 @@
 //
 // A pack may also say which classes the campaign can hire, and what is not in
 // the rules data about each (classes.ts).
-import { FLAGS,               } from './features.js?v=my825u0j';
-import { triggerProblems } from './campaign-content.js?v=my825u0j';
-import { givesProblems,            } from './effects.js?v=my825u0j';
-import {                                                     } from './magic.js?v=my825u0j';
+import { FLAGS,               } from './features.js?v=my827y9r';
+import { triggerProblems } from './campaign-content.js?v=my827y9r';
+import { givesProblems,            } from './effects.js?v=my827y9r';
+import {                                                     } from './magic.js?v=my827y9r';
                                                                          
-import { baseClass } from './content.js?v=my825u0j';
-import { reactProblems,                         } from './reacts.js?v=my825u0j';
+import { baseClass } from './content.js?v=my827y9r';
+import { reactProblems,                         } from './reacts.js?v=my827y9r';
                                           
-import { ALTERS,            } from './alters.js?v=my825u0j';
+import { ALTERS,            } from './alters.js?v=my827y9r';
                                            
                                                   
                                             
-import { FEAT_KEYS, featProblems } from './feats.js?v=my825u0j';
+import { FEAT_KEYS, featProblems } from './feats.js?v=my827y9r';
                                                          
 
 /**

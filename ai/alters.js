@@ -1,15 +1,15 @@
 // When the computer alters a spell (D129, 3a). It weighs each spell as it is and again with
 // each option that could matter, through the same sums, and an option has to earn its points.
                                                         
-import { alterFits, alterLimit, alterSpell, pointsLeft } from '../engine/alters.js?v=my825u0j';
+import { alterFits, alterLimit, alterSpell, pointsLeft } from '../engine/alters.js?v=my827y9r';
                                                  
-import { defensesOf } from '../engine/effects.js?v=my825u0j';
-import { damageMultiplier } from '../engine/attack.js?v=my825u0j';
-import { creatureDistance } from '../engine/grid.js?v=my825u0j';
-import { spellData, targetCountFor } from '../engine/spells.js?v=my825u0j';
+import { defensesOf } from '../engine/effects.js?v=my827y9r';
+import { damageMultiplier } from '../engine/attack.js?v=my827y9r';
+import { creatureDistance } from '../engine/grid.js?v=my827y9r';
+import { spellData, targetCountFor } from '../engine/spells.js?v=my827y9r';
                                                                     
                                                                 
-import { isLasting } from './lasting.js?v=my825u0j';
+import { isLasting } from './lasting.js?v=my827y9r';
 
 /** What is scored: enough of a candidate to put a price on it. */
                                                                                             

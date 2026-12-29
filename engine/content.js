@@ -5,12 +5,12 @@
 // lets the same engine run under Node, in a browser, and in D18's Web Worker:
 // only the two small adapters -- load-node.ts and load-web.ts -- know how bytes
 // arrive.
-import { checkCampaignContent } from './campaign-content.js?v=my825u0j';
-import { packProblems,           } from './packs.js?v=my825u0j';
-import { effectProblems,                  } from './effects.js?v=my825u0j';
-import { withLater } from './again.js?v=my825u0j';
-import { powerEffect, powerSpell } from './pack-powers.js?v=my825u0j';
-import { withForms } from './forms.js?v=my825u0j';
+import { checkCampaignContent } from './campaign-content.js?v=my827y9r';
+import { packProblems,           } from './packs.js?v=my827y9r';
+import { effectProblems,                  } from './effects.js?v=my827y9r';
+import { withLater } from './again.js?v=my827y9r';
+import { powerEffect, powerSpell } from './pack-powers.js?v=my827y9r';
+import { withForms } from './forms.js?v=my827y9r';
                                                                                     
                                                
                                                                                    

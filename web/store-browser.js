@@ -4,9 +4,9 @@
 // private browsing, a full quota or a disabled store must not crash the
 // page), and every read falls back to something playable when storage or the
 // network comes back empty.
-import { content, install, uninstall } from '../engine/content.js?v=my825u0j';
-import { deriveCharacter } from '../engine/character.js?v=my825u0j';
-import { getJson } from '../engine/load-web.js?v=my825u0j';
+import { content, install, uninstall } from '../engine/content.js?v=my827y9r';
+import { deriveCharacter } from '../engine/character.js?v=my827y9r';
+import { getJson } from '../engine/load-web.js?v=my827y9r';
                                                                  
 
 const NS = 'sim-web';

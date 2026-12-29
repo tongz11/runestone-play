@@ -3,56 +3,56 @@
 // `doCast` itself, and resolving a cast's effect on its targets (damage, a
 // save, a buff, healing, or a spell attack). Placing the lingering zone an
 // area spell leaves behind is zone-effects.ts's job; this module calls it.
-import { rollDamage } from '../dice.js?v=my825u0j';
-import { applyDamage, effectiveAc, resolveAttack, shave } from '../attack.js?v=my825u0j';
-import { atTable } from '../reacts.js?v=my825u0j';
-import * as C from '../conditions.js?v=my825u0j';
-import { effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, unseenBy } from '../effects.js?v=my825u0j';
+import { rollDamage } from '../dice.js?v=my827y9r';
+import { applyDamage, effectiveAc, resolveAttack, shave } from '../attack.js?v=my827y9r';
+import { atTable } from '../reacts.js?v=my827y9r';
+import * as C from '../conditions.js?v=my827y9r';
+import { effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, unseenBy } from '../effects.js?v=my827y9r';
                                                  
-import { TERRAIN } from '../grid.js?v=my825u0j';
-import { dropWard } from '../attack.js?v=my825u0j';
-import { careFor, castEffect, effectProblem, follow, pastWards, showSelf } from './effects.js?v=my825u0j';
+import { TERRAIN } from '../grid.js?v=my827y9r';
+import { dropWard } from '../attack.js?v=my827y9r';
+import { careFor, castEffect, effectProblem, follow, pastWards, showSelf } from './effects.js?v=my827y9r';
 import {
   areaOf, boonFor, breakConcentration, costFor, dealsItsOwnDamage, damageFor, damageOf, givenTo, hasResolvableEffect,
   healingFor, isHealing, isScripted, isSelfCentred, knows, lowestSlotFor, mute, needsTargetFor, tooWild,
   pushOf, rangeFor, removeBoons, saveEffectFor, slotsRemaining, spellData, spellDamageVerdict, spendSlot,
   castName, leveled, spellProfile, targetCountFor, tooFast, touches, typedFor, rechargeProblem,
-} from '../spells.js?v=my825u0j';
+} from '../spells.js?v=my827y9r';
                                               
-import { areaCells, creaturesIn, resolveSaveEffect, rollSave } from '../saves.js?v=my825u0j';
+import { areaCells, creaturesIn, resolveSaveEffect, rollSave } from '../saves.js?v=my827y9r';
 import {
   bodySees, canStand, creatureDistance, distance, groundDistance, occupiedCells, sightCell,
-} from '../grid.js?v=my825u0j';
+} from '../grid.js?v=my827y9r';
                                        
                                                                             
                                               
-import { attackOptions, occupancy, smokeBetween } from './targeting.js?v=my825u0j';
+import { attackOptions, occupancy, smokeBetween } from './targeting.js?v=my827y9r';
 import {
   byId, checkConcentration, dropConcentrationEffects, legendaryRescue, living, markDown, say,
   beyondHelp, heal, shelterFrom, spendMasteryRiders, stride,
-} from './shared.js?v=my825u0j';
-import { setOff, thrown } from './triggers.js?v=my825u0j';
-import { hurt, takesHold } from './sure.js?v=my825u0j';
-import { moveMark } from './marks.js?v=my825u0j';
-import { playActs } from './focus.js?v=my825u0j';
-import { placeZone, turnStamp } from './zone-effects.js?v=my825u0j';
-import { batterObjects } from './blasts.js?v=my825u0j';
-import { castAtThing, thingById, thingSpellProblem } from './things.js?v=my825u0j';
-import { charmOf, charmReady, insteadOf, numbersFor, spendCharm } from '../magic.js?v=my825u0j';
-import { alterSpell, markTargets, marksOf, payAlters, plainDice, tradeSlot } from '../alters.js?v=my825u0j';
-import { tooBig } from './shove.js?v=my825u0j';
-import { giveAway } from './hiding.js?v=my825u0j';
-import { teleport, teleportProblem } from './movement.js?v=my825u0j';
-import { raiseWall, wallPlan } from './walls.js?v=my825u0j';
-import { leaveShape, shapeProblem, takeShape, usualShape } from './shapes.js?v=my825u0j';
-import { feed, keepUp, rolledAttack } from './states.js?v=my825u0j';
-import { answerHurt } from './strike-back.js?v=my825u0j';
-import { beamsOf, honedFor } from '../spells.js?v=my825u0j';
-import { notYet } from '../again.js?v=my825u0j';
-import { strike } from './attacks.js?v=my825u0j';
-import { aimProblem, attackerOf, lend, moveThing, pickProblem, sendStriker, spare, swingAt } from './lasting.js?v=my825u0j';
+} from './shared.js?v=my827y9r';
+import { setOff, thrown } from './triggers.js?v=my827y9r';
+import { hurt, takesHold } from './sure.js?v=my827y9r';
+import { moveMark } from './marks.js?v=my827y9r';
+import { playActs } from './focus.js?v=my827y9r';
+import { placeZone, turnStamp } from './zone-effects.js?v=my827y9r';
+import { batterObjects } from './blasts.js?v=my827y9r';
+import { castAtThing, thingById, thingSpellProblem } from './things.js?v=my827y9r';
+import { charmOf, charmReady, insteadOf, numbersFor, spendCharm } from '../magic.js?v=my827y9r';
+import { alterSpell, markTargets, marksOf, payAlters, plainDice, tradeSlot } from '../alters.js?v=my827y9r';
+import { tooBig } from './shove.js?v=my827y9r';
+import { giveAway } from './hiding.js?v=my827y9r';
+import { teleport, teleportProblem } from './movement.js?v=my827y9r';
+import { raiseWall, wallPlan } from './walls.js?v=my827y9r';
+import { leaveShape, shapeProblem, takeShape, usualShape } from './shapes.js?v=my827y9r';
+import { feed, keepUp, rolledAttack } from './states.js?v=my827y9r';
+import { answerHurt } from './strike-back.js?v=my827y9r';
+import { beamsOf, honedFor } from '../spells.js?v=my827y9r';
+import { notYet } from '../again.js?v=my827y9r';
+import { strike } from './attacks.js?v=my827y9r';
+import { aimProblem, attackerOf, lend, moveThing, pickProblem, sendStriker, spare, swingAt } from './lasting.js?v=my827y9r';
                                                          
-import { consultReactionPolicy, expectedDamageOf } from './reaction-policy.js?v=my825u0j';
+import { consultReactionPolicy, expectedDamageOf } from './reaction-policy.js?v=my827y9r';
                                                  
 
 /**

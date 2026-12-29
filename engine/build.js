@@ -18,10 +18,10 @@
  * normal case, not an error, and the UI needs to show the next step while the
  * draft is still wrong. Only `toCharacterDef` insists on a legal draft.
  */
-import { characterOptions, content, item, rules } from './content.js?v=my825u0j';
-import { abilityMod } from './character.js?v=my825u0j';
-import { alwaysOf, extraLists } from './classes.js?v=my825u0j';
-import { ABILITIES } from './types.js?v=my825u0j';
+import { characterOptions, content, item, rules } from './content.js?v=my827y9r';
+import { abilityMod } from './character.js?v=my827y9r';
+import { alwaysOf, extraLists } from './classes.js?v=my827y9r';
+import { ABILITIES } from './types.js?v=my827y9r';
                                                          
                                                                  
 

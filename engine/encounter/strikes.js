@@ -4,18 +4,18 @@
 //
 // Also what a choice made with an attack does once it lands (`Landing`): Stunning Strike,
 // and what a flurry does to whoever it hits.
-import * as C from '../conditions.js?v=my825u0j';
-import { spendCharm } from '../magic.js?v=my825u0j';
+import * as C from '../conditions.js?v=my827y9r';
+import { spendCharm } from '../magic.js?v=my827y9r';
                                          
-import { rollSave, saveFailChance } from '../saves.js?v=my825u0j';
-import { meets } from '../traits.js?v=my825u0j';
+import { rollSave, saveFailChance } from '../saves.js?v=my827y9r';
+import { meets } from '../traits.js?v=my827y9r';
                                                           
                                                             
                                                  
-import { give } from './effects.js?v=my825u0j';
-import { hurt } from './sure.js?v=my825u0j';
-import { say, tellAgain } from './shared.js?v=my825u0j';
-import { thrown } from './triggers.js?v=my825u0j';
+import { give } from './effects.js?v=my827y9r';
+import { hurt } from './sure.js?v=my827y9r';
+import { say, tellAgain } from './shared.js?v=my827y9r';
+import { thrown } from './triggers.js?v=my827y9r';
 
 /** The count of uses several powers share, by its name. */
 export const poolOf = (c           , pool        )                    => Object.values(c.charms ?? {}).find(x => x.pool === pool);

@@ -5,19 +5,19 @@
 // until a rest, which is the whole point of D7. It also carries the definitions
 // of the characters it was started with, so a save needs no sheet to look them
 // up in: anyone can be on a run, and still be on it after a reload.
-import { Rng } from './rng.js?v=my825u0j';
-import { rollDamage } from './dice.js?v=my825u0j';
-import * as C from './conditions.js?v=my825u0j';
-import { restoreAllSlots, slotsRemaining, withoutGone } from './spells.js?v=my825u0j';
-import { readyItems, refreshCharms, shortRestCharms } from './magic.js?v=my825u0j';
-import { takeOff } from './forms.js?v=my825u0j';
-import { combatantFromCharacter, combatantFromMonster, resetIds } from './combatant.js?v=my825u0j';
-import { content } from './content.js?v=my825u0j';
-import { deriveParty } from './character.js?v=my825u0j';
+import { Rng } from './rng.js?v=my827y9r';
+import { rollDamage } from './dice.js?v=my827y9r';
+import * as C from './conditions.js?v=my827y9r';
+import { restoreAllSlots, slotsRemaining, withoutGone } from './spells.js?v=my827y9r';
+import { readyItems, refreshCharms, shortRestCharms } from './magic.js?v=my827y9r';
+import { takeOff } from './forms.js?v=my827y9r';
+import { combatantFromCharacter, combatantFromMonster, resetIds } from './combatant.js?v=my827y9r';
+import { content } from './content.js?v=my827y9r';
+import { deriveParty } from './character.js?v=my827y9r';
                                                                      
-import { startEncounter } from './encounter.js?v=my825u0j';
+import { startEncounter } from './encounter.js?v=my827y9r';
                                                 
-import { parseEnemyList } from './enemies.js?v=my825u0j';
+import { parseEnemyList } from './enemies.js?v=my827y9r';
                                             
 
 export const RUN_SCHEMA_VERSION = 2;

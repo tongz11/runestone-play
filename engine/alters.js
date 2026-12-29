@@ -6,16 +6,16 @@
 //
 // What cannot be said in a spell's own fields is in `altered`: who is spared, who saves at
 // Disadvantage, and the dice thrown again. Those last are paid for only when they are used.
-import { defensesOf, movesOn, ruleOf } from './effects.js?v=my825u0j';
-import { damageMultiplier } from './attack.js?v=my825u0j';
-import { charmOf, spendCharm } from './magic.js?v=my825u0j';
+import { defensesOf, movesOn, ruleOf } from './effects.js?v=my827y9r';
+import { damageMultiplier } from './attack.js?v=my827y9r';
+import { charmOf, spendCharm } from './magic.js?v=my827y9r';
                                         
-import { asksAttackRoll } from './spell-summary.js?v=my825u0j';
-import { ABILITY_KEY, areaOf, costFor, dealsItsOwnDamage, gainsTargets, isHealing, isScripted, isSelfCentred, rangeFor, slotsRemaining, spendSlot } from './spells.js?v=my825u0j';
+import { asksAttackRoll } from './spell-summary.js?v=my827y9r';
+import { ABILITY_KEY, areaOf, costFor, dealsItsOwnDamage, gainsTargets, isHealing, isScripted, isSelfCentred, rangeFor, slotsRemaining, spendSlot } from './spells.js?v=my827y9r';
                                              
-import { holds } from './traits.js?v=my825u0j';
+import { holds } from './traits.js?v=my827y9r';
                                                                     
-import { roundsForDuration } from './zones.js?v=my825u0j';
+import { roundsForDuration } from './zones.js?v=my827y9r';
 
 /** One option. Exactly one of the last ten says what it does. */
                         

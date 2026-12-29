@@ -7,24 +7,24 @@ import {
   abandonMission, buy, campaignLost, claimRewards, deserializeCampaign, equip, fieldMember, finishFight, healFatigue,
   emptyCampaign, member, missionProblems, newCampaign, nextFight, restBetweenFights, sell, sellPrice, serializeCampaign, startMission,
   attunedTo, copyPrice, copySpell, libraryFor, missingFrom, packsGone, packsOf, onSaleFrom, savantFree, stash, unequip, FATIGUE,
-} from './engine/campaign-state.js?v=my825u0j';
+} from './engine/campaign-state.js?v=my827y9r';
                                                                             
 import {
   choosePick, customOffer, foundCampaign, hire, hireCustom, levelUp, offers, PARTY_SIZE, recallers, recallSpell, setParty, setPlaying,
-} from './engine/roster.js?v=my825u0j';
+} from './engine/roster.js?v=my827y9r';
                                                       
-import { choicesFor, make } from './engine/making.js?v=my825u0j';
+import { choicesFor, make } from './engine/making.js?v=my827y9r';
                                                  
-import { FIRST, gearFor, LAST, looksFor, worth } from './engine/hires.js?v=my825u0j';
-import { hireClasses, optionsFor } from './engine/classes.js?v=my825u0j';
-import { featCalled, featOffers, kinFeats, originOf } from './engine/feats.js?v=my825u0j';
+import { FIRST, gearFor, LAST, looksFor, worth } from './engine/hires.js?v=my827y9r';
+import { hireClasses, optionsFor } from './engine/classes.js?v=my827y9r';
+import { featCalled, featOffers, kinFeats, originOf } from './engine/feats.js?v=my827y9r';
                                                    
-import { art, campaignContent, characterOptions, content, item, mission, packsHere, spell, ware } from './engine/content.js?v=my825u0j';
-import { usedUp } from './engine/campaign-content.js?v=my825u0j';
+import { art, campaignContent, characterOptions, content, item, mission, packsHere, spell, ware } from './engine/content.js?v=my827y9r';
+import { usedUp } from './engine/campaign-content.js?v=my827y9r';
                                                                
-import { ATTUNED, BELT, describeArt, describePower } from './engine/magic.js?v=my825u0j';
-import { picksOwed, pickSlots } from './engine/picks.js?v=my825u0j';
-import { deriveCharacter } from './engine/character.js?v=my825u0j';
+import { ATTUNED, BELT, describeArt, describePower } from './engine/magic.js?v=my827y9r';
+import { picksOwed, pickSlots } from './engine/picks.js?v=my827y9r';
+import { deriveCharacter } from './engine/character.js?v=my827y9r';
                                                           
                                                        
                                                 

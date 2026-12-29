@@ -1,26 +1,26 @@
 // A Reaction to being hurt (D129): Retaliation. Whatever deals damage tells `answerHurt`
 // who did it, and somebody with a `hurt` reaction and their attacker close by may strike.
 // Below: what one attack leads to in the same turn, a further one or a guard.
-import { previewAttack } from '../attack.js?v=my825u0j';
+import { previewAttack } from '../attack.js?v=my827y9r';
                                                             
                                                  
-import { strike } from './attacks.js?v=my825u0j';
-import { spreadHarm } from './marks.js?v=my825u0j';
-import { purse, reaches, takes } from './reacts.js?v=my825u0j';
-import { living, say, shelterFrom, tellAgain } from './shared.js?v=my825u0j';
-import { poolOf } from './strikes.js?v=my825u0j';
-import { hurt } from './sure.js?v=my825u0j';
-import { attackOptions, canReachInMelee, inRange, smokeBetween } from './targeting.js?v=my825u0j';
-import { bodySees, creatureDistance, sightCell } from '../grid.js?v=my825u0j';
+import { strike } from './attacks.js?v=my827y9r';
+import { spreadHarm } from './marks.js?v=my827y9r';
+import { purse, reaches, takes } from './reacts.js?v=my827y9r';
+import { living, say, shelterFrom, tellAgain } from './shared.js?v=my827y9r';
+import { poolOf } from './strikes.js?v=my827y9r';
+import { hurt } from './sure.js?v=my827y9r';
+import { attackOptions, canReachInMelee, inRange, smokeBetween } from './targeting.js?v=my827y9r';
+import { bodySees, creatureDistance, sightCell } from '../grid.js?v=my827y9r';
                                        
-import { charmOf, charmReady, spendCharm } from '../magic.js?v=my825u0j';
-import { previewSaveEffect, rollSave, saveFailChance } from '../saves.js?v=my825u0j';
-import * as C from '../conditions.js?v=my825u0j';
-import { givesAny, ruleOf } from '../effects.js?v=my825u0j';
-import { showSelf } from './effects.js?v=my825u0j';
-import { lowestSlotFor, mute, saveEffectFor, spellData, spendSlot, tooWild } from '../spells.js?v=my825u0j';
-import { creatureTargetProblem, saveAndSay } from './spellcasting.js?v=my825u0j';
-import { holds, under } from '../traits.js?v=my825u0j';
+import { charmOf, charmReady, spendCharm } from '../magic.js?v=my827y9r';
+import { previewSaveEffect, rollSave, saveFailChance } from '../saves.js?v=my827y9r';
+import * as C from '../conditions.js?v=my827y9r';
+import { givesAny, ruleOf } from '../effects.js?v=my827y9r';
+import { showSelf } from './effects.js?v=my827y9r';
+import { lowestSlotFor, mute, saveEffectFor, spellData, spendSlot, tooWild } from '../spells.js?v=my827y9r';
+import { creatureTargetProblem, saveAndSay } from './spellcasting.js?v=my827y9r';
+import { holds, under } from '../traits.js?v=my827y9r';
 
 /** Their best melee attack on this one from where they stand. */
 function bestBlow(e           , c           , t           )                                              {

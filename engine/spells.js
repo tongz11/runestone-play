@@ -5,16 +5,16 @@
 // The rest keep their text and are surfaced as unimplemented (D9) rather than
 // silently doing nothing.
                                     
-import { parseDice } from './dice.js?v=my825u0j';
-import { spell as lookupSpell, content, spellHere } from './content.js?v=my825u0j';
-import { bestType, damageLessOf, diceFor, effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, typeOf } from './effects.js?v=my825u0j';
+import { parseDice } from './dice.js?v=my827y9r';
+import { spell as lookupSpell, content, spellHere } from './content.js?v=my827y9r';
+import { bestType, damageLessOf, diceFor, effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, typeOf } from './effects.js?v=my827y9r';
                                                                                                                  
                                                    
-import { charmOf, charmReady, insteadOf, numbersFor } from './magic.js?v=my825u0j';
-import { holds } from './traits.js?v=my825u0j';
-import { obscuresFromText } from './zones.js?v=my825u0j';
-import { lentTo, notYet } from './again.js?v=my825u0j';
-import { kinOf, marksOf, slotTrades } from './alters.js?v=my825u0j';
+import { charmOf, charmReady, insteadOf, numbersFor } from './magic.js?v=my827y9r';
+import { holds } from './traits.js?v=my827y9r';
+import { obscuresFromText } from './zones.js?v=my827y9r';
+import { lentTo, notYet } from './again.js?v=my827y9r';
+import { kinOf, marksOf, slotTrades } from './alters.js?v=my827y9r';
                                            
 
                             

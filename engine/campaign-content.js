@@ -4,10 +4,10 @@
 // `checkCampaignContent` runs once, when the bundle is installed, and lists every
 // bad entry by file and name (D9). A typo in a mission must not wait for someone
 // to reach that mission. Nothing here imports the registry, which imports this.
-import { parseEnemyList } from './enemies.js?v=my825u0j';
+import { parseEnemyList } from './enemies.js?v=my827y9r';
                                                   
                                                    
-import { MOMENTS, PLACES, REACHES } from './magic.js?v=my825u0j';
+import { MOMENTS, PLACES, REACHES } from './magic.js?v=my827y9r';
                                                         
 
                                                                                       

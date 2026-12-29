@@ -4,10 +4,10 @@
 // gives which, so nothing in code names a spell. Every rule asks here, in the one place
 // where that rule already lives, so a preview, the AI and the real roll read one answer.
 // Pure: no dice are rolled here but by `rollSigned`, and nothing here needs a fight.
-import { holds } from './traits.js?v=my825u0j';
-import { content } from './content.js?v=my825u0j';
-import { meets, standing, under } from './traits.js?v=my825u0j';
-import { aurasOn, inHalo } from './auras.js?v=my825u0j';
+import { holds } from './traits.js?v=my827y9r';
+import { content } from './content.js?v=my827y9r';
+import { meets, standing, under } from './traits.js?v=my827y9r';
+import { aurasOn, inHalo } from './auras.js?v=my827y9r';
                                         
                                     
                                                                                                                

@@ -77,6 +77,8 @@
 
   // -------------------------------------------------------------------- title
   let told = null;
+  /** What to say when a campaign was begun with a pack this device does not have now, or null. */
+  const goneLine = names => (names?.length ? `${names.join(' and ')} ${names.length > 1 ? 'are' : 'is'} not on this device. You can play on, but heroes go without what came from ${names.length > 1 ? 'them' : 'it'}. To have it back, add the file again under Packs.` : null);
   async function title() {
     phase = 'title'; await (told ??= NS.ownPacks(call)); const home = await call('/api/home'); if (!home) return;
     const c = home.campaign; if (c && !c.onMission) ahead();
@@ -84,6 +86,7 @@
       h('h1', {}, 'The Halftusk Tavern'), h('p', { class: 'lead' }, 'Gather a party, take the jobs on the board, and come back alive.'),
       h('div', { class: 'adv-menu' },
         c && h('button', { type: 'button', class: 'primary', 'data-first': true, onclick: async () => go(await call('/api/campaign/state')) }, h('b', {}, 'Continue'), h('span', {}, `Level ${c.level}, ${c.gold} gold, ${c.onMission ? 'out on a mission' : 'at the tavern'}`)),
+        goneLine(c?.packsGone) && h('p', { class: 'wrong', role: 'alert' }, goneLine(c.packsGone)),
         c ? sure('New campaign', { ask: `Start a new campaign? Your level ${c.level} party is kept until you begin with the new one, and then it is gone.`, yes: 'Choose a new party', no: 'Keep this one' }, founding) : btn('New campaign', founding, { class: 'primary', 'data-first': true }),
         btn('Single battle', skirmishing),
         c && btn('Saves', () => saves(Boolean(c))), btn('Packs', packsPage)),
@@ -107,7 +110,7 @@
     try { const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'application/json' })), download: save.filename }); a.click(); URL.revokeObjectURL(a.href); } catch { /* the text below still works */ }
     openTextDlg({ title: 'Save campaign', hint: `If ${save.filename} did not download, copy this and keep it somewhere.`, value: text, readOnly: true, actions: [copyAction(text), { label: 'Close', onClick: closeTextDlg }] });
   }
-  async function restore(text) { let data; try { data = JSON.parse(text); } catch { showToast('That is not a saved campaign.'); return; } const v = await call('/api/campaign/load', { data }); if (v) { closeTextDlg(); go(v); } }
+  async function restore(text) { let data; try { data = JSON.parse(text); } catch { showToast('That is not a saved campaign.'); return; } const v = await call('/api/campaign/load', { data }); if (v) { closeTextDlg(); if (v.campaign?.packsGone?.length) title(); else go(v); } }
   /** Everything about saves in one place: to a file, from a file, or pasted. Opening one replaces the campaign there is. */
   const saves = have => openTextDlg({ title: 'Saves', hint: 'Opening a save replaces the campaign you have. A save can also be pasted here:', actions: [have && { label: 'Save to a file', onClick: () => { closeTextDlg(); keep(); } }, { label: 'Open a file', onClick: () => { closeTextDlg(); $('advFile').click(); } }, { label: 'Load what is pasted', primary: true, onClick: () => restore($('textDlgArea').value) }].filter(Boolean) });
   $('advFile').onchange = async ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) restore(await f.text()); };

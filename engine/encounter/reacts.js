@@ -1,21 +1,21 @@
 // Dice held and reactions that change a roll (D129). Each is offered only when it
 // could change the result: a hero's player is asked (reaction-policy.ts), and an
 // enemy, or a hero left to itself, takes it by a simple rule.
-import { rethrow, rollD20 } from '../dice.js?v=my825u0j';
-import * as C from '../conditions.js?v=my825u0j';
-import { givesAny } from '../effects.js?v=my825u0j';
-import { charmOf, spendCharm } from '../magic.js?v=my825u0j';
+import { rethrow, rollD20 } from '../dice.js?v=my827y9r';
+import * as C from '../conditions.js?v=my827y9r';
+import { givesAny } from '../effects.js?v=my827y9r';
+import { charmOf, spendCharm } from '../magic.js?v=my827y9r';
                                          
                                                                      
-import { creatureDistance, bodySees } from '../grid.js?v=my825u0j';
+import { creatureDistance, bodySees } from '../grid.js?v=my827y9r';
                                        
-import { under } from '../traits.js?v=my825u0j';
-import { lowestSlotFor, spendSlot } from '../spells.js?v=my825u0j';
+import { under } from '../traits.js?v=my827y9r';
+import { lowestSlotFor, spendSlot } from '../spells.js?v=my827y9r';
                                                          
                                                  
-import { consultReactionPolicy } from './reaction-policy.js?v=my825u0j';
-import { smokeBetween } from './targeting.js?v=my825u0j';
-import { say } from './shared.js?v=my825u0j';
+import { consultReactionPolicy } from './reaction-policy.js?v=my827y9r';
+import { smokeBetween } from './targeting.js?v=my827y9r';
+import { say } from './shared.js?v=my827y9r';
 
 const most = (c        )         => (c.die ?? 0) + (c.flat ?? 0);
 const usual = (c        )         => Math.ceil((c.die ? (c.die + 1) / 2 : 0) + (c.flat ?? 0));

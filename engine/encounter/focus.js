@@ -1,17 +1,17 @@
 // What somebody does with their own body and nerve (D129): several steps taken as one,
 // a pool filled as Initiative is rolled, a fall broken, a condition shaken off, and one
 // Bonus Action that leads into another. Each is a field of an art or of a `Trait`.
-import * as C from '../conditions.js?v=my825u0j';
-import { givesAny } from '../effects.js?v=my825u0j';
-import { speedOf } from '../grid.js?v=my825u0j';
-import { charmOf, spendCharm } from '../magic.js?v=my825u0j';
+import * as C from '../conditions.js?v=my827y9r';
+import { givesAny } from '../effects.js?v=my827y9r';
+import { speedOf } from '../grid.js?v=my827y9r';
+import { charmOf, spendCharm } from '../magic.js?v=my827y9r';
                                               
-import { holds } from '../traits.js?v=my825u0j';
+import { holds } from '../traits.js?v=my827y9r';
                                              
                                                          
-import { endBoon, give } from './effects.js?v=my825u0j';
-import { dodgers, giveTemp, heal, say } from './shared.js?v=my825u0j';
-import { poolOf } from './strikes.js?v=my825u0j';
+import { endBoon, give } from './effects.js?v=my827y9r';
+import { dodgers, giveTemp, heal, say } from './shared.js?v=my827y9r';
+import { poolOf } from './strikes.js?v=my827y9r';
 
 const DOES = { disengage: 'Disengages', dash: 'Dashes', dodge: 'Dodges' }         ;
 

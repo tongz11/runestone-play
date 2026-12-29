@@ -4,11 +4,11 @@
 // the UI shows "68% to hit" from it, so the maths lives here once and nowhere
 // else. It is pure -- it consumes no randomness and mutates nothing.
                                     
-import { averageDice, averageDie, bestOfTwo, luckOdds, lucky, rethrow, rollD20, rollDamage, resolveMode } from './dice.js?v=my825u0j';
-import { atTable } from './reacts.js?v=my825u0j';
-import * as C from './conditions.js?v=my825u0j';
-import { acWith, armed, bestType, damageLessOf, defensesTo, hitDice, imageChance, imagesBetween, meanSigned, rollSigned, strikeFlat } from './effects.js?v=my825u0j';
-import { rollSave, saveFailChance } from './saves.js?v=my825u0j';
+import { averageDice, averageDie, bestOfTwo, luckOdds, lucky, rethrow, rollD20, rollDamage, resolveMode } from './dice.js?v=my827y9r';
+import { atTable } from './reacts.js?v=my827y9r';
+import * as C from './conditions.js?v=my827y9r';
+import { acWith, armed, bestType, damageLessOf, defensesTo, hitDice, imageChance, imagesBetween, meanSigned, rollSigned, strikeFlat } from './effects.js?v=my827y9r';
+import { rollSave, saveFailChance } from './saves.js?v=my827y9r';
                    
                                                                       
                                                        

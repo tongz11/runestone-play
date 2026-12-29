@@ -8,9 +8,9 @@
 // A creature only knows itself. In a fight where somebody has an aura, each also carries
 // where to look for the others, under a symbol: that is copied with `{ ...c }`, so asking
 // "what if I stood there" works, and it is never saved.
-import { CELL_FEET, hasLineOfSight, occupiedCells, sightCell, xy } from './grid.js?v=my825u0j';
+import { CELL_FEET, hasLineOfSight, occupiedCells, sightCell, xy } from './grid.js?v=my827y9r';
                                            
-import { holds } from './traits.js?v=my825u0j';
+import { holds } from './traits.js?v=my827y9r';
                                          
                                           
                                             

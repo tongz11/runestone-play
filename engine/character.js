@@ -4,16 +4,16 @@
 //
 // This is the seed of the eventual character builder; for the slice it only has
 // to serve four hand-authored presets.
-import { baseClass, content, item, rules } from './content.js?v=my825u0j';
-import { chooseMasteries, masteryOf } from './mastery.js?v=my825u0j';
-import { parseDice } from './dice.js?v=my825u0j';
-import { ABILITIES } from './types.js?v=my825u0j';
+import { baseClass, content, item, rules } from './content.js?v=my827y9r';
+import { chooseMasteries, masteryOf } from './mastery.js?v=my827y9r';
+import { parseDice } from './dice.js?v=my827y9r';
+import { ABILITIES } from './types.js?v=my827y9r';
                                                                                            
                                               
-import { featuresOf } from './features.js?v=my825u0j';
-import { kinSkills, picksOf } from './picks.js?v=my825u0j';
+import { featuresOf } from './features.js?v=my827y9r';
+import { kinSkills, picksOf } from './picks.js?v=my827y9r';
                                         
-import { featSkills } from './feats.js?v=my825u0j';
+import { featSkills } from './feats.js?v=my827y9r';
                                             
 
                                

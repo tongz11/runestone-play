@@ -7,20 +7,20 @@
 // One table of effects for all of them. An item is a line in items.json, and
 // `describeTrigger` in magic.ts reads the same fields to say what it does.
 // What a trigger kills or hits sets off no other trigger.
-import * as C from '../conditions.js?v=my825u0j';
-import { givesAny } from '../effects.js?v=my825u0j';
-import { parseDice, rollDamage } from '../dice.js?v=my825u0j';
-import { CELL_FEET, creatureDistance } from '../grid.js?v=my825u0j';
-import { awake } from '../magic.js?v=my825u0j';
-import { under } from '../traits.js?v=my825u0j';
+import * as C from '../conditions.js?v=my827y9r';
+import { givesAny } from '../effects.js?v=my827y9r';
+import { parseDice, rollDamage } from '../dice.js?v=my827y9r';
+import { CELL_FEET, creatureDistance } from '../grid.js?v=my827y9r';
+import { awake } from '../magic.js?v=my827y9r';
+import { under } from '../traits.js?v=my827y9r';
                                           
                                                     
                                                  
-import { fallFrom, heal, beyondHelp, living, markDown, say, vexKey } from './shared.js?v=my825u0j';
-import { shove, tooBig } from './shove.js?v=my825u0j';
-import { playPower } from './spellcasting.js?v=my825u0j';
-import { hurt, takesHold } from './sure.js?v=my825u0j';
-import { zonesEntered } from './zone-effects.js?v=my825u0j';
+import { fallFrom, heal, beyondHelp, living, markDown, say, vexKey } from './shared.js?v=my827y9r';
+import { shove, tooBig } from './shove.js?v=my827y9r';
+import { playPower } from './spellcasting.js?v=my827y9r';
+import { hurt, takesHold } from './sure.js?v=my827y9r';
+import { zonesEntered } from './zone-effects.js?v=my827y9r';
 
                             
                                                    

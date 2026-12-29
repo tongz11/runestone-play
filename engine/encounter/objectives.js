@@ -5,14 +5,14 @@
 // round ending with the zone held (`hold`).
 import {
   describeCondition,
-} from '../scenario.js?v=my825u0j';
+} from '../scenario.js?v=my827y9r';
                                                                                             
-import { occupiedCells } from '../grid.js?v=my825u0j';
+import { occupiedCells } from '../grid.js?v=my827y9r';
                                              
-import { living, say } from './shared.js?v=my825u0j';
-import { areaCells } from '../saves.js?v=my825u0j';
-import { hurt } from './sure.js?v=my825u0j';
-import { callOnWork, moreToCome } from './waves.js?v=my825u0j';
+import { living, say } from './shared.js?v=my827y9r';
+import { areaCells } from '../saves.js?v=my827y9r';
+import { hurt } from './sure.js?v=my827y9r';
+import { callOnWork, moreToCome } from './waves.js?v=my827y9r';
                                                  
 
 /** Runtime progress for one condition, parallel to its position in its list. */

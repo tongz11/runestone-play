@@ -1,16 +1,16 @@
 // Things that go off or come down, hit on purpose (D120): what it takes, and what a spell or an item aimed at one
 // does. A weapon's half is objects.ts's; what happens once it goes is blasts.ts's.
-import { averageOf, damageMultiplier, partsOf, previewAttack, resolveAttack } from '../attack.js?v=my825u0j';
-import { rollDamage } from '../dice.js?v=my825u0j';
-import { effectOf, ruleOf } from '../effects.js?v=my825u0j';
-import { areaOf, boonFor, damageOf, dealsItsOwnDamage, isHealing, isScripted, saveEffectFor, spellProfile } from '../spells.js?v=my825u0j';
+import { averageOf, damageMultiplier, partsOf, previewAttack, resolveAttack } from '../attack.js?v=my827y9r';
+import { rollDamage } from '../dice.js?v=my827y9r';
+import { effectOf, ruleOf } from '../effects.js?v=my827y9r';
+import { areaOf, boonFor, damageOf, dealsItsOwnDamage, isHealing, isScripted, saveEffectFor, spellProfile } from '../spells.js?v=my827y9r';
                                               
                                                                         
                                                       
-import { objectAsCombatant, say } from './shared.js?v=my825u0j';
-import { attackOptions, inRange, smokeBetween } from './targeting.js?v=my825u0j';
-import { creatureTargetProblem } from './spellcasting.js?v=my825u0j';
-import { breakObject, lights, strikeThing, willBreak } from './blasts.js?v=my825u0j';
+import { objectAsCombatant, say } from './shared.js?v=my827y9r';
+import { attackOptions, inRange, smokeBetween } from './targeting.js?v=my827y9r';
+import { creatureTargetProblem } from './spellcasting.js?v=my827y9r';
+import { breakObject, lights, strikeThing, willBreak } from './blasts.js?v=my827y9r';
                                                  
 
 /** The thing by this id, if hitting it would do something. */

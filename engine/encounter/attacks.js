@@ -2,29 +2,29 @@
 // (`doAttack`), multiattack's count, and everything a mastery property does
 // once a hit (or, for Graze, a miss) has resolved -- Cleave's second swing,
 // Sap/Vex/Slow/Topple/Push, and the shove they share.
-import { applyDamage, effectiveAc, resolveAttack } from '../attack.js?v=my825u0j';
-import * as C from '../conditions.js?v=my825u0j';
-import { armed, givesAny } from '../effects.js?v=my825u0j';
-import { rollSave } from '../saves.js?v=my825u0j';
-import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=my825u0j';
+import { applyDamage, effectiveAc, resolveAttack } from '../attack.js?v=my827y9r';
+import * as C from '../conditions.js?v=my827y9r';
+import { armed, givesAny } from '../effects.js?v=my827y9r';
+import { rollSave } from '../saves.js?v=my827y9r';
+import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=my827y9r';
                                                                           
-import { attackOptions, canReachInMelee, inRange, sneakKey } from './targeting.js?v=my825u0j';
-import { keepQuiet, playTricks } from './tricks.js?v=my825u0j';
+import { attackOptions, canReachInMelee, inRange, sneakKey } from './targeting.js?v=my827y9r';
+import { keepQuiet, playTricks } from './tricks.js?v=my827y9r';
 import {
   byId, checkConcentration, fallFrom, heal, legendaryRescue, living, markDown, objectAsCombatant, profileFor, say, spendMasteryRiders, spent, stride, tellAgain, vexKey,
-} from './shared.js?v=my825u0j';
-import { attackObject } from './objects.js?v=my825u0j';
-import { thingOptions } from './things.js?v=my825u0j';
-import { tooBig } from './shove.js?v=my825u0j';
-import { setOff, thrown } from './triggers.js?v=my825u0j';
-import { takesHold } from './sure.js?v=my825u0j';
-import { blowSpent, landingsOf, playBlow, takeUp } from './stances.js?v=my825u0j';
-import { payStrike, playLandings } from './strikes.js?v=my825u0j';
-import { drinkDeep } from './gifts.js?v=my825u0j';
-import { rolledAttack } from './states.js?v=my825u0j';
-import { shareHarm } from './lasting.js?v=my825u0j';
-import { answerHurt, answerMiss, followsUp, followUpSpent, sayFollowUp, wentFor } from './strike-back.js?v=my825u0j';
-import { shieldReaction } from './spellcasting.js?v=my825u0j';
+} from './shared.js?v=my827y9r';
+import { attackObject } from './objects.js?v=my827y9r';
+import { thingOptions } from './things.js?v=my827y9r';
+import { tooBig } from './shove.js?v=my827y9r';
+import { setOff, thrown } from './triggers.js?v=my827y9r';
+import { takesHold } from './sure.js?v=my827y9r';
+import { blowSpent, landingsOf, playBlow, takeUp } from './stances.js?v=my827y9r';
+import { payStrike, playLandings } from './strikes.js?v=my827y9r';
+import { drinkDeep } from './gifts.js?v=my827y9r';
+import { rolledAttack } from './states.js?v=my827y9r';
+import { shareHarm } from './lasting.js?v=my827y9r';
+import { answerHurt, answerMiss, followsUp, followUpSpent, sayFollowUp, wentFor } from './strike-back.js?v=my827y9r';
+import { shieldReaction } from './spellcasting.js?v=my827y9r';
                                                          
 
 /**

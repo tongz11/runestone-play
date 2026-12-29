@@ -7,18 +7,18 @@
 // plain, small and bounded, and the engine can read it like a pack of ours.
 //
 // docs/PACK-FILE.md is the same list for whoever writes a file.
-import { characterOptions, content, packsHere, shelve, unshelve } from './content.js?v=my825u0j';
-import { deriveCharacter,                   } from './character.js?v=my825u0j';
-import { combatantFromCharacter } from './combatant.js?v=my825u0j';
-import { FLAGS } from './features.js?v=my825u0j';
-import { FEAT_KINDS } from './feats.js?v=my825u0j';
-import { MOMENTS, REACHES } from './magic.js?v=my825u0j';
-import { ORDERS } from './effects.js?v=my825u0j';
-import { powerProblems, powerSpell,                } from './pack-powers.js?v=my825u0j';
-import { packProblems,                             } from './packs.js?v=my825u0j';
-import { STYLES } from './picks.js?v=my825u0j';
-import { ROLLS, WHEN } from './reacts.js?v=my825u0j';
-import { hasResolvableEffect, playable, spellData } from './spells.js?v=my825u0j';
+import { characterOptions, content, packsHere, shelve, unshelve } from './content.js?v=my827y9r';
+import { deriveCharacter,                   } from './character.js?v=my827y9r';
+import { combatantFromCharacter } from './combatant.js?v=my827y9r';
+import { FLAGS } from './features.js?v=my827y9r';
+import { FEAT_KINDS } from './feats.js?v=my827y9r';
+import { MOMENTS, REACHES } from './magic.js?v=my827y9r';
+import { ORDERS } from './effects.js?v=my827y9r';
+import { powerProblems, powerSpell,                } from './pack-powers.js?v=my827y9r';
+import { packProblems,                             } from './packs.js?v=my827y9r';
+import { STYLES } from './picks.js?v=my827y9r';
+import { ROLLS, WHEN } from './reacts.js?v=my827y9r';
+import { hasResolvableEffect, playable, spellData } from './spells.js?v=my827y9r';
 
 /** The longest file that is read, in letters. */
 export const LONGEST = 600_000;
