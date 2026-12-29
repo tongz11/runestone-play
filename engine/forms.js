@@ -5,14 +5,17 @@
 // The numbers of the form are really put on the creature, and its own are kept beside them,
 // so that whatever reads an AC, an attack, a size or a speed sees the form without asking.
 // All of it is plain data and lives through a copy of the fight and a save.
-import { characterOptions, monster } from './content.js?v=my827y9r';
-import { combatantFromMonster } from './combatant.js?v=my827y9r';
-import { ABILITIES } from './types.js?v=my827y9r';
+import { characterOptions, monster } from './content.js?v=my86dnuv';
+import { combatantFromMonster } from './combatant.js?v=my86dnuv';
+import { ABILITIES } from './types.js?v=my86dnuv';
                                                      
                                                    
 
 /** What a pack says about somebody's known forms: how many, the highest challenge rating by level, from when they may fly, and the usual ones first. */
                                                                                                                       
+
+/** What a subclass makes of its shapes (D134): higher challenge ratings, a hide no softer than this, and so many temporary hit points a level. */
+                                                                                                           
 
                                                                                                                                            
 
@@ -50,17 +53,24 @@ function blowsOf(m     )         {
 
 /** Packs with every list of known forms written out from the stat blocks. */
 export function withForms(packs        , monsters       )         {
-  return packs.map(p => (p.features?.some(f => f.forms) ? { ...p, features: p.features.map(f => (f.forms ? { ...f, options: { choose: f.forms.choose, changes: 'rest'         , of: formsFor(f.forms, monsters) } } : f)) } : p));
+  const wild = packs.flatMap(p => p.features ?? []).filter(f => f.wilder?.cr && f.subclass);
+  return packs.map(p => (p.features?.some(f => f.forms) ? { ...p, features: p.features.map(f => (f.forms ? { ...f, options: { choose: f.forms.choose, changes: 'rest'         , of: formsFor(f.forms, wild.filter(w => w.class === f.class), monsters) } } : f)) } : p));
 }
 
-function formsFor(rule          , monsters       )               {
-  const from = Object.keys(rule.cr).map(Number).sort((a, b) => a - b);
+function formsFor(rule          , wild                  , monsters       )               {
   const place = (m     )         => (rule.usual.indexOf(m.name) + 1) || rule.usual.length + 1;
+  const since = (m     , cr                        )                     => {
+    const first = Object.keys(cr).map(Number).sort((a, b) => a - b).find(l => m.cr <= cr[l]);
+    return first === undefined ? undefined : m.speed.fly ? Math.max(first, rule.fly) : first;
+  };
   return monsters.filter(suits).flatMap(m => {
-    const first = from.find(l => m.cr <= rule.cr[l]);
-    return first === undefined ? [] : [{ m, level: m.speed.fly ? Math.max(first, rule.fly) : first }];
+    const level = since(m, rule.cr), sooner = wild.flatMap(w => {
+      const at = since(m, w.wilder .cr );
+      return at !== undefined && at < (level ?? 99) ? [[w.subclass , Math.max(at, w.level)]         ] : [];
+    });
+    return level === undefined && !sooner.length ? [] : [{ m, level: level ?? 99, sooner }];
   }).sort((a, b) => place(a.m) - place(b.m) || b.m.cr - a.m.cr || a.m.name.localeCompare(b.m.name))
-    .map(({ m, level }) => ({ name: m.name, level, card: formCard(m), form: m.name }));
+    .map(({ m, level, sooner }) => ({ name: m.name, level, card: formCard(m), form: m.name, ...(sooner.length ? { sooner: Object.fromEntries(sooner) } : {}) }));
 }
 
 // ------------------------------------------------------------------------ putting it on
@@ -81,7 +91,7 @@ export function takeOn(c           , name        )       {
     if (ability) skills[k] = Math.max(skills[k] ?? 0, printed - mods[ability]);
   }
   const next                     = {
-    ac: b.ac, abilities: mind(b.abilities, own.abilities), mods, saves, skills, speed: { ...b.speed, ...(own.speed.fly ? { fly: Math.max(own.speed.fly, b.speed.fly ?? 0) } : {}) },
+    ac: Math.max(b.ac, c.wilder?.ac ?? 0), abilities: mind(b.abilities, own.abilities), mods, saves, skills, speed: { ...b.speed, ...(own.speed.fly ? { fly: Math.max(own.speed.fly, b.speed.fly ?? 0) } : {}) },
     size: b.size, footprint: b.footprint, defenses: b.defenses, handless: true,
     actions: b.actions.map(a => (a.kind === 'multiattack' ? { ...a, sequence: [{ ref: '', count: blowsOf(m) }] }
       // Which ability a bite is made with matters to what they bring along (Rage): the one its printed bonus fits.

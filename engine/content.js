@@ -5,12 +5,12 @@
 // lets the same engine run under Node, in a browser, and in D18's Web Worker:
 // only the two small adapters -- load-node.ts and load-web.ts -- know how bytes
 // arrive.
-import { checkCampaignContent } from './campaign-content.js?v=my827y9r';
-import { packProblems,           } from './packs.js?v=my827y9r';
-import { effectProblems,                  } from './effects.js?v=my827y9r';
-import { withLater } from './again.js?v=my827y9r';
-import { powerEffect, powerSpell } from './pack-powers.js?v=my827y9r';
-import { withForms } from './forms.js?v=my827y9r';
+import { checkCampaignContent } from './campaign-content.js?v=my86dnuv';
+import { packProblems,           } from './packs.js?v=my86dnuv';
+import { effectProblems,                  } from './effects.js?v=my86dnuv';
+import { withLater } from './again.js?v=my86dnuv';
+import { packSpell, powerEffect, powerSpell } from './pack-powers.js?v=my86dnuv';
+import { withForms } from './forms.js?v=my86dnuv';
                                                                                     
                                                
                                                                                    
@@ -157,7 +157,7 @@ import { withForms } from './forms.js?v=my827y9r';
 
 let installed                 = null;
 /** Every pack on this device, the open rules first; and the character options as the bundle has them. */
-let shelf         = [], plainOptions     , using = '';
+let shelf         = [], plainOptions     , plainSpells        = [], using = '';
 
 /** Drop the installed bundle so an adapter can load it again (D35). */
 export function uninstall()       { installed = null; }
@@ -178,6 +178,7 @@ export function install(bundle               )       {
   const later = withLater([...bundle.spells, ...(bundle.campaign?.arts ?? [])], bundle.effects ?? {});
   shelf = withForms(bundle.packs ?? [], bundle.monsters);
   plainOptions = bundle.characterOptions;
+  plainSpells = bundle.spells;
   installed = {
     ...bundle,
     effects: later.effects,
@@ -201,15 +202,19 @@ export function usePacks(keys                   )       {
   const c = content(), on = shelf.filter((p, i) => !i || keys.includes(p.key)), now = on.map(p => p.key).join();
   if (now === using) return;
   using = now;
-  c.packs = on;
+  // Written out again when one of them changes a druid's shapes: its beasts are on the list of the open rules.
+  c.packs = on.some(p => p.features.some(f => f.wilder?.cr)) ? withForms(on, c.monsters) : on;
+  // The very same rows its powers are looked up by.
+  c.spells = [...plainSpells, ...on.flatMap(p => (p.spells ?? []).map(s => c.bySpellName.get(s.name.toLowerCase())))];
   if (plainOptions) c.characterOptions = { ...plainOptions, classes: Object.fromEntries(Object.entries     (plainOptions.classes).map(([k, cls]) => [k, withSubclasses(cls, on)])) };
 }
 
 /** A class with the subclasses of the packs in use after its own. */
 function withSubclasses(cls     , packs        )      {
   const more = packs.flatMap(p => p.features.filter(f => f.subclass && f.class === cls.name).map(f => ({ key: `${p.key}:${f.subclass}`, name: f.subclass, alwaysPrepared: null })));
+  const casts = new Map(packs.flatMap(p => p.features.flatMap(f => (f.subclass && f.class === cls.name && f.casts && !f.missing ? [[f.subclass, { ...f.casts, from: f.level }]         ] : []))));
   const names = new Set(cls.subclasses.map((s     ) => s.name)), fresh = more.filter(s => !names.has(s.name) && Boolean(names.add(s.name)));
-  return fresh.length ? { ...cls, subclasses: [...cls.subclasses, ...fresh] } : cls;
+  return fresh.length ? { ...cls, subclasses: [...cls.subclasses, ...fresh.map(s => (casts.has(s.name ) ? { ...s, casts: casts.get(s.name ) } : s))] } : cls;
 }
 
 /** Put a pack on this device's shelf, in place of one with the same key; or take one off it. What is in use is asked for again after. */
@@ -220,9 +225,9 @@ export function shelve(pack      )       {
   using = '';
   // Its powers can be looked up from now on, whether or not it is in use: a fight may still be going on that has them.
   const c = content();
-  for (const p of one.powers ?? []) {
+  for (const [p, row] of [...(one.powers ?? []).map(p => [p, powerSpell(p)]         ), ...(one.spells ?? []).map(p => [p, packSpell(p)]         )]) {
     const fx = powerEffect(p);
-    c.bySpellName.set(p.name.toLowerCase(), powerSpell(p));
+    c.bySpellName.set(p.name.toLowerCase(), row);
     c.effects ??= {};
     if (fx) c.effects[p.name] = fx; else delete c.effects[p.name];
   }
@@ -315,6 +320,37 @@ export function characterOptions() {
     );
   }
   return found;
+}
+
+/** A table with gaps, filled in: each level has what the last one written gave. */
+const everyLevel = (table                        )                         => {
+  let now = 0;
+  return Object.fromEntries(Array.from({ length: 20 }, (_, i) => [i + 1, now = table[i + 1] ?? now]));
+};
+
+/**
+ * A class as somebody of this subclass (its name or its key) has it: one that does not cast, and whose
+ * subclass teaches it to, reads as a class that does (D134). Everything that asks about casting asks this.
+ */
+export function asCaster(cls     , subclass                           )      {
+  const casts = subclass && !cls?.spellcasting && cls?.subclasses?.find((s     ) => s.name === subclass || s.key === subclass)?.casts;
+  if (!casts) return cls;
+  return { ...cls, casterType: 'PART', slotsEvery: casts.slots, slotsFrom: casts.from,
+    spellcasting: { ability: casts.ability, lists: [casts.list], cantripsByLevel: everyLevel(casts.cantrips ?? {}), preparedByLevel: everyLevel(casts.prepared) } };
+}
+export const casterOf = (name        , subclass                           )      =>
+  asCaster(Object.values     (characterOptions().classes).find(c => c.name === name), subclass);
+
+/** The spell slots of a class at a level, by spell level. Part of a caster has a full one's at a half or a third of the level, rounded up. */
+export function slotsAt(cls     , level        )           {
+  const t = rules().spellSlots;
+  if (cls?.casterType === 'PACT') {
+    // So many slots, all of one level (Pact Magic).
+    const [n, at] = t.pact?.[level] ?? [0, 0];
+    return Array.from({ length: at }, (_, i) => (i + 1 === at ? n : 0));
+  }
+  return (cls?.casterType === 'FULL' ? t.full?.[level] : cls?.casterType === 'HALF' ? t.half?.[level]
+    : cls?.casterType === 'PART' && level >= cls.slotsFrom ? t.full?.[Math.ceil(level / cls.slotsEvery)] : null) ?? [];
 }
 
 export function baseClass(name        ) {

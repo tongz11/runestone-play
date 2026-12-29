@@ -3,29 +3,29 @@
 // and safe for `preview()` to call. Owns `attackOptions`, the one function
 // that turns distance, cover, conditions and mastery riders into advantage/
 // disadvantage -- `preview` and every attack-resolution site route through it.
-import * as C from '../conditions.js?v=my827y9r';
+import * as C from '../conditions.js?v=my86dnuv';
 import {
   CELL_FEET, HIGH_GROUND_BONUS, HIGH_GROUND_LEVELS, bodyCover, bodySees, canStopAt, costMap, creatureDistance,
   TERRAIN, groundDistance, groundLevel, occupancyOf, sightCell, speedOf, xy,
-} from '../grid.js?v=my827y9r';
+} from '../grid.js?v=my86dnuv';
                                                              
                                                          
                                           
                                                                    
-import { boonDice } from '../spells.js?v=my827y9r';
-import { escapableConditions } from './escape.js?v=my827y9r';
-import { canGiveUpAttack, shoveProblem } from './unarmed.js?v=my827y9r';
+import { boonDice } from '../spells.js?v=my86dnuv';
+import { escapableConditions } from './escape.js?v=my86dnuv';
+import { canGiveUpAttack, shoveProblem } from './unarmed.js?v=my86dnuv';
 import {
   behindWall, byId, hasVex, isSapped, living, objectAsCombatant,
-} from './shared.js?v=my827y9r';
-import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=my827y9r';
-import { lights } from './blasts.js?v=my827y9r';
-import { hardToCatch, trueEyes, typeOf } from '../effects.js?v=my827y9r';
-import { crosses } from './walls.js?v=my827y9r';
-import { followsUp, guardOf } from './strike-back.js?v=my827y9r';
-import { markDice } from './marks.js?v=my827y9r';
-import { zoneDice } from './zone-effects.js?v=my827y9r';
-import { asTaken, blowDice, blowOf, firstHits } from './stances.js?v=my827y9r';
+} from './shared.js?v=my86dnuv';
+import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=my86dnuv';
+import { lights } from './blasts.js?v=my86dnuv';
+import { armLength, hardToCatch, trueEyes, typeOf } from '../effects.js?v=my86dnuv';
+import { crosses } from './walls.js?v=my86dnuv';
+import { followsUp, guardOf } from './strike-back.js?v=my86dnuv';
+import { markDice } from './marks.js?v=my86dnuv';
+import { zoneDice } from './zone-effects.js?v=my86dnuv';
+import { asTaken, blowDice, blowOf, firstHits } from './stances.js?v=my86dnuv';
                                                          
 
 export function occupancy(e           )            {
@@ -54,7 +54,7 @@ export function reachOf(c           )         {
       if (p.attackType !== 'ranged' && p.reach) best = Math.max(best, p.reach);
     }
   }
-  return best;
+  return armLength(c, { reach: best });
 }
 
 export function coverFor(e           , attacker           , target           )        {
@@ -160,7 +160,7 @@ export const sneakKey = (c           )         => `sneak/${c.id}`;
 export function sneakDice(e           , c           , target           , p               , advantage         , disadvantage         )               {
   if (!c.features?.sneak || !p.sneaky || disadvantage || e.turn.fired?.includes(sneakKey(c))) return null;
   const flanked = ()          => living(e).some(x => x.side === c.side && x.id !== c.id && x.position && target.position && C.canAct(x) && creatureDistance(x, target, e.map) <= CELL_FEET);
-  return advantage || flanked() ? { name: 'Sneak Attack', key: sneakKey(c), count: Math.max(0, c.features.sneak - (p.tricks?.length ?? 0)), die: 6, bonus: 0, type: p.damage[0].type } : null;
+  return advantage || flanked() ? { name: 'Sneak Attack', key: sneakKey(c), count: Math.max(0, c.features.sneak - (p.tricks?.length ?? 0) - (p.chosen ?? []).reduce((n, x) => n + (x.sneak ?? 0), 0)), die: 6, bonus: 0, type: p.damage[0].type } : null;
 }
 
 /** Savage Attacker: the first hit of a turn with a weapon that throws dice, and nobody's hands are one. */
@@ -354,7 +354,7 @@ export function inRange(
   const d = creatureDistance(attacker, target, e.map);
 
   if (p.attackType === 'melee') {
-    return canReachInMelee(attacker, target, p.reach ?? CELL_FEET, e.map)
+    return canReachInMelee(attacker, target, armLength(attacker, p), e.map)
       ? { can: true }
       : { can: false, why: `out of reach (${d} ft)` };
   }
@@ -364,7 +364,7 @@ export function inRange(
     return { can: false, why: 'no line of sight' };
   }
   // "Arrows, bolts, and other ordinary projectiles"; a giant's boulder is none, and a spell is none.
-  const wind = !p.magic && d > (p.reach ?? CELL_FEET) && typeOf(attacker) !== 'giant' && e.zones.find(z => z.turnsShots && crosses(e.map, sightCell(attacker), sightCell(target), z.cells));
+  const wind = !p.magic && d > armLength(attacker, p) && typeOf(attacker) !== 'giant' && e.zones.find(z => z.turnsShots && crosses(e.map, sightCell(attacker), sightCell(target), z.cells));
   if (wind) return { can: false, why: `${wind.spell} turns it aside` };
   return { can: true };
 }

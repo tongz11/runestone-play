@@ -34,6 +34,19 @@
                                 
  
 
+/** A spell of a pack's own (D134): the same, and on the lists of classes, prepared and cast with a slot like any other. */
+                                              
+                                                               
+                
+                 
+                    
+                       
+                                                                              
+              
+                                                                                              
+                                          
+ 
+
 const LONG = { str: 'strength', dex: 'dexterity', con: 'constitution', int: 'intelligence', wis: 'wisdom', cha: 'charisma' }         ;
 const TIME = { action: 'action', bonus: 'bonus-action', free: 'free' }         ;
 
@@ -46,13 +59,25 @@ export function powerSpell(p           )      {
     range: p.effect?.strike ? null : p.range ?? 0, rangeText: p.effect?.strike ? 'The one you hit' : p.range ? `${p.range} feet` : 'Self', concentration: false, ritual: false,
     attackRoll: Boolean(p.attack), ...(p.attack && (p.range ?? 0) <= 5 ? { melee: true } : {}), save: p.save ? LONG[p.save] : null,
     // Neither a roll nor a save: it simply happens.
-    ...(!p.save && !p.attack && !p.effect && (p.damage || p.push || p.inflicts || p.swaps) ? { sure: true } : {}),
+    ...(!p.save && !p.attack && (!p.effect || (p.effect.zone && p.damage)) && (p.damage || p.push || p.inflicts || p.swaps) ? { sure: true } : {}),
     damage: dice, damageTypes: p.type ? [p.type] : [], ...(p.damage ? { deals: true } : {}), ...(p.half ? { half: true } : {}), ...(p.heals ? {} : { heals: false }),
     shape: p.area ? { type: p.area.shape, size: p.area.size, unit: 'feet' } : null, targetCount: typeof p.targets === 'number' ? p.targets : 1, upcast: [], higherLevel: null,
     duration: p.lasts ?? 'instantaneous', card: p.card, description: `${p.card}${/[.!?]$/.test(p.card) ? '' : '.'}`,
     ...(p.targets === 'mod' ? { perMod: true } : {}), ...(p.push ? { push: { feet: p.push.feet, from: p.push.from ?? 'you' } } : {}),
     ...(p.inflicts ? { inflicts: { ...p.inflicts } } : {}), ...(p.only ? { only: p.only } : {}), ...(p.acts ? { acts: [...p.acts] } : {}), ...(p.jumps ? { jumps: p.jumps } : {}),
     ...(p.swaps ? { swaps: true } : {}), ...(p.swings ? { swings: p.swings } : {}), ...(p.once ? { once: true } : {}),
+  };
+}
+
+/** One of its spells: what sets it apart from a power is that nothing is known of it but that it is a spell. */
+export function packSpell(p           )      {
+  const { art: _art, ...s } = powerSpell(p), m = /^(\d+)(d\d+(?:\+\d+)?)$/.exec(p.heals ?? p.damage ?? ''), up = p.higher;
+  const levels = up?.dice && m ? Array.from({ length: 9 - p.level }, (_, i) => ({ at: `slot_level_${p.level + 1 + i}`, damage: `${+m[1] + up.dice  * (i + 1)}${m[2]}`, targets: null, shapeSize: null, note: null })) : [];
+  const more = [up?.dice && m && `${up.dice}${m[2].replace(/\+\d+$/, '')} more`].filter(Boolean).map(w => `${w} for each spell slot level above ${p.level}.`);
+  if (up?.targets) more.push(`You can target one additional creature for each spell slot level above ${p.level}.`);
+  return {
+    ...s, level: p.level, school: p.school, classes: [...p.classes], concentration: Boolean(p.concentration), upcast: levels, higherLevel: more.join(' ') || null,
+    components: { verbal: true, somatic: true, material: false, materialDetail: null, consumed: false, cost: null }, ...(p.adds ? { addsMod: true } : {}),
   };
 }
 
@@ -73,8 +98,18 @@ export function powerProblems(p           )           {
   if (p.swings && p.cost === 'action') out.push('"swings" are on top of the action');
   if ((p.damage || p.heals) && !p.area && !p.range && !fx?.strike && !p.heals) out.push('it needs a range or an area');
   if (p.area && p.area.shape === 'emanation' && p.range) out.push('an emanation goes out from whoever uses it, and has no range');
+  const s = p                      ;
+  if (s.level !== undefined) {
+    if (p.cost === 'free') out.push('a spell costs an action or a Bonus Action');
+    if (s.level === 0 && s.higher) out.push('a cantrip is cast with no slot, so there is no "higher"');
+    if (s.higher?.dice && !p.damage && !p.heals) out.push('"higher" adds dice where there are none');
+    if (s.higher?.targets && (p.area || !p.range)) out.push('"higher" adds a creature to a spell that picks none');
+    if (s.concentration && !p.lasts) out.push('one with "concentration" needs how long it "lasts"');
+  }
   if (!fx) return out;
-  if (!fx.to && !fx.follows && !zone && !fx.teleports) out.push('"effect" needs "to", "follows", "zone" or "teleports"');
+  if (!fx.to && !fx.follows && !zone && !fx.teleports && !fx.calls) out.push('"effect" needs "to", "follows", "zone", "teleports" or "calls"');
+  if (fx.words && !fx.calls) out.push('"words" are for what "calls" a creature');
+  if (fx.calls && (p.damage || p.save || p.attack || p.area || p.heals)) out.push('what "calls" a creature does nothing else');
   if (fx.follows === 'fail' && !p.save) out.push('what follows a failed save needs a "save"');
   if (fx.follows === 'hit' && !p.attack) out.push('what follows a hit needs an "attack"');
   if ((fx.to === 'foe' || fx.to === 'either' || fx.to === 'ally') && !p.range && !p.area && !fx.strike) out.push('it needs a range or an area');

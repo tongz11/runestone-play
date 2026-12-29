@@ -8,80 +8,81 @@
 // `handle(method, path, body)` returns `{ status, data }` rather than writing
 // to a response: it has no HTTP object to write to, and a browser call has no
 // real status code either, so callers on both sides read `status` uniformly.
+import { callProblem, isHero } from './engine/encounter/called.js?v=my86dnuv';
 import {
   active, apply, attacksPerAction, attackOptions, byId, canAffordUse, checkObjectAttack,
   cloneEncounter, coverFor, deserializeEncounter, escapableConditions, getLegalActions, openingRoutes, shelterOf,
   inOperatingReach, inRange, living, movementField, objectivesView, objectProfile, occupancy,
   hiddenZones, omensView, opportunityThreats, reachOf, wavesView, workZones, ReactionPause, serializeEncounter, summary, swings,
-} from './engine/encounter.js?v=my827y9r';
+} from './engine/encounter.js?v=my86dnuv';
                                                                                                               
-import { averageOf, damageMultiplier, effectiveAc, COVER_AC, partsOf, previewAttack } from './engine/attack.js?v=my827y9r';
-import { MASTERY_TEXT } from './engine/mastery.js?v=my827y9r';
-import { charmReady, numbersFor } from './engine/magic.js?v=my827y9r';
-import { spentLoading } from './engine/encounter/attacks.js?v=my827y9r';
-import { auraOf } from './engine/auras.js?v=my827y9r';
-import { mustDo, orderText } from './engine/encounter/orders.js?v=my827y9r';
-import { followsUp } from './engine/encounter/strike-back.js?v=my827y9r';
+import { averageOf, damageMultiplier, effectiveAc, COVER_AC, partsOf, previewAttack } from './engine/attack.js?v=my86dnuv';
+import { MASTERY_TEXT } from './engine/mastery.js?v=my86dnuv';
+import { charmReady, numbersFor } from './engine/magic.js?v=my86dnuv';
+import { spentLoading } from './engine/encounter/attacks.js?v=my86dnuv';
+import { auraOf } from './engine/auras.js?v=my86dnuv';
+import { mustDo, orderText } from './engine/encounter/orders.js?v=my86dnuv';
+import { followsUp } from './engine/encounter/strike-back.js?v=my86dnuv';
 import {
   TERRAIN, bodyCover, bodySees, canStopAt, costMap, distance, groundDistance, idx, pathTo,
   laddersOf, sightCell, speedOf,
-} from './engine/grid.js?v=my827y9r';
-import { blastCells, chainOf, willBreak, wouldCatch } from './engine/encounter/blasts.js?v=my827y9r';
-import { spellOddsAt, thingById, thingOdds, thingSpellProblem, thingWeaponProblem } from './engine/encounter/things.js?v=my827y9r';
-import { objectAsCombatant } from './engine/encounter/shared.js?v=my827y9r';
-import { foreseen } from './engine/encounter/shove.js?v=my827y9r';
-import { canGiveUpAttack, shoveOdds, shoveProblem } from './engine/encounter/unarmed.js?v=my827y9r';
-import { shelterFrom } from './engine/encounter/shared.js?v=my827y9r';
-import { takes } from './engine/encounter/sure.js?v=my827y9r';
+} from './engine/grid.js?v=my86dnuv';
+import { blastCells, chainOf, willBreak, wouldCatch } from './engine/encounter/blasts.js?v=my86dnuv';
+import { spellOddsAt, thingById, thingOdds, thingSpellProblem, thingWeaponProblem } from './engine/encounter/things.js?v=my86dnuv';
+import { objectAsCombatant } from './engine/encounter/shared.js?v=my86dnuv';
+import { foreseen } from './engine/encounter/shove.js?v=my86dnuv';
+import { canGiveUpAttack, shoveOdds, shoveProblem, weaves } from './engine/encounter/unarmed.js?v=my86dnuv';
+import { shelterFrom } from './engine/encounter/shared.js?v=my86dnuv';
+import { takes } from './engine/encounter/sure.js?v=my86dnuv';
                                              
-import { hideProblem } from './engine/encounter/hiding.js?v=my827y9r';
-import { SWAPS, trickDc, tricksOf } from './engine/encounter/tricks.js?v=my827y9r';
-import { sneakKey } from './engine/encounter/targeting.js?v=my827y9r';
-import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from './engine/saves.js?v=my827y9r';
-import { alterLimit, alterSpell, altersFor, hastenedBy, markTargets, pointsLeft, slotTrades } from './engine/alters.js?v=my827y9r';
-import { armed, defensesOf, effectOf, flySpeed, keepsUp, ruleOf, typeOf } from './engine/effects.js?v=my827y9r';
-import { canCome, teleportProblem } from './engine/encounter/movement.js?v=my827y9r';
-import { occupiedCells } from './engine/grid.js?v=my827y9r';
-import { asPosts, goesRound, standingOn, wallPlan, without } from './engine/encounter/walls.js?v=my827y9r';
-import { choiceSets } from './engine/encounter/stances.js?v=my827y9r';
-import { landingChance, poolOf, strikesLeft, strikesNow } from './engine/encounter/strikes.js?v=my827y9r';
-import { under } from './engine/traits.js?v=my827y9r';
-import { effectProblem } from './engine/encounter/effects.js?v=my827y9r';
-import { roundsForDuration } from './engine/zones.js?v=my827y9r';
-import { art, characterOptions, content, mapKeys, monster, rawMap, usePacks, spellHere } from './engine/content.js?v=my827y9r';
-import { beastSprite, spriteFor, typeKeyFor } from './engine/art.js?v=my827y9r';
-import { formCard } from './engine/forms.js?v=my827y9r';
-import { shapeProblem, usualShape } from './engine/encounter/shapes.js?v=my827y9r';
+import { hideProblem } from './engine/encounter/hiding.js?v=my86dnuv';
+import { SWAPS, trickDc, tricksOf } from './engine/encounter/tricks.js?v=my86dnuv';
+import { sneakKey } from './engine/encounter/targeting.js?v=my86dnuv';
+import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from './engine/saves.js?v=my86dnuv';
+import { alterLimit, alterSpell, altersFor, hastenedBy, markTargets, pointsLeft, slotTrades } from './engine/alters.js?v=my86dnuv';
+import { armed, armLength, defensesOf, effectOf, flySpeed, keepsUp, ruleOf, typeOf } from './engine/effects.js?v=my86dnuv';
+import { canCome, teleportProblem } from './engine/encounter/movement.js?v=my86dnuv';
+import { occupiedCells } from './engine/grid.js?v=my86dnuv';
+import { asPosts, goesRound, standingOn, wallPlan, without } from './engine/encounter/walls.js?v=my86dnuv';
+import { choiceSets } from './engine/encounter/stances.js?v=my86dnuv';
+import { landingChance, poolOf, strikesLeft, strikesNow } from './engine/encounter/strikes.js?v=my86dnuv';
+import { under } from './engine/traits.js?v=my86dnuv';
+import { effectProblem } from './engine/encounter/effects.js?v=my86dnuv';
+import { roundsForDuration } from './engine/zones.js?v=my86dnuv';
+import { art, characterOptions, content, mapKeys, monster, rawMap, usePacks, spellHere } from './engine/content.js?v=my86dnuv';
+import { beastSprite, calledSprite, spriteFor, typeKeyFor } from './engine/art.js?v=my86dnuv';
+import { formCard } from './engine/forms.js?v=my86dnuv';
+import { shapeProblem, usualShape } from './engine/encounter/shapes.js?v=my86dnuv';
 import {
   ABILITY_KEY, areaOf, castable, damageOf, dealsItsOwnDamage, healingFor, isHealing, pushOf,
   beamsOf, honedFor, saveEffectFor, slotsRemaining, spellData, spellProfile, targetCountFor, touches, typedFor,
-} from './engine/spells.js?v=my827y9r';
-import { lentTo } from './engine/again.js?v=my827y9r';
-import { attackerOf, newlyIn, swingAt, thingOf } from './engine/encounter/lasting.js?v=my827y9r';
-import { areaRangeProblem, castLevelFor, creatureTargetProblem, preserveLife, unsculpted, zoneCells } from './engine/encounter/spellcasting.js?v=my827y9r';
-import { asksAttackRoll, capitalize, formatDice, spellSummaryFor } from './engine/spell-summary.js?v=my827y9r';
-import { describe as describeConditions } from './engine/conditions.js?v=my827y9r';
+} from './engine/spells.js?v=my86dnuv';
+import { lentTo } from './engine/again.js?v=my86dnuv';
+import { attackerOf, newlyIn, swingAt, thingOf } from './engine/encounter/lasting.js?v=my86dnuv';
+import { areaRangeProblem, castLevelFor, creatureTargetProblem, preserveLife, unsculpted, zoneCells } from './engine/encounter/spellcasting.js?v=my86dnuv';
+import { asksAttackRoll, capitalize, formatDice, spellSummaryFor } from './engine/spell-summary.js?v=my86dnuv';
+import { describe as describeConditions } from './engine/conditions.js?v=my86dnuv';
 import {
   beginEncounter, currentPlan, DEFAULT_PLANS, deserializeRun, finishEncounter,
   longRest, partyAlive, serializeRun, shortRest, startRun, takeFrom,
-} from './engine/campaign.js?v=my827y9r';
+} from './engine/campaign.js?v=my86dnuv';
                                                                
-import { decide } from './ai/policy.js?v=my827y9r';
-import { characterSheet, monsterStatBlock } from './engine/sheet.js?v=my827y9r';
-import { prepare, spellbookFor } from './engine/spellbook.js?v=my827y9r';
+import { decide } from './ai/policy.js?v=my86dnuv';
+import { characterSheet, monsterStatBlock } from './engine/sheet.js?v=my86dnuv';
+import { prepare, spellbookFor } from './engine/spellbook.js?v=my86dnuv';
 import {
   MAX_LEVEL, POINT_BUY, STANDARD_ARRAY,
   decisions, draftMods, errorsOf, finalAbilities, maxSpellLevel,
   pointBuySpent, toCharacterDef, validate as validateDraft, warningsOf,
-} from './engine/build.js?v=my827y9r';
+} from './engine/build.js?v=my86dnuv';
                                                         
-import { withOrigin } from './engine/feats.js?v=my827y9r';
-import { tradesWith } from './engine/encounter/trade.js?v=my827y9r';
-import { deriveCharacter } from './engine/character.js?v=my827y9r';
+import { withOrigin } from './engine/feats.js?v=my86dnuv';
+import { tradesWith } from './engine/encounter/trade.js?v=my86dnuv';
+import { deriveCharacter } from './engine/character.js?v=my86dnuv';
                                                               
-import { packsGone } from './engine/campaign-state.js?v=my827y9r';
-import { addOwnPack, removeOwnPack } from './engine/own-pack.js?v=my827y9r';
-import { createCampaignRoutes, spriteOf } from './campaign-api.js?v=my827y9r';
+import { packsGone } from './engine/campaign-state.js?v=my86dnuv';
+import { addOwnPack, removeOwnPack } from './engine/own-pack.js?v=my86dnuv';
+import { createCampaignRoutes, spriteOf } from './campaign-api.js?v=my86dnuv';
 
 /** Spec §4.4: a party is four to six characters. */
 const PARTY_MAX = 6;
@@ -420,11 +421,11 @@ export function createApi(store       ) {
 
   /** Resolve a combatant's sprite through D23's fallback chain, engine-side. */
   function spriteRef(c     ) {
-    const beast = c.shape ? beastSprite(c.shape, c.footprint) : null;
+    const beast = c.shape ? beastSprite(c.shape, c.footprint) : c.called ? calledSprite(c) : null;
     if (beast) return { key: beast.key, via: beast.via, ...beast.sheet };
     let monsterType                    ;
     try { monsterType = monster(c.sourceKey)?.type; } catch { monsterType = undefined; }
-    const borrowed = (c.own ?? c.side) === 'party' && where === 'campaign' ? adventure.sheet(c.sourceKey)?.look : null;
+    const borrowed = isHero(c) && where === 'campaign' ? adventure.sheet(c.sourceKey)?.look : null;
     if (borrowed && 'sprite' in borrowed) return { via: 'exact', ...spriteOf(borrowed) };
     const s = spriteFor(c, typeKeyFor(c, monsterType));
     return s ? { key: s.key, via: s.via, ...s.sheet } : null;
@@ -438,7 +439,7 @@ export function createApi(store       ) {
    */
   const conditionLine = (c     )         => {
     if (c.hp > 0) return describeConditions(c);
-    return (c.own ?? c.side) !== 'party' || c.deathSaves?.dead ? 'Dead' : 'Down';
+    return !isHero(c) || c.deathSaves?.dead ? 'Dead' : 'Down';
   };
   function combatantView(c     , e            ) {
     return {
@@ -448,11 +449,15 @@ export function createApi(store       ) {
       identity: c.identity ?? null,
       level: c.level ?? null,
       baseName: (() => {
-        if ((c.own ?? c.side) === 'party') return c.name;
+        if (isHero(c)) return c.name;
         try { return monster(c.sourceKey)?.name ?? c.name; } catch { return c.name; }
       })(),
-      characterKey: (c.own ?? c.side) === 'party' ? c.sourceKey : null,
-      monsterKey: (c.own ?? c.side) === 'party' ? null : c.sourceKey,
+      characterKey: isHero(c) ? c.sourceKey : null,
+      // A called creature only borrows a monster's picture, and its sheet would be wrong.
+      monsterKey: isHero(c) || c.called ? null : c.sourceKey,
+      ...(c.called?.gone ? { gone: true } : {}),
+      /** Called here by somebody, whose it is. */
+      called: c.called?.by ?? null,
       /** Why it is not acting for itself, if it is not. */
       ordered: orderText(c),
       /** What they give their side by standing near, and the ground it covers. */
@@ -696,7 +701,7 @@ export function createApi(store       ) {
     if (profile?.attackType === 'ranged') return true;
     if (profile?.attackType !== 'melee_or_ranged') return false;
     if (!actor?.position || !target?.position) return false;
-    return distance(actor.position, target.position) > (profile.reach ?? 5);
+    return distance(actor.position, target.position) > armLength(actor, profile);
   }
 
   /**
@@ -835,12 +840,12 @@ export function createApi(store       ) {
         const turnBlocked = fast ? false : s.cost === 'reaction' ? true
           : s.cost === 'bonus' ? e.turn.bonusUsed
             : s.cost === 'free' ? Boolean(sp?.surges) && (!e.turn.actionUsed || e.turn.attacksRemaining > 0)
-              : e.turn.actionUsed || Boolean(nobodyFor(e, actor, sp));
+              : (e.turn.actionUsed && !weaves(e, actor, sp, s.cost)) || Boolean(nobodyFor(e, actor, sp));
         const reason = s.reason === 'reaction'
           ? (REACTION_TRIGGER[s.name] ?? (ruleOf(s.name)?.answers ? ruleOf(s.name) .card : undefined) ?? 'cast automatically by the engine, when it applies')
           : s.reason ?? (s.cost === 'bonus' && !turnBlocked ? nobodyFor(e, actor, sp) ?? undefined : undefined) ?? (turnBlocked
             ? (s.cost === 'bonus' ? 'bonus action already spent' : s.cost === 'free' ? 'use your action first'
-              : !e.turn.actionUsed ? nobodyFor(e, actor, sp)  : 'action already spent')
+              : nobodyFor(e, actor, sp) && !e.turn.actionUsed ? nobodyFor(e, actor, sp)  : 'action already spent')
             : undefined);
 
         const save = sp?.save ? (ABILITY_KEY[String(sp.save).toLowerCase()] ?? null) : null;
@@ -1119,7 +1124,7 @@ export function createApi(store       ) {
       },
       /** Whom they have just hit, while something may still be cast on that blow. */
       struck: isPlayerTurn && e.turn.struck && spells.some(s => s.strike && s.enabled) ? { targetId: e.turn.struck.id, critical: e.turn.struck.crit } : null,
-      order: e.order.map(id => {
+      order: e.order.filter(id => !byId(e, id).called?.gone).map(id => {
         const c = byId(e, id);
         return {
           id: c.id, name: c.name, initiative: c.initiative, side: c.side,
@@ -1207,7 +1212,7 @@ export function createApi(store       ) {
       cleared: run.history.filter(h => h.winner === 'party').length,
       alive: partyAlive(run).length,
       // A campaign's run stays as it was when the fight began, so the fight has the living numbers.
-      party: (where === 'campaign' && encounter ? encounter.combatants.filter(c => (c.own ?? c.side) === 'party') : run.party).map(c => combatantView(c)),
+      party: (where === 'campaign' && encounter ? encounter.combatants.filter(c => isHero(c)) : run.party).map(c => combatantView(c)),
       lastOutcome: encounter?.over
         ? { winner: encounter.winner, rounds: encounter.round }
         : lastOutcome,
@@ -1437,7 +1442,7 @@ export function createApi(store       ) {
 
       if (path === '/api/aim' && method === 'POST') {
         const e = ensureEncounter();
-        const q = reqBody                                                                                                                                                 ;
+        const q = reqBody                                                                                                                                                                ;
         const caster = active(e);
         let sp     ;
         try { sp = alteredAs(e, caster, spellData(q.spell), q.alter); } catch { return fail('unknown spell', 400); }
@@ -1451,6 +1456,10 @@ export function createApi(store       ) {
             // It may be tried where the place is full, and hurts.
             ...(plan.taken ? { warn: `Taken: ${formatDice([{ ...jump.taken , bonus: 0 }])} ${jump.taken .type}, and nobody goes` } : {}),
           });
+        }
+        if (ruleOf(sp.name)?.calls) {
+          const plan = callProblem(e, caster, sp.name, sp.range, q.at, q.word);
+          return ok({ cells: plan.at ? occupiedCells(e.map, plan.at, plan.body .footprint) : [], caught: [], inRange: !plan.why, reason: plan.why });
         }
         const wall = ruleOf(sp.name)?.wall;
         if (wall) {

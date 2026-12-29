@@ -2,7 +2,7 @@
 // character chose inside the class. The builder only warns about this, since it
 // has to allow characters whose training the SRD subset cannot see. The campaign
 // refuses, so such a character's `training` has to say where it comes from.
-import { characterOptions, item } from './content.js?v=my827y9r';
+import { characterOptions, item } from './content.js?v=my86dnuv';
                                                 
 
                                                                                   

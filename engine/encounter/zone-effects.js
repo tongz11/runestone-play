@@ -3,26 +3,26 @@
 // turn it catches, and redrawing an aura around its anchor every intent. The
 // zone data structure itself (Zone, triggersFromText, tickZones, ...) lives in
 // zones.ts; this module is the Encounter-coupled half that acts on it.
-import { areaCells, resolveSaveEffect } from '../saves.js?v=my827y9r';
+import { areaCells, resolveSaveEffect } from '../saves.js?v=my86dnuv';
                                               
-import { ABILITY_KEY, areaOf, damageOf, isSelfCentred, saveEffectFor } from '../spells.js?v=my827y9r';
-import { kinOf, marksOf, plainDice } from '../alters.js?v=my827y9r';
-import { ruleOf } from '../effects.js?v=my827y9r';
-import { numbersFor } from '../magic.js?v=my827y9r';
+import { ABILITY_KEY, areaOf, damageOf, isSelfCentred, saveEffectFor } from '../spells.js?v=my86dnuv';
+import { kinOf, marksOf, plainDice } from '../alters.js?v=my86dnuv';
+import { ruleOf } from '../effects.js?v=my86dnuv';
+import { numbersFor } from '../magic.js?v=my86dnuv';
                                               
                                           
-import { bestType } from '../effects.js?v=my827y9r';
-import { spellData } from '../spells.js?v=my827y9r';
-import { answerHurt } from './strike-back.js?v=my827y9r';
-import { follow, showSelf } from './effects.js?v=my827y9r';
-import { pickType, thingOf } from './lasting.js?v=my827y9r';
+import { bestType } from '../effects.js?v=my86dnuv';
+import { spellData } from '../spells.js?v=my86dnuv';
+import { answerHurt } from './strike-back.js?v=my86dnuv';
+import { follow, showSelf } from './effects.js?v=my86dnuv';
+import { pickType, thingOf } from './lasting.js?v=my86dnuv';
 import {
   movementEffectsFromText, newZoneId, NO_TRIGGER, obscuresFromText, roundsForDuration, triggersAnything, triggersFromText,
-} from '../zones.js?v=my827y9r';
+} from '../zones.js?v=my86dnuv';
                                         
-import { occupiedCells, sightCell } from '../grid.js?v=my827y9r';
+import { occupiedCells, sightCell } from '../grid.js?v=my86dnuv';
                                                     
-import { byId, checkConcentration, legendaryRescue, markDown, say } from './shared.js?v=my827y9r';
+import { byId, checkConcentration, legendaryRescue, markDown, say } from './shared.js?v=my86dnuv';
                                                  
 
 /**

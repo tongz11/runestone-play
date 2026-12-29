@@ -7,24 +7,24 @@ import {
   abandonMission, buy, campaignLost, claimRewards, deserializeCampaign, equip, fieldMember, finishFight, healFatigue,
   emptyCampaign, member, missionProblems, newCampaign, nextFight, restBetweenFights, sell, sellPrice, serializeCampaign, startMission,
   attunedTo, copyPrice, copySpell, libraryFor, missingFrom, packsGone, packsOf, onSaleFrom, savantFree, stash, unequip, FATIGUE,
-} from './engine/campaign-state.js?v=my827y9r';
+} from './engine/campaign-state.js?v=my86dnuv';
                                                                             
 import {
   choosePick, customOffer, foundCampaign, hire, hireCustom, levelUp, offers, PARTY_SIZE, recallers, recallSpell, setParty, setPlaying,
-} from './engine/roster.js?v=my827y9r';
+} from './engine/roster.js?v=my86dnuv';
                                                       
-import { choicesFor, make } from './engine/making.js?v=my827y9r';
+import { choicesFor, make } from './engine/making.js?v=my86dnuv';
                                                  
-import { FIRST, gearFor, LAST, looksFor, worth } from './engine/hires.js?v=my827y9r';
-import { hireClasses, optionsFor } from './engine/classes.js?v=my827y9r';
-import { featCalled, featOffers, kinFeats, originOf } from './engine/feats.js?v=my827y9r';
+import { FIRST, gearFor, LAST, looksFor, worth } from './engine/hires.js?v=my86dnuv';
+import { hireClasses, optionsFor } from './engine/classes.js?v=my86dnuv';
+import { featCalled, featOffers, kinFeats, originOf } from './engine/feats.js?v=my86dnuv';
                                                    
-import { art, campaignContent, characterOptions, content, item, mission, packsHere, spell, ware } from './engine/content.js?v=my827y9r';
-import { usedUp } from './engine/campaign-content.js?v=my827y9r';
+import { art, campaignContent, casterOf, characterOptions, content, item, mission, packsHere, spell, ware } from './engine/content.js?v=my86dnuv';
+import { usedUp } from './engine/campaign-content.js?v=my86dnuv';
                                                                
-import { ATTUNED, BELT, describeArt, describePower } from './engine/magic.js?v=my827y9r';
-import { picksOwed, pickSlots } from './engine/picks.js?v=my827y9r';
-import { deriveCharacter } from './engine/character.js?v=my827y9r';
+import { ATTUNED, BELT, describeArt, describePower } from './engine/magic.js?v=my86dnuv';
+import { picksOwed, pickSlots } from './engine/picks.js?v=my86dnuv';
+import { deriveCharacter } from './engine/character.js?v=my86dnuv';
                                                           
                                                        
                                                 
@@ -89,7 +89,7 @@ function memberView(c          , m        ) {
     // What a pack other than the open rules gives them, for their page: there is no book to look it up in.
     added: (content().packs ?? []).slice(1).flatMap(p => p.features).filter(f => f.class === m.def.class && (!f.subclass || f.subclass === m.def.subclass) && f.level <= fieldMember(c, m).level)
       .map(f => ({ name: f.name, card: f.card ?? '', missing: f.missing ?? null })),
-    inParty: c.party.includes(m.def.key), caster: Boolean(m.def.spellcasting),
+    inParty: c.party.includes(m.def.key), caster: Boolean(m.def.spellcasting ?? casterOf(m.def.class, m.def.subclass)?.spellcasting),
     book: m.def.spellcasting?.book ? { written: m.def.spellcasting.book.length, free: m.def.spellcasting.free ?? 0 } : null,
     gear: {
       armor: m.gear.armor ? worn(m.gear.armor) : null,

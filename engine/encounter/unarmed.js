@@ -4,23 +4,41 @@
 // damage: the target makes a Strength or Dexterity save, whichever it is better
 // at, against 8 + Strength + proficiency, or is pushed 5 feet or knocked Prone.
 // It cannot be done to anybody more than one size bigger.
-import * as C from '../conditions.js?v=my827y9r';
-import { rollSave, saveFailChance } from '../saves.js?v=my827y9r';
-import { CELL_FEET } from '../grid.js?v=my827y9r';
+import * as C from '../conditions.js?v=my86dnuv';
+import { rollSave, saveFailChance } from '../saves.js?v=my86dnuv';
+import { CELL_FEET } from '../grid.js?v=my86dnuv';
                                                       
                                                          
-import { attacksPerAction, nickBonus } from './attacks.js?v=my827y9r';
-import { byId, say } from './shared.js?v=my827y9r';
-import { SIZE_ORDER } from './shove.js?v=my827y9r';
-import { feed } from './states.js?v=my827y9r';
-import { canReachInMelee } from './targeting.js?v=my827y9r';
-import { thrown } from './triggers.js?v=my827y9r';
+import { attacksPerAction, nickBonus } from './attacks.js?v=my86dnuv';
+import { byId, say } from './shared.js?v=my86dnuv';
+import { SIZE_ORDER } from './shove.js?v=my86dnuv';
+import { feed } from './states.js?v=my86dnuv';
+import { canReachInMelee } from './targeting.js?v=my86dnuv';
+import { thrown } from './triggers.js?v=my86dnuv';
 
                                         
 
 /** Whether there is an attack left this turn to give up for a shove. The Light property's extra swing is not one. */
 export const canGiveUpAttack = (e           )          =>
   (e.turn.attacksRemaining > 0 ? e.turn.attacksRemaining > (e.turn.lightSwing ? 1 : 0) : !e.turn.actionUsed);
+
+/** Give one attack up for something else, beginning the Attack action with it where there is none under way. */
+export function giveUpAttack(e           , c           )       {
+  if (e.turn.attacksRemaining <= 0) {
+    const swings = attacksPerAction(c, {});
+    delete e.turn.bound;
+    e.turn.actionUsed = true;
+    e.turn.loosed = false;
+    // With nothing but this in it, the action holds no swing of a Light weapon to add another to.
+    e.turn.lightSwing = swings > 1 && nickBonus(e, c);
+    e.turn.attacksRemaining = swings + (e.turn.lightSwing ? 1 : 0);
+  }
+  e.turn.attacksRemaining--;
+}
+
+/** Whether a cantrip can be cast now in place of one attack, by somebody taught to (D134). Once in each Attack action. */
+export const weaves = (e           , c           , s                                         , cost        )          =>
+  Boolean(c.features?.weaves && s && s.level === 0 && !s.art && cost === 'action' && !e.turn.wove && canGiveUpAttack(e) && (e.turn.attacksRemaining > 0 || attacksPerAction(c, {}) > 1));
 
 /** Why this one cannot be shoved from here, or null. */
 export function shoveProblem(e           , c           , t           , how          )                {
@@ -47,16 +65,7 @@ export function doShove(e           , c           , intent                      
   const problem = shoveProblem(e, c, t, how);
   if (problem) { say(e, c, 'note', `${c.name} cannot shove ${t.name}: ${problem}.`); return; }
   if (!canGiveUpAttack(e)) { say(e, c, 'note', `${c.name} has no attack left to shove with.`); return; }
-  if (e.turn.attacksRemaining <= 0) {
-    const swings = attacksPerAction(c, {});
-    delete e.turn.bound;
-    e.turn.actionUsed = true;
-    e.turn.loosed = false;
-    // With nothing but the shove in it, the action holds no swing of a Light weapon to add another to.
-    e.turn.lightSwing = swings > 1 && nickBonus(e, c);
-    e.turn.attacksRemaining = swings + (e.turn.lightSwing ? 1 : 0);
-  }
-  e.turn.attacksRemaining--;
+  giveUpAttack(e, c);
 
   const { dc, ability } = shoveOdds(c, t), save = rollSave(e.rng, t, ability, dc, [], true);
   feed(e, c, 'forcedSave');

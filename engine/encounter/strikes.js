@@ -4,18 +4,19 @@
 //
 // Also what a choice made with an attack does once it lands (`Landing`): Stunning Strike,
 // and what a flurry does to whoever it hits.
-import * as C from '../conditions.js?v=my827y9r';
-import { spendCharm } from '../magic.js?v=my827y9r';
+import * as C from '../conditions.js?v=my86dnuv';
+import { spendCharm } from '../magic.js?v=my86dnuv';
                                          
-import { rollSave, saveFailChance } from '../saves.js?v=my827y9r';
-import { meets } from '../traits.js?v=my827y9r';
+import { rollSave, saveFailChance } from '../saves.js?v=my86dnuv';
+import { meets } from '../traits.js?v=my86dnuv';
                                                           
                                                             
                                                  
-import { give } from './effects.js?v=my827y9r';
-import { hurt } from './sure.js?v=my827y9r';
-import { say, tellAgain } from './shared.js?v=my827y9r';
-import { thrown } from './triggers.js?v=my827y9r';
+import { give } from './effects.js?v=my86dnuv';
+import { sneakKey } from './targeting.js?v=my86dnuv';
+import { hurt } from './sure.js?v=my86dnuv';
+import { say, tellAgain } from './shared.js?v=my86dnuv';
+import { thrown } from './triggers.js?v=my86dnuv';
 
 /** The count of uses several powers share, by its name. */
 export const poolOf = (c           , pool        )                    => Object.values(c.charms ?? {}).find(x => x.pool === pool);
@@ -63,6 +64,7 @@ export const landKey = (c           , x              )         => `${x.name}/${c
 export function landingProblem(e           , c           , p               , x              )                {
   if (x.by && p.by !== x.by) return `only with ${x.by}`;
   if (x.martial && !p.martial) return 'needs a Monk weapon or an Unarmed Strike';
+  if (x.sneak && (!p.sneaky || (c.features?.sneak ?? 0) < x.sneak || e.turn.fired?.includes(sneakKey(c)))) return 'needs a Sneak Attack';
   if (x.once && e.turn.fired?.includes(landKey(c, x))) return 'once a turn';
   if (!x.pool) return null;
   // The first of a flurry still has to be paid for out of the same pool.

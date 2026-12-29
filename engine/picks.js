@@ -6,11 +6,11 @@
 // answer that already counts, so an old save, a hire and a hero all work from
 // the first minute, and the tavern can still ask.
                                                    
-import { characterOptions, content, spell } from './content.js?v=my827y9r';
-import { classFeatures } from './classes.js?v=my827y9r';
-import { amountAt, featuresFor } from './packs.js?v=my827y9r';
+import { characterOptions, content, spell } from './content.js?v=my86dnuv';
+import { classFeatures } from './classes.js?v=my86dnuv';
+import { amountAt, featuresFor } from './packs.js?v=my86dnuv';
                                                           
-import { featFeatures, featSkills, featStyles } from './feats.js?v=my827y9r';
+import { featFeatures, featSkills, featStyles } from './feats.js?v=my86dnuv';
 
                                                                           
 
@@ -101,7 +101,7 @@ const cantripsOf = (d              )           => d.spellcasting?.cantrips ?? []
 function openTo(f             , d              )               {
   const had = f.options .of.some(o => o.skill) ? new Set([...studied(d), ...(d.picks?.skills ?? [])]) : null;
   // A skill or a cantrip they have already is nothing to choose.
-  return f.options .of.filter(o => (o.level ?? 1) <= d.level && !o.missing && !(o.skill && had .has(o.skill)) && !(o.grants?.['1']?.includes(o.name) && cantripsOf(d).includes(o.name)));
+  return f.options .of.filter(o => (o.sooner?.[d.subclass ?? ''] ?? o.level ?? 1) <= d.level && !o.missing && !(o.skill && had .has(o.skill)) && !(o.grants?.['1']?.includes(o.name) && cantripsOf(d).includes(o.name)));
 }
 /** What stands from each feature's own list. */
 const answersTo = (list               , d              )                           => Object.fromEntries(list.filter(f => f.options).map(f => {

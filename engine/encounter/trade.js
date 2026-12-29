@@ -3,14 +3,15 @@
 // ally in the same combat", unless either of them is Incapacitated.
 //
 // It is asked before anybody acts, and the first thing anybody does closes it.
-import * as C from '../conditions.js?v=my827y9r';
+import * as C from '../conditions.js?v=my86dnuv';
                                                                    
                                              
-import { byId, freshTurn, say } from './shared.js?v=my827y9r';
+import { byId, freshTurn, say } from './shared.js?v=my86dnuv';
+import { keepBehind } from './called.js?v=my86dnuv';
 
 /** Who somebody could change places with. */
 export const tradesWith = (e           , c           )              => (!C.canAct(c) ? []
-  : e.combatants.filter(x => x.id !== c.id && x.side === c.side && x.hp > 0 && C.canAct(x) && x.initiative !== c.initiative));
+  : e.combatants.filter(x => x.id !== c.id && x.side === c.side && !x.called && x.hp > 0 && C.canAct(x) && x.initiative !== c.initiative));
 
 /** Only the player's side is asked. Nobody the computer leads has the feat. */
 export function mayTrade(e           )       {
@@ -29,7 +30,8 @@ export function trade(e           , intent                                    ) 
   [e.order[i], e.order[j]] = [other.id, me.id];
   [me.initiative, other.initiative] = [other.initiative, me.initiative];
   say(e, me, 'initiative', `${me.name} changes places with ${other.name}: ${me.initiative} and ${other.initiative}.`);
-  const first = byId(e, e.order[e.turnIndex]);
+  keepBehind(e);
+  const first = byId(e, e.order[e.turnIndex = 0]);
   if (first.id !== e.turn.id) {
     e.turn = freshTurn(first, 0, e.zones, e.map);
     say(e, first, 'turn', `Round 1 — ${first.name}'s turn.`);

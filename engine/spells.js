@@ -5,16 +5,16 @@
 // The rest keep their text and are surfaced as unimplemented (D9) rather than
 // silently doing nothing.
                                     
-import { parseDice } from './dice.js?v=my827y9r';
-import { spell as lookupSpell, content, spellHere } from './content.js?v=my827y9r';
-import { bestType, damageLessOf, diceFor, effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, typeOf } from './effects.js?v=my827y9r';
+import { parseDice } from './dice.js?v=my86dnuv';
+import { spell as lookupSpell, content, spellHere } from './content.js?v=my86dnuv';
+import { bestType, damageLessOf, diceFor, effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, typeOf } from './effects.js?v=my86dnuv';
                                                                                                                  
                                                    
-import { charmOf, charmReady, insteadOf, numbersFor } from './magic.js?v=my827y9r';
-import { holds } from './traits.js?v=my827y9r';
-import { obscuresFromText } from './zones.js?v=my827y9r';
-import { lentTo, notYet } from './again.js?v=my827y9r';
-import { kinOf, marksOf, slotTrades } from './alters.js?v=my827y9r';
+import { charmOf, charmReady, insteadOf, numbersFor } from './magic.js?v=my86dnuv';
+import { holds } from './traits.js?v=my86dnuv';
+import { obscuresFromText } from './zones.js?v=my86dnuv';
+import { lentTo, notYet } from './again.js?v=my86dnuv';
+import { kinOf, marksOf, slotTrades } from './alters.js?v=my86dnuv';
                                            
 
                             
@@ -64,6 +64,8 @@ import { kinOf, marksOf, slotTrades } from './alters.js?v=my827y9r';
                
                                    
                 
+                                                                
+              
                                                                       
                                             
                                                              
@@ -365,7 +367,7 @@ export function typedFor(s           , c           , dice              , t      
 function addedBy(s           , c           )         {
   const f = c.features, charm = charmOf(c, s.name);
   if (s.of) return 0;
-  if (s.brought) return charm?.plus ?? 0;
+  if (s.brought && s.art) return charm?.plus ?? 0;
   if (s.art) return charm?.feature && charm.mod === undefined && s.save && s.damage && !s.mends ? Math.max(0, c.mods.wis) : 0;   // Divine Spark
   if (charm?.only) return 0;
   // Not where it lies on the ground and burns turn after turn: it is for one damage roll.
@@ -392,7 +394,7 @@ export function healingFor(s           , castAt        , caster           )     
   const dice = damageFor(s, castAt, caster.level ?? 1);
   if (!dice.length) return [];
   const text = Array.isArray(s.description) ? s.description.join(' ') : String(s.description ?? '');
-  const addsMod = /spellcasting ability modifier/i.test(text);
+  const addsMod = s.addsMod || /spellcasting ability modifier/i.test(text);
   // Somebody with no spellcasting of their own, healing with an item, adds nothing.
   const charm = charmOf(caster, s.name);
   const mod = !addsMod ? 0 : charm?.mod ?? (caster.spellSaveDc != null ? caster.spellSaveDc - 8 - caster.proficiencyBonus : 0);
@@ -448,7 +450,7 @@ export function needsTargetFor(s           , caster           )                 
   const fx = effectOf(s.name);
   if (fx) return fx.to === 'foe' ? 'creature' : fx.to === 'either' ? 'any' : fx.to;
   // Its range is Self, but what the player picks is the square to land on.
-  if (ruleOf(s.name)?.teleports || ruleOf(s.name)?.wall) return 'point';
+  if (ruleOf(s.name)?.teleports || ruleOf(s.name)?.wall || ruleOf(s.name)?.calls) return 'point';
   if (/^\s*self\b/i.test(s.rangeText ?? '')) return 'self';
   if (isHealing(s)) return 'ally';
   if (boonFor(s, caster)) return 'ally';
@@ -723,7 +725,7 @@ export const obscures = (s           )          => Boolean(areaOf(s)) && Boolean
 
 export function hasResolvableEffect(s           , caster           )          {
   return isScripted(s) || Boolean(ruleOf(s.name))
-    || Boolean(pushOf(s) || s.swaps || s.swings || s.surges || s.acts || s.preserves || s.intercedes || s.recharges || s.makes || s.shapes || obscures(s))
+    || Boolean(pushOf(s) || s.bids || s.swaps || s.swings || s.surges || s.acts || s.preserves || s.intercedes || s.recharges || s.makes || s.shapes || obscures(s))
     // A healing match is only resolvable when there is a die to roll. Beacon
     // of Hope reads as healing ("regains the maximum number of Hit Points
     // possible from any healing") but carries no damage/healing notation of

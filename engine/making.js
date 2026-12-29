@@ -5,21 +5,21 @@
 //
 // `choicesFor` is the other half: what stands now, and what else it could be, for
 // a screen to draw. The screen sends back what it was shown, with one thing changed.
-import { Rng } from './rng.js?v=my827y9r';
-import { campaignContent, characterOptions, content, spell } from './content.js?v=my827y9r';
-import { alwaysPreparedFor, errorsOf, finalAbilities, POINT_BUY, pointBuySpent, spellsFor, toCharacterDef, validate } from './build.js?v=my827y9r';
+import { Rng } from './rng.js?v=my86dnuv';
+import { asCaster, campaignContent, casterOf, characterOptions, content, spell } from './content.js?v=my86dnuv';
+import { alwaysPreparedFor, errorsOf, finalAbilities, POINT_BUY, pointBuySpent, spellsFor, toCharacterDef, validate } from './build.js?v=my86dnuv';
                                                  
-import { deriveCharacter } from './character.js?v=my827y9r';
+import { deriveCharacter } from './character.js?v=my86dnuv';
                                                    
-import { alwaysOf, chosenKnows, chosenTraining, classRow, hireClasses, optionsFor } from './classes.js?v=my827y9r';
-import { combatantFromCharacter } from './combatant.js?v=my827y9r';
-import { kinFeats, originOf, takeFeat, usualChoice } from './feats.js?v=my827y9r';
+import { alwaysOf, chosenKnows, chosenTraining, classRow, hireClasses, optionsFor } from './classes.js?v=my86dnuv';
+import { combatantFromCharacter } from './combatant.js?v=my86dnuv';
+import { kinFeats, originOf, takeFeat, usualChoice } from './feats.js?v=my86dnuv';
                                                        
-import { gearFor, looksFor, lookOf, makeHire, worth } from './hires.js?v=my827y9r';
+import { gearFor, looksFor, lookOf, makeHire, worth } from './hires.js?v=my86dnuv';
                                                   
-import { choose, pickSlots } from './picks.js?v=my827y9r';
+import { choose, pickSlots } from './picks.js?v=my86dnuv';
                                                   
-import { hasResolvableEffect, playable, spellData } from './spells.js?v=my827y9r';
+import { hasResolvableEffect, playable, spellData } from './spells.js?v=my86dnuv';
                                                          
                                                   
                                                     
@@ -70,7 +70,7 @@ const works = (d              )                              => {
 
 /** Where the class has no list of its own, what was drawn is swapped for spells that do something in a fight. */
 function usefulSpells(draft                , want        , rng     )                 {
-  if (!optionsFor(want.class).spellcasting || classRow(want.class) .spells?.length) return draft;
+  if (!asCaster(optionsFor(want.class), draft.subclassKey).spellcasting || classRow(want.class) .spells?.length) return draft;
   const does = works(toCharacterDef(draft)), free = alwaysPreparedFor(draft), out = { ...draft };
   const better = (had          , kind                        )           => {
     const kept = had.filter(n => free.has(n.toLowerCase()) || does(n)), spare = spellsFor(draft, kind).map(s => s.name).filter(n => !had.includes(n) && !free.has(n.toLowerCase()) && does(n));
@@ -182,7 +182,7 @@ function kinOf(s     )                             {
 }
 
 export function choicesFor(made                             )          {
-  const { draft, sheet } = made, opts = characterOptions(), cls = optionsFor(sheet.class), bg = opts.backgrounds[draft.backgroundKey ];
+  const { draft, sheet } = made, opts = characterOptions(), cls = casterOf(sheet.class, sheet.subclass), bg = opts.backgrounds[draft.backgroundKey ];
   const called = (key        )         => opts.skills.find((s     ) => s.key === key)?.name ?? key;
   const free = alwaysPreparedFor(draft), own = sheet.feats?.find(t => t.from === 'background'), other = sheet.feats?.find(t => t.from === 'species');
   const does = cls.spellcasting ? works(sheet) : () => true;

@@ -14,7 +14,7 @@ export const ROLLS = ['attack', 'check', 'damage']         ;
                                                    
 
 /** A die, a number, or both. */
-                                                       
+                                                                                                    
 
                         
                                                                 
@@ -129,8 +129,8 @@ export function reactProblems(r     , amount                         )          
     if (fits[r.when] && !fits[r.when].includes(k)) out.push(`"${k}" cannot be done when ${r.when}`);
     if (k === 'again') { if (v !== true && v !== 'advantage') out.push('"again" has to be true or "advantage"'); }
     else if (k === 'strike') { if (v !== true) out.push('"strike" has to be true'); }
-    else if (!plain(v) || !Object.keys(v).length || Object.entries(v).some(([x, n]) => !['die', 'flat'].includes(x) || !amount(n))) {
-      out.push(`"${k}" has to be a "die", a "flat" number or both`);
+    else if (!plain(v) || !Object.keys(v).length || Object.entries(v).some(([x, n]) => (x === 'half' ? k !== 'less' || n !== true : !['die', 'flat'].includes(x) || !amount(n)))) {
+      out.push(`"${k}" has to be a "die", a "flat" number or both${k === 'less' ? ', or "half"' : ''}`);
     }
   }
   const costs = r.costs ?? {};

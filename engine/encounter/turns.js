@@ -2,27 +2,28 @@
 // death saves, end-of-turn condition ticks, and advancing to the next living
 // (or dying) combatant in initiative order, wrapping the round and clearing
 // what only lives for one.
-import { lucky, rollD20 } from '../dice.js?v=my827y9r';
-import * as C from '../conditions.js?v=my827y9r';
-import { atTable } from '../reacts.js?v=my827y9r';
-import { rollSave } from '../saves.js?v=my827y9r';
-import { tickZones } from '../zones.js?v=my827y9r';
-import { TURNED, removeBoons } from '../spells.js?v=my827y9r';
-import { givesAny, onEverySave } from '../effects.js?v=my827y9r';
-import { effectsOnTurn, lapseFor, sourceTick } from './effects.js?v=my827y9r';
+import { lucky, rollD20 } from '../dice.js?v=my86dnuv';
+import * as C from '../conditions.js?v=my86dnuv';
+import { atTable } from '../reacts.js?v=my86dnuv';
+import { rollSave } from '../saves.js?v=my86dnuv';
+import { tickZones } from '../zones.js?v=my86dnuv';
+import { TURNED, removeBoons } from '../spells.js?v=my86dnuv';
+import { givesAny, onEverySave } from '../effects.js?v=my86dnuv';
+import { effectsOnTurn, lapseFor, sourceTick } from './effects.js?v=my86dnuv';
                                              
 import {
-  active, byId, dodgers, expireMasteryRiders, freshTurn, heal, say, slowPenalty, tellAgain,
-} from './shared.js?v=my827y9r';
-import { lookAbout, settleQuiet } from './hiding.js?v=my827y9r';
-import { ripen } from './marks.js?v=my827y9r';
-import { shakeOff } from './focus.js?v=my827y9r';
-import { takeOrders } from './orders.js?v=my827y9r';
-import { guardsBite, zonesOnTurn } from './zone-effects.js?v=my827y9r';
-import { setOff } from './triggers.js?v=my827y9r';
-import { fulfilOmens, plantOmen } from './omens.js?v=my827y9r';
-import { updateHoldOnRoundEnd, updateReachOnTurnEnd, workOnRoundEnd } from './objectives.js?v=my827y9r';
-import { wavesOnRound } from './waves.js?v=my827y9r';
+  active, byId, dodgers, expireMasteryRiders, freshTurn, heal, say, slowPenalty, stride, tellAgain,
+} from './shared.js?v=my86dnuv';
+import { lookAbout, settleQuiet } from './hiding.js?v=my86dnuv';
+import { ripen } from './marks.js?v=my86dnuv';
+import { shakeOff } from './focus.js?v=my86dnuv';
+import { takeOrders } from './orders.js?v=my86dnuv';
+import { guardsBite, zonesOnTurn } from './zone-effects.js?v=my86dnuv';
+import { setOff } from './triggers.js?v=my86dnuv';
+import { holdBack } from './called.js?v=my86dnuv';
+import { fulfilOmens, plantOmen } from './omens.js?v=my86dnuv';
+import { updateHoldOnRoundEnd, updateReachOnTurnEnd, workOnRoundEnd } from './objectives.js?v=my86dnuv';
+import { wavesOnRound } from './waves.js?v=my86dnuv';
                                                  
 
 /** §7.3: three successes stabilise, three failures kill. */
@@ -79,6 +80,8 @@ function startTurn(e           , c           )       {
   if (c.hp > 0 && c.boss) fulfilOmens(e, c);
   effectsOnTurn(e, c, 'start');
   if (c.hp > 0) { zonesOnTurn(e, c, 'start'); guardsBite(e, c); }
+  if (c.roused) { delete c.roused; if (C.canAct(c)) stride(e, c, 'was urged on'); }
+  holdBack(e, c);
   takeOrders(e, c);
   if (C.canAct(c)) setOff(e, c, 'start');
 }
@@ -88,6 +91,7 @@ function endOfTurnEffects(e           , c           )       {
   // "or ends its turn there" -- before the conditions tick, so an area that
   // inflicts one is not immediately ticked off again.
   zonesOnTurn(e, c, 'end');
+  if (C.canAct(c)) setOff(e, c, 'end');
 
   const { expired, saves } = C.tickConditions(c);
   for (const name of expired) say(e, c, 'note', `${c.name} is no longer ${name}.`);

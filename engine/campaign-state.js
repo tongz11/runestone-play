@@ -9,28 +9,29 @@
 // The campaign owns the characters and a run borrows them. `active.run` stays as
 // it was when the fight began until `finishFight` brings the results home, so
 // the fight can be saved, reloaded or thrown away without the campaign noticing.
-import { Rng } from './rng.js?v=my827y9r';
-import { featuresFor } from './packs.js?v=my827y9r';
-import { baseClass, campaignContent, catalogued, content, characterOptions, mission, packsHere, usePacks, ware } from './content.js?v=my827y9r';
+import { isHero } from './encounter/called.js?v=my86dnuv';
+import { Rng } from './rng.js?v=my86dnuv';
+import { featuresFor } from './packs.js?v=my86dnuv';
+import { baseClass, campaignContent, casterOf, catalogued, content, characterOptions, mission, packsHere, spellHere, usePacks, ware } from './content.js?v=my86dnuv';
                                                                  
-import { abilityMod, deriveCharacter } from './character.js?v=my827y9r';
-import { MAX_LEVEL } from './build.js?v=my827y9r';
-import { newBook, PAGES_A_LEVEL, spellbookFor, unwritten } from './spellbook.js?v=my827y9r';
+import { abilityMod, deriveCharacter } from './character.js?v=my86dnuv';
+import { MAX_LEVEL } from './build.js?v=my86dnuv';
+import { newBook, PAGES_A_LEVEL, spellbookFor, unwritten } from './spellbook.js?v=my86dnuv';
                                                      
-import { classRow, hireClasses, savantOf } from './classes.js?v=my827y9r';
-import { featuresOf } from './features.js?v=my827y9r';
-import { knowsMore } from './newcomers.js?v=my827y9r';
-import { featCalled, withOrigin } from './feats.js?v=my827y9r';
+import { classRow, hireClasses, savantOf } from './classes.js?v=my86dnuv';
+import { featuresOf } from './features.js?v=my86dnuv';
+import { knowsMore } from './newcomers.js?v=my86dnuv';
+import { featCalled, withOrigin } from './feats.js?v=my86dnuv';
 import {
   beginEncounter, deserializeRun, finishEncounter, partyAlive, serializeRun, shortRest, startRun,
-} from './campaign.js?v=my827y9r';
+} from './campaign.js?v=my86dnuv';
                                          
                                                            
-import { deserializeEncounter, serializeEncounter } from './encounter.js?v=my827y9r';
+import { deserializeEncounter, serializeEncounter } from './encounter.js?v=my86dnuv';
                                                 
-import { armorProblems, hasProperty, weaponProblems } from './proficiency.js?v=my827y9r';
-import { ATTUNED, BELT, PLACES, riderOf } from './magic.js?v=my827y9r';
-import { RARITIES, usedUp } from './campaign-content.js?v=my827y9r';
+import { armorProblems, hasProperty, weaponProblems } from './proficiency.js?v=my86dnuv';
+import { ATTUNED, BELT, PLACES, riderOf } from './magic.js?v=my86dnuv';
+import { RARITIES, usedUp } from './campaign-content.js?v=my86dnuv';
                                                         
 
 /**
@@ -152,6 +153,7 @@ export function missingFrom(m                     )           {
   return [
     ...(m.def.subclass && !own.some((s     ) => s.name === m.def.subclass) ? [m.def.subclass] : []),
     ...(m.def.feats ?? []).filter(t => !featCalled(t.feat)).map(t => t.feat),
+    ...[...(m.def.spellcasting?.cantrips ?? []), ...(m.def.spellcasting?.prepared ?? [])].filter(n => !spellHere(n)),
   ];
 }
 
@@ -545,7 +547,7 @@ export function abandonMission(c          )          {
 
 function checkSameFight(run     , fight           )       {
   const sent = partyAlive(run).map(x => x.sourceKey).sort().join();
-  const there = fight.combatants.filter(x => (x.own ?? x.side) === 'party').map(x => x.sourceKey).sort().join();
+  const there = fight.combatants.filter(x => isHero(x)).map(x => x.sourceKey).sort().join();
   if (sent !== there || fight.map.key !== run.plans[run.index].mapKey) throw new Error('that is not the fight this mission is in');
 }
 
@@ -620,9 +622,9 @@ export function claimRewards(c          , pick         )          {
 // ------------------------------------------------------------------ levels
 
 /** The choices reaching this level gives a class. */
-export function choicesAt(className        , level        )               {
+export function choicesAt(className        , level        , subclass         )               {
   const features        = baseClass(className).featuresByLevel?.[level] ?? [];
-  const casting = Object.values     (characterOptions().classes).find(x => x.name === className)?.spellcasting;
+  const casting = casterOf(className, subclass)?.spellcasting;
   const more = (table                                    )         => (table?.[level] ?? 0) - (table?.[level - 1] ?? 0);
   // The pack adds the ones the bundle's class table leaves out, like a Rogue's at 10 (D27).
   const increase = features.some(f => f.name === 'Ability Score Improvement') || classRow(className)?.increases?.includes(level);
@@ -703,7 +705,7 @@ function gainLevel(c          )           {
     roster: c.roster.map(m => {
       const def = morePages(withGranted(up, m));
       // A new level is a new swap, for whoever has set out before.
-      return { ...m, def: def.spellcasting?.was ? settled(def) : def, owed: [...m.owed, ...choicesAt(m.def.class, level)] };
+      return { ...m, def: def.spellcasting?.was ? settled(def) : def, owed: [...m.owed, ...choicesAt(m.def.class, level, m.def.subclass)] };
     }),
   };
 }

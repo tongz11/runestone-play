@@ -4,16 +4,16 @@
 // A bigger body needs room: its squares have to take in the one its owner stands on, as
 // the rules have it appear where they are. Where there is none the change is refused
 // before anything is spent, and `shapeProblem` says why.
-import * as C from '../conditions.js?v=my827y9r';
-import { monster } from '../content.js?v=my827y9r';
-import { takeOff, takeOn } from '../forms.js?v=my827y9r';
-import { flySpeed } from '../effects.js?v=my827y9r';
-import { canStand, speedOf } from '../grid.js?v=my827y9r';
-import { FOOTPRINT } from '../types.js?v=my827y9r';
+import * as C from '../conditions.js?v=my86dnuv';
+import { monster } from '../content.js?v=my86dnuv';
+import { takeOff, takeOn } from '../forms.js?v=my86dnuv';
+import { flySpeed } from '../effects.js?v=my86dnuv';
+import { canStand, speedOf } from '../grid.js?v=my86dnuv';
+import { FOOTPRINT } from '../types.js?v=my86dnuv';
                                                                   
                                                  
-import { giveTemp, say, spiral } from './shared.js?v=my827y9r';
-import { occupancy } from './targeting.js?v=my827y9r';
+import { giveTemp, say, spiral } from './shared.js?v=my86dnuv';
+import { occupancy } from './targeting.js?v=my86dnuv';
 
 /** Where a body of this many squares can be, taking in where they are now: the top left of it, the nearest first. */
 function roomFor(e           , c           , footprint        , speed                    )               {
@@ -53,7 +53,7 @@ export function takeShape(e           , c           , name        )       {
   if (at) c.position = at;
   changed(e, c, before);
   say(e, c, 'note', `  ${c.name} takes the shape of a ${name}: AC ${c.ac}, ${speedOf(c, e.zones, e.map)} feet.`, { detail: { target: c.id, shape: name } });
-  giveTemp(e, c, c.level ?? 1, name);
+  giveTemp(e, c, (c.level ?? 1) * (c.wilder?.temp ?? 1), name);
 }
 
 export function leaveShape(e           , c           )       {

@@ -7,34 +7,35 @@
 // spells, saves, zones, grid) and on `Encounter` / `Intent` / `LogEntry` /
 // `TurnState` as *types* from encounter.ts -- never as values -- so nothing
 // here can form a runtime import cycle with the modules that use it.
-import { breakConcentration, concentrationDc, removeBoons } from '../spells.js?v=my827y9r';
-import { rollSave } from '../saves.js?v=my827y9r';
+import { breakConcentration, concentrationDc, removeBoons } from '../spells.js?v=my86dnuv';
+import { rollSave } from '../saves.js?v=my86dnuv';
                                                     
-import { dropZonesFor } from '../zones.js?v=my827y9r';
+import { dropZonesFor } from '../zones.js?v=my86dnuv';
                                         
-import * as C from '../conditions.js?v=my827y9r';
-import { roll, rollDamage } from '../dice.js?v=my827y9r';
-import { applyDamage, COVER_AC } from '../attack.js?v=my827y9r';
+import * as C from '../conditions.js?v=my86dnuv';
+import { roll, rollDamage } from '../dice.js?v=my86dnuv';
+import { applyDamage, COVER_AC } from '../attack.js?v=my86dnuv';
                                           
-import { bodyCover, canStand, movementClass, occupancyOf, sightCell, speedOf } from '../grid.js?v=my827y9r';
-import { crosses, dropWalls } from './walls.js?v=my827y9r';
-import { TERRAIN } from '../grid.js?v=my827y9r';
+import { bodyCover, canStand, movementClass, occupancyOf, sightCell, speedOf } from '../grid.js?v=my86dnuv';
+import { crosses, dropWalls } from './walls.js?v=my86dnuv';
+import { TERRAIN } from '../grid.js?v=my86dnuv';
                                                               
                                                                                   
                                                       
                                                                               
-import { giveAway, quietKey } from './hiding.js?v=my827y9r';
-import { endStates, standsUp } from './states.js?v=my827y9r';
-import { asChosen } from './tricks.js?v=my827y9r';
-import { flySpeed, givesAny } from '../effects.js?v=my827y9r';
-import { awake } from '../magic.js?v=my827y9r';
-import { afterAttack, dropEffects } from './effects.js?v=my827y9r';
-import { wasHit } from './strike-back.js?v=my827y9r';
-import { shareHarm } from './lasting.js?v=my827y9r';
-import { goHome } from './orders.js?v=my827y9r';
-import { loosen } from './marks.js?v=my827y9r';
-import { feast } from './gifts.js?v=my827y9r';
-import { softened } from './focus.js?v=my827y9r';
+import { giveAway, quietKey } from './hiding.js?v=my86dnuv';
+import { endStates, standsUp } from './states.js?v=my86dnuv';
+import { asChosen } from './tricks.js?v=my86dnuv';
+import { flySpeed, givesAny, healDice } from '../effects.js?v=my86dnuv';
+import { dismiss, vanish } from './called.js?v=my86dnuv';
+import { awake } from '../magic.js?v=my86dnuv';
+import { afterAttack, dropEffects } from './effects.js?v=my86dnuv';
+import { wasHit } from './strike-back.js?v=my86dnuv';
+import { shareHarm } from './lasting.js?v=my86dnuv';
+import { goHome } from './orders.js?v=my86dnuv';
+import { loosen } from './marks.js?v=my86dnuv';
+import { feast } from './gifts.js?v=my86dnuv';
+import { softened } from './focus.js?v=my86dnuv';
 
 /**
  * What cover adds to a Dexterity save against something that comes from `at`
@@ -122,6 +123,7 @@ export function heal(e           , target           , amount        )         {
     return 0;
   }
   const before = target.hp;
+  if (amount > 0) for (const die of healDice(target)) amount += e.rng.roll(die);
   target.hp = Math.min(target.maxHp, target.hp + amount);
   const gained = target.hp - before;
 
@@ -174,7 +176,8 @@ export function markDown(e           , c           , by            )       {
     }
   }
 
-  if (c.side === 'party') {
+  if (c.called) vanish(e, c);
+  else if (c.side === 'party') {
     c.deathSaves = { successes: 0, failures: 0, stable: false, dead: false };
     say(e, c, 'down', `${c.name} drops to 0 hit points and falls unconscious.`);
   } else {
@@ -221,6 +224,7 @@ export function legendaryRescue(e           , target           , r              
 
 export function dropConcentrationEffects(e           , c           , spell        )       {
   dropEffects(e, c, spell);
+  dismiss(e, c, spell);
   for (const t of e.combatants) {
     removeBoons(t, spell, c.id);
     // Hold Person lets go the moment its caster does.

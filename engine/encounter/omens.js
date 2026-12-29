@@ -4,18 +4,18 @@
 // there is the mistake. Stepping out of a mark provokes nobody, the boss's own
 // side is not spared, and a boss that cannot act when the time comes does not
 // get to finish.
-import * as C from '../conditions.js?v=my827y9r';
-import { flySpeed } from '../effects.js?v=my827y9r';
-import { creatureDistance, canStand, groundLevel, bodySees, idx, inBounds, occupancyOf, occupiedCells, sightCell, terrainAt, xy, CELL_FEET } from '../grid.js?v=my827y9r';
+import * as C from '../conditions.js?v=my86dnuv';
+import { flySpeed } from '../effects.js?v=my86dnuv';
+import { creatureDistance, canStand, groundLevel, bodySees, idx, inBounds, occupancyOf, occupiedCells, sightCell, terrainAt, xy, CELL_FEET } from '../grid.js?v=my86dnuv';
                                        
-import { areaCells } from '../saves.js?v=my827y9r';
+import { areaCells } from '../saves.js?v=my86dnuv';
                                                
                                                     
-import { newZoneId, NO_TRIGGER } from '../zones.js?v=my827y9r';
+import { newZoneId, NO_TRIGGER } from '../zones.js?v=my86dnuv';
                                                  
-import { batterObjects } from './blasts.js?v=my827y9r';
-import { byId, living, say } from './shared.js?v=my827y9r';
-import { hurt, takesHold } from './sure.js?v=my827y9r';
+import { batterObjects } from './blasts.js?v=my86dnuv';
+import { byId, living, say } from './shared.js?v=my86dnuv';
+import { hurt, takesHold } from './sure.js?v=my86dnuv';
 
                        
              

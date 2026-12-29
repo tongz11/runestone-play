@@ -7,12 +7,12 @@
 //
 // A background teaches one from level 1. A sheet with no `feats` is from before
 // there were any: it plays as it always did, and the tavern offers it that one.
-import { characterOptions, content } from './content.js?v=my827y9r';
-import { hasResolvableEffect, playable, spellData } from './spells.js?v=my827y9r';
-import { combatantFromCharacter } from './combatant.js?v=my827y9r';
-import { deriveCharacter } from './character.js?v=my827y9r';
-import { classFeatures } from './classes.js?v=my827y9r';
-import { chosenKinSkills, picksOf, STYLES } from './picks.js?v=my827y9r';
+import { characterOptions, content } from './content.js?v=my86dnuv';
+import { hasResolvableEffect, playable, spellData } from './spells.js?v=my86dnuv';
+import { combatantFromCharacter } from './combatant.js?v=my86dnuv';
+import { deriveCharacter } from './character.js?v=my86dnuv';
+import { classFeatures } from './classes.js?v=my86dnuv';
+import { chosenKinSkills, picksOf, STYLES } from './picks.js?v=my86dnuv';
                                         
                                                    
                                                         
@@ -222,7 +222,7 @@ export function featProblems(f     , spellKnown                           )     
   const whole = (n         , most        )          => Number.isInteger(n) && (n          ) >= 1 && (n          ) <= most;
   if (!FEAT_KINDS.includes(f.kind)) out.push(`its "kind" is one of ${FEAT_KINDS.join(', ')}`);
   if (typeof f.card !== 'string' || !f.card) out.push('it needs a "card": plain words for what it does');
-  for (const k of ['options', 'asks', 'forms', 'lists', 'discovers', 'savant', 'if', 'class', 'subclass', 'level', 'species', 'origin']) if (k in f) out.push(`a feat has no "${k}"`);
+  for (const k of ['options', 'asks', 'forms', 'lists', 'casts', 'discovers', 'savant', 'if', 'class', 'subclass', 'level', 'species', 'origin']) if (k in f) out.push(`a feat has no "${k}"`);
   if (f.needs !== undefined) {
     const n = plain(f.needs) ? f.needs : { odd: 1 };
     for (const k of Object.keys(n)) if (!['level', 'scores', 'style'].includes(k)) out.push(`"needs" has a "${k}" that means nothing here`);

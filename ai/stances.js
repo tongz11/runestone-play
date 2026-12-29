@@ -1,24 +1,24 @@
 // How the computer player uses what goes on while it is fed (Rage) and what is chosen with
 // an attack (Reckless Attack, Brutal Strike), D129. It names none of them: it finds them on
 // the creature, and weighs them with the engine's own previews (D12). Marks are below.
-import { attackOptions, attacksPerAction, living, reachOf } from '../engine/encounter.js?v=my827y9r';
+import { attackOptions, attacksPerAction, living, reachOf } from '../engine/encounter.js?v=my86dnuv';
                                                                 
-import { previewAttack } from '../engine/attack.js?v=my827y9r';
-import { flySpeed, keepsUp, ruleOf, stateProblem } from '../engine/effects.js?v=my827y9r';
-import { creatureDistance, speedOf } from '../engine/grid.js?v=my827y9r';
-import { charmReady } from '../engine/magic.js?v=my827y9r';
-import { choiceProblem } from '../engine/encounter/stances.js?v=my827y9r';
-import { profileFor } from '../engine/encounter/shared.js?v=my827y9r';
-import { shove } from '../engine/encounter/shove.js?v=my827y9r';
-import * as C from '../engine/conditions.js?v=my827y9r';
+import { previewAttack } from '../engine/attack.js?v=my86dnuv';
+import { armLength, flySpeed, keepsUp, ruleOf, stateProblem } from '../engine/effects.js?v=my86dnuv';
+import { creatureDistance, speedOf } from '../engine/grid.js?v=my86dnuv';
+import { charmReady } from '../engine/magic.js?v=my86dnuv';
+import { choiceProblem } from '../engine/encounter/stances.js?v=my86dnuv';
+import { profileFor } from '../engine/encounter/shared.js?v=my86dnuv';
+import { shove } from '../engine/encounter/shove.js?v=my86dnuv';
+import * as C from '../engine/conditions.js?v=my86dnuv';
                                                         
                                                                    
-import { creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my827y9r';
-import { castable, damageOf, isHealing, slotsRemaining, spellCost, spellData } from '../engine/spells.js?v=my827y9r';
-import { takeOn } from '../engine/forms.js?v=my827y9r';
-import { shapeProblem } from '../engine/encounter/shapes.js?v=my827y9r';
-import { beyondHelp } from '../engine/encounter/shared.js?v=my827y9r';
-import { landingWorth } from './strikes.js?v=my827y9r';
+import { creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my86dnuv';
+import { castable, damageOf, isHealing, slotsRemaining, spellCost, spellData } from '../engine/spells.js?v=my86dnuv';
+import { takeOn } from '../engine/forms.js?v=my86dnuv';
+import { shapeProblem } from '../engine/encounter/shapes.js?v=my86dnuv';
+import { beyondHelp } from '../engine/encounter/shared.js?v=my86dnuv';
+import { landingWorth } from './strikes.js?v=my86dnuv';
 
                                                   
 const foesOf = (e           , c           )              => living(e).filter(t => t.side !== c.side && t.position);
@@ -95,7 +95,7 @@ function incoming(e           , c           , extra                     )       
   return foesOf(e, c).filter(C.canAct).reduce((n, t) => {
     const near = creatureDistance(t, c, e.map), walks = speedOf(t, e.zones, e.map);
     const best = t.actions.flatMap(a => (a.kind === 'attack' ? a.attacks ?? [] : []))
-      .filter(p => near <= (p.attackType === 'melee' ? (p.reach ?? 5) + walks : p.range ?? 5))
+      .filter(p => near <= (p.attackType === 'melee' ? armLength(t, p) + walks : p.range ?? 5))
       .reduce((m, p) => Math.max(m, previewAttack(t, as, p, attackOptions(e, t, as, p)).expectedDamage), 0);
     return n + best * attacksPerAction(t);
   }, 0);

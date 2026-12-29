@@ -107,9 +107,9 @@ export const PLACES = { head: 1, eyes: 1, neck: 1, cloak: 1, arms: 1, hands: 1, 
 
 /** A worn thing and what it does, as a character sheet carries it. */
 /** When a trigger goes off. 'fall' is dropping to 0 hit points; 'slam' is pushing somebody into a creature or something solid; 'start' is the wearer's turn beginning. */
-                                                                                                                         
-export const MOMENTS           = ['hit', 'crit', 'kill', 'cast', 'cantrip', 'hurt', 'fall', 'slam', 'start', 'miss', 'used'];
-export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'you']         ;
+                                                                                                                                                        
+export const MOMENTS           = ['hit', 'crit', 'kill', 'cast', 'cantrip', 'hurt', 'fall', 'slam', 'start', 'miss', 'used', 'bloodied', 'end', 'fight'];
+export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'friends', 'you']         ;
 
 /**
  * Something an item does by itself (D102), once a turn unless it says otherwise.
@@ -117,8 +117,10 @@ export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'you']    
  */
                           
              
-                                             
+                                                       
               
+                                                           
+                  
                                                                                                      
                    
                 
@@ -156,8 +158,12 @@ export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'you']    
               
                                    
                
-                                     
-              
+                                                                                        
+                        
+                                                               
+                                           
+                            
+                  
                                                      
                 
  
@@ -339,9 +345,9 @@ export function describeArt(a     )         {
 
 const NAMES                                         = {
   hit: t => `${t.melee === undefined ? 'Hit' : t.melee ? 'Melee hit' : 'Ranged hit'}${t.moved ? ` after moving ${t.moved} ft` : ''}${t.above ? ' from high ground' : ''}${t.hampered ? ' on somebody Stunned, Restrained, Blinded, Frightened or Prone' : ''}`,
-  crit: () => 'Critical hit', kill: () => 'Kill', cast: () => 'Cast a spell with a slot or an item', cantrip: () => 'Cast a cantrip',
+  crit: () => 'Critical hit', kill: () => 'Kill', cast: t => `Cast ${t.school ? `a spell of ${t.school}` : 'a spell'} with a slot or an item`, cantrip: () => 'Cast a cantrip',
   hurt: t => (t.melee ? 'Hit in melee' : 'Hit by an attack'), fall: () => 'Drop to 0 hit points',
-  slam: () => 'Push somebody into a creature or something solid', start: () => 'Your turn starts', miss: () => 'Miss with an attack', used: t => `Use ${t.of}`,
+  slam: () => 'Push somebody into a creature or something solid', start: () => 'Your turn starts', end: () => 'Your turn ends', fight: () => 'The fight begins', bloodied: () => 'Bring an enemy down to half its hit points', miss: () => 'Miss with an attack', used: t => `Use ${t.of}`,
 };
 
 /** "Kill: attack once more." Made from the same fields that make it happen. */
@@ -349,7 +355,7 @@ export function describeTrigger(t         )         {
   const w = t.within ?? 5;
   const whom = {
     target: t.on === 'hurt' ? 'the attacker' : t.on === 'slam' ? 'everybody in the crash' : 'the target', next: `the nearest other enemy within ${w} ft`, near: `every other enemy within ${w} ft of them`,
-    around: `every enemy within ${w} ft of you`, friend: `your worst-off friend within ${w} ft`, you: 'you',
+    around: `every enemy within ${w} ft of you`, friend: `your worst-off friend within ${w} ft`, friends: `every friend within ${w} ft`, you: 'you',
   }[t.to];
   const bad = [
     t.dice && `${t.dice} ${t.type}`, t.condition && (t.condition === 'prone' ? 'knocked Prone' : `${t.condition[0].toUpperCase()}${t.condition.slice(1)} for a turn`),
@@ -358,7 +364,7 @@ export function describeTrigger(t         )         {
   const good = [
     t.power, t.edge && 'Advantage on your next attack on them', t.heal && (t.on === 'fall' ? `get up with ${t.heal} hit points` : `${t.to === 'you' ? 'heal' : `${whom} heals`} ${t.heal}`),
     t.ac && `+${t.ac} AC${t.to === 'you' ? '' : ` for ${whom}`} until the next turn`, t.step && `move ${t.step} ft more`, t.slip && 'no Opportunity Attacks',
-    t.swing && 'attack once more', t.slot && 'keep the slot', t.refill && 'every other item gets a use back',
+    t.swing && 'attack once more', t.slot && (t.slot === 'lower' ? 'get a lower slot back' : 'keep the slot'), t.regain && `${t.regain.count} ${t.regain.pool} back`, t.inspires && `Heroic Inspiration for ${whom}`, t.refill && 'every other item gets a use back',
   ].filter(Boolean)            ;
   const limit = t.uses ? ` (${t.uses === 1 ? 'once' : `${t.uses} times`} a fight)` : t.every || t.on === 'fall' ? '' : ' (once a turn)';
   return `${NAMES[t.on](t)}: ${[...(bad.length ? [`${whom}: ${list(bad)}`] : []), ...good].join(', ')}${limit}`;

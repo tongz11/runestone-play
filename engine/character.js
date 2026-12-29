@@ -4,16 +4,16 @@
 //
 // This is the seed of the eventual character builder; for the slice it only has
 // to serve four hand-authored presets.
-import { baseClass, content, item, rules } from './content.js?v=my827y9r';
-import { chooseMasteries, masteryOf } from './mastery.js?v=my827y9r';
-import { parseDice } from './dice.js?v=my827y9r';
-import { ABILITIES } from './types.js?v=my827y9r';
+import { baseClass, casterOf, content, item, rules, slotsAt } from './content.js?v=my86dnuv';
+import { chooseMasteries, masteryOf } from './mastery.js?v=my86dnuv';
+import { parseDice } from './dice.js?v=my86dnuv';
+import { ABILITIES } from './types.js?v=my86dnuv';
                                                                                            
                                               
-import { featuresOf } from './features.js?v=my827y9r';
-import { kinSkills, picksOf } from './picks.js?v=my827y9r';
+import { featuresOf } from './features.js?v=my86dnuv';
+import { kinSkills, picksOf } from './picks.js?v=my86dnuv';
                                         
-import { featSkills } from './feats.js?v=my827y9r';
+import { featSkills } from './feats.js?v=my86dnuv';
                                             
 
                                
@@ -268,12 +268,6 @@ export function deriveCharacter(def              )                   {
   const attacks = arts ? handsOf(def, mods, pb, arts, powers.flatMap(p => p.unarmedAs ?? []), armed) : def.weapons.map(armed);
 
   const casting = def.spellcasting;
-  const slotTable = classRow.casterType === 'FULL' ? r.spellSlots.full
-    : classRow.casterType === 'HALF' ? r.spellSlots.half
-      // So many slots, all of one level (Pact Magic).
-      : classRow.casterType === 'PACT' ? r.spellSlots.pact
-        : null;
-  const [slots, slotLevel] = classRow.casterType === 'PACT' ? r.spellSlots.pact?.[def.level] ?? [0, 0] : [0, 0];
 
   return {
     ...def,
@@ -293,7 +287,7 @@ export function deriveCharacter(def              )                   {
     masteries: [...mastered],
     spellSaveDc: casting ? 8 + pb + mods[casting.ability] + sum(p => p.spellDc) : null,
     spellAttackBonus: casting ? pb + mods[casting.ability] + sum(p => p.spellAttack) : null,
-    spellSlots: slotLevel ? Array.from({ length: slotLevel }, (_, i) => (i + 1 === slotLevel ? slots : 0)) : slotTable ? (slotTable[def.level] ?? []) : [],
+    spellSlots: slotsAt(casterOf(def.class, def.subclass), def.level),
     initiative: mods.dex + (own.features.swift ?? 0),
     speed: Math.max(30, ...powers.map(p => p.speed ?? 0)) + sum(p => (p.faster && light(p.faster.without) ? p.faster.feet : 0)),
     resistances: [...new Set(powers.flatMap(p => p.resist ?? []))],

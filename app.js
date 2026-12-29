@@ -1801,7 +1801,7 @@ async function previewAoeAt(x, y) {
 
   const seq = ++state.aimSeq, asked = state.alters;
   try {
-    const area = await api('/api/aim', { spell: aim.name, at: { x, y }, alter: state.alters, ...(state.with ? { with: state.with } : {}), ...wallDrawn() });
+    const area = await api('/api/aim', { spell: aim.name, at: { x, y }, alter: state.alters, ...(state.with ? { with: state.with } : {}), ...(state.word ? { word: state.word } : {}), ...wallDrawn() });
     // A slower answer for a square the cursor has already left is stale, and so is one about the spell before it was altered.
     if (seq === state.aimSeq || asked === state.alters) state.aimCache.set(cell, area);
     if (seq !== state.aimSeq || state.aiming !== aim || state.aimAt !== cell) return area;
@@ -7083,7 +7083,7 @@ const go = (label, does, on = true) => `<button type="button" class="fc-go prima
 /** "5–12", or "7" when the dice leave no choice. */
 const span = x => (x?.high == null ? '' : x.low === x.high ? `${x.high}` : `${x.low}–${x.high}`);
 /** The name a creature goes by on this screen: `Oram`, `Bugbear 2`. */
-const boardName = c => (c.side === 'party' ? partyName(c.name) : shortName(c.name));
+const boardName = c => (c.side === 'party' && !c.called ? partyName(c.name) : shortName(c.name));
 /** Whoever, or whatever, has this id: a creature, or a thing that can be hit (D120). */
 const onBoard = (v, id) => (v?.combatants ?? []).find(x => x.id === id) ?? (v?.objects ?? []).find(x => x.id === id) ?? null;
 const called = id => { const c = onBoard(state.view, id); return c ? boardName(c) : ''; };
@@ -7367,7 +7367,7 @@ const CARD = {
     `<li class="${o.done ? 'fc-done' : o.failed ? 'fc-failed' : ''}">${o.kind === 'victory' ? Icon.run : Icon.warn}<span class="fc-grow">${esc(o.text)}</span>${o.progress ? `<b>${esc(o.progress)}</b>` : ''}</li>`).join('')}</ul>`,
 
   over(v) {
-    const won = v.winner === 'party', down = v.combatants.filter(c => c.side === 'party' && c.hp <= 0).map(boardName);
+    const won = v.winner === 'party', down = v.combatants.filter(c => c.side === 'party' && !c.called && c.hp <= 0).map(boardName);
     return `<div class="fc-line">${cross()}<div class="fc-grow">${titled(won ? 'Won' : 'Lost', won && down.length ? `${esc(down.join(' and '))} went down` : `Round ${v.round}`)}</div>${go('Continue', 'onward')}</div>`;
   },
 
@@ -7511,7 +7511,8 @@ const DOES = {
   slot: level => setSpellSlot(Number(level)),
   alters: () => { state.altersOpen = !state.altersOpen; renderCard(); },
   alter: entry => pickAlter(entry),
-  word: name => { state.word = name; renderCard(); },
+  // A bigger creature may not fit where a smaller one would.
+  word: name => { state.word = name; if (state.aiming?.needsTarget === 'point') askAimAgain(); renderCard(); },
   words: () => { state.wordsOpen = true; renderCard(); },
   still: () => { state.still = !state.still; renderCard(); },
   wall: what => changeWall(what),

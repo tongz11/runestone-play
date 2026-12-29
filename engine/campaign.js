@@ -5,19 +5,20 @@
 // until a rest, which is the whole point of D7. It also carries the definitions
 // of the characters it was started with, so a save needs no sheet to look them
 // up in: anyone can be on a run, and still be on it after a reload.
-import { Rng } from './rng.js?v=my827y9r';
-import { rollDamage } from './dice.js?v=my827y9r';
-import * as C from './conditions.js?v=my827y9r';
-import { restoreAllSlots, slotsRemaining, withoutGone } from './spells.js?v=my827y9r';
-import { readyItems, refreshCharms, shortRestCharms } from './magic.js?v=my827y9r';
-import { takeOff } from './forms.js?v=my827y9r';
-import { combatantFromCharacter, combatantFromMonster, resetIds } from './combatant.js?v=my827y9r';
-import { content } from './content.js?v=my827y9r';
-import { deriveParty } from './character.js?v=my827y9r';
+import { isHero } from './encounter/called.js?v=my86dnuv';
+import { Rng } from './rng.js?v=my86dnuv';
+import { rollDamage } from './dice.js?v=my86dnuv';
+import * as C from './conditions.js?v=my86dnuv';
+import { restoreAllSlots, slotsRemaining, withoutGone } from './spells.js?v=my86dnuv';
+import { readyItems, refreshCharms, shortRestCharms } from './magic.js?v=my86dnuv';
+import { takeOff } from './forms.js?v=my86dnuv';
+import { combatantFromCharacter, combatantFromMonster, resetIds } from './combatant.js?v=my86dnuv';
+import { content } from './content.js?v=my86dnuv';
+import { deriveParty } from './character.js?v=my86dnuv';
                                                                      
-import { startEncounter } from './encounter.js?v=my827y9r';
+import { startEncounter } from './encounter.js?v=my86dnuv';
                                                 
-import { parseEnemyList } from './enemies.js?v=my827y9r';
+import { parseEnemyList } from './enemies.js?v=my86dnuv';
                                             
 
 export const RUN_SCHEMA_VERSION = 2;
@@ -182,7 +183,7 @@ function buildEnemyList(text        )              {
  * Anyone who sat the fight out is left as they were.
  */
 export function takeFrom(run     , e           )       {
-  const fought = new Map(e.combatants.filter(c => (c.own ?? c.side) === 'party').map(c => [c.sourceKey, c]));
+  const fought = new Map(e.combatants.filter(c => isHero(c)).map(c => [c.sourceKey, c]));
   run.party = run.party.map(c => fought.get(c.sourceKey) ?? c);
 }
 

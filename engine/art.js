@@ -1,7 +1,8 @@
 // Sprite lookup (D23). Resolution lives in the engine rather than the renderer,
 // so every front end -- the DOM grid today, a canvas later -- resolves art the
 // same way and the fallback chain exists in exactly one place.
-import { art } from './content.js?v=my827y9r';
+import { isHero } from './encounter/called.js?v=my86dnuv';
+import { art } from './content.js?v=my86dnuv';
                                              
                                             
 
@@ -23,7 +24,7 @@ import { art } from './content.js?v=my827y9r';
  * here means both callers agree rather than each guessing.
  */
 export function typeKeyFor(c           , monsterType         )                     {
-  if ((c.own ?? c.side) === 'party') return monsterType ?? 'humanoid';
+  if (isHero(c)) return monsterType ?? 'humanoid';
   return monsterType;
 }
 
@@ -75,6 +76,17 @@ export function beastSprite(shape                               , footprint     
   const sheets = art()?.sheets ?? {}, kind = shape.name.toLowerCase().split(' ').at(-1) ;
   const key = [shape.key, ...Object.keys(sheets).filter(k => k.endsWith(`-${kind}`)), footprint > 1 ? 'srd-2024_dire-wolf' : '', 'type:beast'].find(k => sheets[k]);
   return key ? { key, sheet: sheets[key], via: key === shape.key ? 'exact' : 'type' } : null;
+}
+
+/**
+ * A picture for a creature somebody called (called.ts): the one it is said to look like, or the nearest of its kind at any
+ * size. Never the ogre any Large creature falls back to: this one stands among the heroes, and is looked at.
+ */
+export function calledSprite(c           )                   {
+  const sheets = art()?.sheets ?? {}, kind = c.identity?.type ?? '', big = c.footprint > 1;
+  if (kind === 'beast' && !sheets[c.sourceKey]) return beastSprite({ name: c.name, key: c.sourceKey }, c.footprint);
+  const key = [c.sourceKey, kind === 'dragon' && big ? 'srd-2024_young-red-dragon' : '', `type:${kind}`].find(k => sheets[k]);
+  return key ? { key, sheet: sheets[key], via: key === c.sourceKey ? 'exact' : 'type' } : null;
 }
 
 /** Frames available for a state, falling back to idle (D23). */

@@ -1,19 +1,21 @@
 // The computer player and spells that go on for turns (D129, 2d): where to put a Moonbeam or
 // a pack down, when to move one, and what the turns to come are worth when a spell with a
 // later use is cast. What a single use does is scored with every other spell in policy.ts.
-import { holdsOff, ruleOf } from '../engine/effects.js?v=my827y9r';
-import { markTargets } from '../engine/alters.js?v=my827y9r';
-import { attacksPerAction } from '../engine/encounter.js?v=my827y9r';
-import { orderOn } from '../engine/encounter/orders.js?v=my827y9r';
+import { holdsOff, ruleOf } from '../engine/effects.js?v=my86dnuv';
+import { markTargets } from '../engine/alters.js?v=my86dnuv';
+import { attacksPerAction } from '../engine/encounter.js?v=my86dnuv';
+import { orderOn } from '../engine/encounter/orders.js?v=my86dnuv';
                                                      
-import { creatureDistance, sightCell } from '../engine/grid.js?v=my827y9r';
-import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from '../engine/saves.js?v=my827y9r';
-import { areaOf, castName, saveEffectFor, targetCountFor } from '../engine/spells.js?v=my827y9r';
+import { creatureDistance, sightCell } from '../engine/grid.js?v=my86dnuv';
+import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from '../engine/saves.js?v=my86dnuv';
+import { areaOf, castName, saveEffectFor, targetCountFor } from '../engine/spells.js?v=my86dnuv';
                                                      
-import { living } from '../engine/encounter/shared.js?v=my827y9r';
+import { living } from '../engine/encounter/shared.js?v=my86dnuv';
                                                      
-import { areaRangeProblem, creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my827y9r';
-import { newlyIn, stopsFor, thingOf } from '../engine/encounter/lasting.js?v=my827y9r';
+import { areaRangeProblem, creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my86dnuv';
+import { calledBy, callProblem, creatureOf, howMany } from '../engine/encounter/called.js?v=my86dnuv';
+import { previewAttack } from '../engine/attack.js?v=my86dnuv';
+import { newlyIn, stopsFor, thingOf } from '../engine/encounter/lasting.js?v=my86dnuv';
                                                         
                                                                           
 
@@ -21,6 +23,25 @@ import { newlyIn, stopsFor, thingOf } from '../engine/encounter/lasting.js?v=my8
 
 /** A friend caught counts for more than an enemy. */
 const FRIEND = 1.5;
+/**
+ * Calling a creature (called.ts): two rounds of its blows, half of which land, and what it takes that would have
+ * hit somebody else. Not for a fight that is nearly over, nor in place of a spell that is going on.
+ */
+export function callPlan(e           , actor           , data           , castAt        , foes             )                     {
+  if ((data.concentration && actor.concentration) || e.combatants.some(x => x.called?.by === actor.id && x.called.spell === data.name && x.hp > 0)) return null;
+  const target = foes.filter(t => t.position).sort((a, b) => creatureDistance(actor, a, e.map) - creatureDistance(actor, b, e.map))[0], words = Object.keys(ruleOf(data.name)?.words ?? {});
+  let best                     = null;
+  for (const word of words.length ? words : [undefined]) {
+    const x = calledBy(data.name, word), at = target?.position && [target.position, actor.position ].find(p => !callProblem(e, actor, data.name, data.range, p, word).why);
+    if (!x || !at) continue;
+    const level = data.art ? actor.level ?? 1 : castAt, one = creatureOf(actor, data.name, x, level), count = howMany(actor, data.name, x, level);
+    const blow = Math.max(0, ...one.actions.flatMap(a => a.attacks ?? []).map(p => previewAttack(one, target, p, {}).expectedDamage)), round = blow * attacksPerAction(one) * count;
+    const score = longEnough(foes, round) ? round * 2 + one.hp * count * 0.15 : 0;
+    if (score > (best?.score ?? 1)) best = { target, score, expected: 0, label: data.name, spell: { name: data.name, at, ...(word ? { word } : {}) } };
+  }
+  return best;
+}
+
 /** How likely whoever is in an area is still there when it counts. */
 const STAYS = 0.5;
 
@@ -51,7 +72,7 @@ export function orderWorth(data           , t           , effect            )   
   const fail = saveFailChance(t, effect.ability, effect.dc, 0, fx.condition ? [fx.condition] : [], effect.eased, effect.hindered === t.id);
   return fail * Math.min(t.hp, threat(t) * fx.worth) * (t.legendaryResistances ? 0.3 : 1);
 }
-export const ordersAbout = (data           )          => Boolean(ruleOf(data.name)?.gives?.order || ruleOf(data.name)?.gives?.oneOf || ruleOf(data.name)?.words);
+export const ordersAbout = (data           )          => Boolean(ruleOf(data.name)?.gives?.order || ruleOf(data.name)?.gives?.oneOf || (ruleOf(data.name)?.words && !ruleOf(data.name) .calls));
 
 /** Commands, suggestions and dominations: on whoever does the most harm of those it can reach, and with which word. */
 export function orderPlan(e           , actor           , data           , castAt        , foes             )                     {

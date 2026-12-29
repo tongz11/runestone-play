@@ -14,7 +14,7 @@
 //     is integrated, and the output is written into a preallocated object. Run
 //     it for an hour and t = 5 still reads identical to t = 0.
                                                                     
-import { profileFor } from './idle-profiles.js?v=my827y9r';
+import { profileFor } from './idle-profiles.js?v=my86dnuv';
                                                                                     
 
                                                                                      

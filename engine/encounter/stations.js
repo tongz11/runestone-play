@@ -7,10 +7,10 @@
 import {
   canStand, costMap, creatureDistance, enterCost, groundLevel, idx, inBounds, jumpsIn, occupancyOf, pathTo, terrainAt, xy,
              
-} from '../grid.js?v=my827y9r';
+} from '../grid.js?v=my86dnuv';
                                              
                                                  
-import { coverFor } from './targeting.js?v=my827y9r';
+import { coverFor } from './targeting.js?v=my86dnuv';
 
                           
                                                                                    

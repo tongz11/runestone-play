@@ -1,13 +1,13 @@
 // What a rogue does with a Sneak Attack besides the harm (D128): Cunning Strike.
 // Each costs one of the Sneak Attack's dice, taken off before they are rolled
 // (`sneakDice`), and happens once the blow has landed.
-import * as C from '../conditions.js?v=my827y9r';
-import { rollSave } from '../saves.js?v=my827y9r';
+import * as C from '../conditions.js?v=my86dnuv';
+import { rollSave } from '../saves.js?v=my86dnuv';
                                                             
                                                  
-import { quietKey, isHidden } from './hiding.js?v=my827y9r';
-import { say, stride, tellAgain } from './shared.js?v=my827y9r';
-import { tooBig } from './shove.js?v=my827y9r';
+import { quietKey, isHidden } from './hiding.js?v=my86dnuv';
+import { say, stride, tellAgain } from './shared.js?v=my86dnuv';
+import { tooBig } from './shove.js?v=my86dnuv';
 
                                                                
 /** The masteries a fighter's Tactical Master can put in place of a weapon's own. */

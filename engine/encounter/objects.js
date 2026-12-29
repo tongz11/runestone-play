@@ -8,18 +8,18 @@
 // sight checks rather than importing `inRange`, so that targeting.ts can
 // import from here (for "attack this object" and "use this object" legal
 // actions) with no import cycle either way.
-import { resolveAttack } from '../attack.js?v=my827y9r';
+import { resolveAttack } from '../attack.js?v=my86dnuv';
                                                   
 import {
   CELL_FEET, coverBetween, groundDistance, hasLineOfSight, occupancyOf,
-} from '../grid.js?v=my827y9r';
+} from '../grid.js?v=my86dnuv';
                                             
                                                                    
                                                                      
 import {
   byId, checkConcentration, markDown, objectAsCombatant, say,
-} from './shared.js?v=my827y9r';
-import { breakObject, lights, strikeThing } from './blasts.js?v=my827y9r';
+} from './shared.js?v=my86dnuv';
+import { breakObject, lights, strikeThing } from './blasts.js?v=my86dnuv';
                                                          
 
 // ------------------------------------------------------------------ helpers

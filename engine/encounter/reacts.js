@@ -1,25 +1,25 @@
 // Dice held and reactions that change a roll (D129). Each is offered only when it
 // could change the result: a hero's player is asked (reaction-policy.ts), and an
 // enemy, or a hero left to itself, takes it by a simple rule.
-import { rethrow, rollD20 } from '../dice.js?v=my827y9r';
-import * as C from '../conditions.js?v=my827y9r';
-import { givesAny } from '../effects.js?v=my827y9r';
-import { charmOf, spendCharm } from '../magic.js?v=my827y9r';
+import { rethrow, rollD20 } from '../dice.js?v=my86dnuv';
+import * as C from '../conditions.js?v=my86dnuv';
+import { givesAny } from '../effects.js?v=my86dnuv';
+import { charmOf, spendCharm } from '../magic.js?v=my86dnuv';
                                          
                                                                      
-import { creatureDistance, bodySees } from '../grid.js?v=my827y9r';
+import { creatureDistance, bodySees } from '../grid.js?v=my86dnuv';
                                        
-import { under } from '../traits.js?v=my827y9r';
-import { lowestSlotFor, spendSlot } from '../spells.js?v=my827y9r';
+import { under } from '../traits.js?v=my86dnuv';
+import { lowestSlotFor, spendSlot } from '../spells.js?v=my86dnuv';
                                                          
                                                  
-import { consultReactionPolicy } from './reaction-policy.js?v=my827y9r';
-import { smokeBetween } from './targeting.js?v=my827y9r';
-import { say } from './shared.js?v=my827y9r';
+import { consultReactionPolicy } from './reaction-policy.js?v=my86dnuv';
+import { smokeBetween } from './targeting.js?v=my86dnuv';
+import { say } from './shared.js?v=my86dnuv';
 
 const most = (c        )         => (c.die ?? 0) + (c.flat ?? 0);
 const usual = (c        )         => Math.ceil((c.die ? (c.die + 1) / 2 : 0) + (c.flat ?? 0));
-const written = (c        )         => (c.die ? `d${c.die}${c.flat ? `+${c.flat}` : ''}` : `${c.flat}`);
+const written = (c        )         => (c.half ? 'half the' : c.die ? `d${c.die}${c.flat ? `+${c.flat}` : ''}` : `${c.flat}`);
 const shifted = (r            , source        , value        )             =>
   ({ ...r, modifiers: [...r.modifiers, { source, value }], total: r.total + value });
 /** The roll as it would be with this on the d20. */
@@ -108,6 +108,8 @@ function onTest(e           , o       , roll            , t      , head        )
   if (t.minor && (r.costs?.uses !== undefined || r.costs?.pool || r.costs?.slot !== undefined)) wise = false;
   if (!takes(e, c, r.name, wise, head, `${r.name}: ${what} could ${passed ? 'make it fail' : 'save it'} (${cost.left})`, r.name, o.about)) return roll;
   cost.pay();
+  // What the Reaction brings with it waits until the blow is told.
+  if (t.target && r.when.endsWith('it')) e.answered = { by: c.id, react: r.name, on: t.target.id };
   let out            ;
   if (again) {
     // Advantage on the new roll; with Disadvantage already, the two cancel.
@@ -184,12 +186,13 @@ function damage(e           , dealer                                , target    
     // Kept for a blow worth a tenth of their health, as Uncanny Dodge is.
     const left = total - off, wise = left >= target.hp || left * 10 >= target.maxHp;
     if (!takes(e, c, r.name, wise, `${from?.name ?? 'Something'} rolls ${left} damage on ${target.name}`,
-      `${r.name}: −${written(change)} damage (${cost.left})`, r.name, o.about)) continue;
+      `${r.name}: ${change.half ? '' : '−'}${written(change)} damage (${cost.left})`, r.name, o.about)) continue;
     cost.pay();
-    const n = Math.min(left, rolled(e, change));
+    const n = change.half ? Math.ceil(left / 2) : Math.min(left, rolled(e, change));
     off += n;
     note(e, c, `  ${c.name} uses ${r.name}: ${n} less damage to ${target.name}.`, target);
     // Nothing left of it: it can go on to somebody else once the blow is told.
+    if (hit && r.when.endsWith('it')) e.answered = { by: c.id, react: r.name, on: target.id };
     if (r.back && hit && off >= total) e.caught = { by: c.id, react: r.name, ranged: hit.ranged, type: hit.types[0] };
   }
   return off;

@@ -18,10 +18,10 @@
  * normal case, not an error, and the UI needs to show the next step while the
  * draft is still wrong. Only `toCharacterDef` insists on a legal draft.
  */
-import { characterOptions, content, item, rules } from './content.js?v=my827y9r';
-import { abilityMod } from './character.js?v=my827y9r';
-import { alwaysOf, extraLists } from './classes.js?v=my827y9r';
-import { ABILITIES } from './types.js?v=my827y9r';
+import { asCaster, characterOptions, content, item, rules, slotsAt } from './content.js?v=my86dnuv';
+import { abilityMod } from './character.js?v=my86dnuv';
+import { alwaysOf, extraLists } from './classes.js?v=my86dnuv';
+import { ABILITIES } from './types.js?v=my86dnuv';
                                                          
                                                                  
 
@@ -121,7 +121,7 @@ export function emptyDraft(key = 'draft', name = '')                 {
 }
 
 const opts = () => characterOptions();
-const classOf = (d                ) => (d.classKey ? opts().classes[d.classKey] ?? null : null);
+const classOf = (d                ) => (d.classKey ? asCaster(opts().classes[d.classKey], d.subclassKey) ?? null : null);
 const backgroundOf = (d                ) =>
   (d.backgroundKey ? opts().backgrounds[d.backgroundKey] ?? null : null);
 const speciesOf = (d                ) =>
@@ -559,25 +559,10 @@ function validateArmor(draft                , cls     , issues                  
 
 /**
  * The highest spell level this character can cast, from the slot table.
- *
- * Pact Magic is shaped differently from the others — `[slots, atLevel]` rather
- * than a slot count per level — because a Warlock's slots are all the same
- * level. Reading it like a full caster's row would say a level 5 Warlock casts
- * 2nd-level spells when they actually cast 3rd.
  */
 export function maxSpellLevel(draft                )         {
   const cls = classOf(draft);
-  if (!cls?.spellcasting) return 0;
-  const table = rules().spellSlots;
-
-  if (cls.casterType === 'PACT') {
-    const row = table.pact?.[draft.level];
-    return row ? row[1] : 0;
-  }
-  const row = cls.casterType === 'FULL' ? table.full?.[draft.level]
-    : cls.casterType === 'HALF' ? table.half?.[draft.level]
-      : null;
-  return row ? row.length : 0;
+  return cls?.spellcasting ? slotsAt(cls, draft.level).length : 0;
 }
 
 /**
@@ -596,7 +581,7 @@ export function spellsFor(draft                , kind                        )  
   const granted = alwaysPreparedFor(draft);
   // Magical Secrets and the like open other lists to what is prepared, not to cantrips.
   const subclass = cls.subclasses?.find((s     ) => s.key === draft.subclassKey)?.name;
-  const lists = [cls.name, ...(kind === 'prepared' ? extraLists({ class: cls.name, subclass, level: draft.level }) : [])];
+  const lists = [...(cls.spellcasting.lists ?? [cls.name]), ...(kind === 'prepared' ? extraLists({ class: cls.name, subclass, level: draft.level }) : [])];
 
   return (content().spells         )
     .filter(s => (s.classes ?? []).some((c        ) => lists.includes(c)))
@@ -679,7 +664,7 @@ function validateSpells(draft                , cls     , issues                 
       const elsewhere = (content().spells         ).find(
         s => s.name.toLowerCase() === name.toLowerCase());
       const reason = !elsewhere ? 'is not in the bundle'
-        : !(elsewhere.classes ?? []).includes(cls.name) ? `is not a ${cls.name} spell`
+        : !(elsewhere.classes ?? []).some((c        ) => (casting.lists ?? [cls.name]).includes(c)) ? `is not a ${cls.name} spell`
           : `is ${ordinal(elsewhere.level)} level, above what a level ${draft.level} ${cls.name} can cast`;
       issues.push({ field, severity: 'error', message: `${name} ${reason}.` });
     }

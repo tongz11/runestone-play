@@ -1,30 +1,30 @@
 // Timed effects in a fight (D129): casting what effects.json describes, what each does as
 // turns go by, and every way one ends. What it changes while it lasts is ../effects.ts.
-import { applyDamage } from '../attack.js?v=my827y9r';
-import * as C from '../conditions.js?v=my827y9r';
-import { rollDamage } from '../dice.js?v=my827y9r';
-import { charmOf } from '../magic.js?v=my827y9r';
-import { effectOf, givesAny, ruleOf, typeOf } from '../effects.js?v=my827y9r';
+import { applyDamage } from '../attack.js?v=my86dnuv';
+import * as C from '../conditions.js?v=my86dnuv';
+import { rollDamage } from '../dice.js?v=my86dnuv';
+import { charmOf } from '../magic.js?v=my86dnuv';
+import { effectOf, givesAny, ruleOf, typeOf } from '../effects.js?v=my86dnuv';
                                                                     
-import { bodySees, sightCell, speedOf } from '../grid.js?v=my827y9r';
+import { bodySees, sightCell, speedOf } from '../grid.js?v=my86dnuv';
                                        
-import { numbersFor } from '../magic.js?v=my827y9r';
-import { areaCells, creaturesIn, rollSave } from '../saves.js?v=my827y9r';
-import { markTargets, marksOf, plainDice } from '../alters.js?v=my827y9r';
-import { areaOf, castName, damageOf, isSelfCentred, removeBoons, spellData, targetCountFor } from '../spells.js?v=my827y9r';
+import { numbersFor } from '../magic.js?v=my86dnuv';
+import { areaCells, creaturesIn, rollSave } from '../saves.js?v=my86dnuv';
+import { markTargets, marksOf, plainDice } from '../alters.js?v=my86dnuv';
+import { areaOf, castName, damageOf, isSelfCentred, removeBoons, spellData, targetCountFor } from '../spells.js?v=my86dnuv';
                                               
                                                                                     
                                                          
-import { creatureTargetProblem } from './spellcasting.js?v=my827y9r';
-import { beyondHelp, byId, checkConcentration, dropConcentrationEffects, giveTemp, heal, legendaryRescue, living, markDown, say, setDown, shelterFrom } from './shared.js?v=my827y9r';
-import { rollD20 } from '../dice.js?v=my827y9r';
-import { begun } from './states.js?v=my827y9r';
-import { answerHurt } from './strike-back.js?v=my827y9r';
-import { readPrey } from './marks.js?v=my827y9r';
-import { playActs } from './focus.js?v=my827y9r';
-import { armsFor, lending, unbind } from './lasting.js?v=my827y9r';
-import { bolt, letFall } from './orders.js?v=my827y9r';
-import { turnStamp } from './zone-effects.js?v=my827y9r';
+import { creatureTargetProblem } from './spellcasting.js?v=my86dnuv';
+import { beyondHelp, byId, checkConcentration, dropConcentrationEffects, giveTemp, heal, legendaryRescue, living, markDown, say, setDown, shelterFrom } from './shared.js?v=my86dnuv';
+import { rollD20 } from '../dice.js?v=my86dnuv';
+import { begun } from './states.js?v=my86dnuv';
+import { answerHurt, strikeOut } from './strike-back.js?v=my86dnuv';
+import { readPrey } from './marks.js?v=my86dnuv';
+import { playActs } from './focus.js?v=my86dnuv';
+import { armsFor, lending, unbind } from './lasting.js?v=my86dnuv';
+import { bolt, letFall } from './orders.js?v=my86dnuv';
+import { turnStamp } from './zone-effects.js?v=my86dnuv';
 
                                               
 const ABILITY                          = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
@@ -328,6 +328,20 @@ function caughtBy(e           , c           , s           , fx             , cas
   return { targets: caught, middle: origin };
 }
 
+/** A friend's own Reaction, spent on somebody else's word: a blow now, or a safe start to their next turn. */
+function rouse(e           , c           , t           , how                   )       {
+  const what = { detail: { target: t.id } };
+  if (t.id !== c.id && (e.reactionsUsed.has(t.id) || !C.canAct(t) || givesAny(t, 'noReactions'))) { say(e, c, 'note', `  ${t.name} has no Reaction left.`, what); return; }
+  if (how === 'strike') {
+    say(e, c, 'note', `  ${t.name} strikes at ${c.name}'s word.`, what);
+    if (!strikeOut(e, t)) say(e, c, 'note', `  ${t.name} has nobody to strike.`, what);
+    return;
+  }
+  if (t.id !== c.id) e.reactionsUsed.add(t.id);
+  t.roused = true;
+  say(e, c, 'note', `  ${t.name} can move half their Speed more on their next turn, safely.`, what);
+}
+
 /** Casts a spell effects.json describes. It is paid for, and Concentration is already on it. */
 export function castEffect(e           , c           , s           , castAt        , intent      )       {
   // One that also teleports or acts is no effect to the rest of the engine, and still leaves what it says (D133).
@@ -361,6 +375,11 @@ export function castEffect(e           , c           , s           , castAt     
       const gained = heal(e, t, fx.restores.amount + fx.restores.perSlot * above);
       say(e, c, 'damage', `  ${t.name} regains ${gained} hit points. ${t.name}: ${t.hp}/${t.maxHp}.`, { detail: { target: t.id, healed: gained } });
     }
+    if (fx.inspires && !t.inspired) {
+      t.inspired = true;
+      say(e, c, 'note', `  ${t.name} has Heroic Inspiration.`, { detail: { target: t.id } });
+    }
+    if (fx.rouses && t.side === c.side) rouse(e, c, t, fx.rouses);
     if (fx.temp) {
       const bonus = (fx.temp.flat ?? 0) + (fx.temp.perSlot ?? 0) * above + (charmOf(c, s.name)?.plus ?? 0);
       const total = charmOf(c, s.name)?.most ? fx.temp.count * fx.temp.die + bonus : rollDamage(e.rng, { count: fx.temp.count * (s.brought ? charmOf(c, s.name)?.times ?? 1 : 1), die: (s.brought && charmOf(c, s.name)?.die) || fx.temp.die, bonus }).total;

@@ -2,12 +2,12 @@
 // written story, and the player's own. A wish says what is settled -- a name, a
 // class, a weapon -- and the rest is drawn from the seed, so whatever is asked
 // for comes out as a legal character. `validate` in build.ts has the last word.
-import { Rng } from './rng.js?v=my827y9r';
-import { alwaysPreparedFor, emptyDraft, finalAbilities, spellsFor } from './build.js?v=my827y9r';
+import { Rng } from './rng.js?v=my86dnuv';
+import { alwaysPreparedFor, emptyDraft, finalAbilities, spellsFor } from './build.js?v=my86dnuv';
                                                  
-import { campaignContent, characterOptions, item } from './content.js?v=my827y9r';
-import { classRow, hireClasses, optionsFor } from './classes.js?v=my827y9r';
-import { hasProperty } from './proficiency.js?v=my827y9r';
+import { asCaster, campaignContent, characterOptions, item } from './content.js?v=my86dnuv';
+import { classRow, hireClasses, optionsFor } from './classes.js?v=my86dnuv';
+import { hasProperty } from './proficiency.js?v=my86dnuv';
                                                          
                                                   
 
@@ -167,7 +167,7 @@ export function makeHire(seed        , level        , wish       = {})          
     };
   });
 
-  const casting = info.spellcasting;
+  const casting = asCaster(info, draft.subclassKey).spellcasting;
   if (casting) {
     const cantrips = shuffle(rng, spellsFor(draft, 'cantrip').map(s => s.name));
     // Everybody can fight with something.

@@ -13,15 +13,15 @@
  * The only new thing is the adapter that lets those draft-shaped functions read
  * a saved character.
  */
-import { characterOptions, spell as spellRecord } from './content.js?v=my827y9r';
-import { alwaysPreparedFor, maxSpellLevel, spellsFor } from './build.js?v=my827y9r';
+import { characterOptions, spell as spellRecord } from './content.js?v=my86dnuv';
+import { alwaysPreparedFor, maxSpellLevel, spellsFor } from './build.js?v=my86dnuv';
                                                  
                                                    
-import { abilityMod } from './character.js?v=my827y9r';
-import { picksOf } from './picks.js?v=my827y9r';
-import { chosenAlways, chosenKnows, classRow, discoverable, discoveriesOf, discoveryOf } from './classes.js?v=my827y9r';
-import { rules } from './content.js?v=my827y9r';
-import { hasResolvableEffect, playable } from './spells.js?v=my827y9r';
+import { abilityMod } from './character.js?v=my86dnuv';
+import { picksOf } from './picks.js?v=my86dnuv';
+import { chosenAlways, chosenKnows, classRow, discoverable, discoveriesOf, discoveryOf } from './classes.js?v=my86dnuv';
+import { asCaster, rules, slotsAt } from './content.js?v=my86dnuv';
+import { hasResolvableEffect, playable } from './spells.js?v=my86dnuv';
                                              
                                             
 
@@ -141,7 +141,7 @@ function entryFor(raw     , prepared         , alwaysPrepared         )         
 export function spellbookFor(def              )            {
   const draft = asDraft(def);
   const classes = characterOptions().classes ?? {};
-  const cls = draft.classKey ? classes[draft.classKey] : null;
+  const cls = draft.classKey ? asCaster(classes[draft.classKey], draft.subclassKey) : null;
   const casting = cls?.spellcasting ?? null;
 
   const base            = {
@@ -171,12 +171,7 @@ export function spellbookFor(def              )            {
   base.saveDc = 8 + pb + mod;
   base.attackBonus = pb + mod;
 
-  const slotTable = cls.casterType === 'FULL' ? rules().spellSlots.full
-    : cls.casterType === 'HALF' ? rules().spellSlots.half
-      : cls.casterType === 'PACT' ? rules().spellSlots.pact
-        : null;
-  const row           = slotTable?.[def.level] ?? [];
-  base.slots = cls.casterType === 'PACT' ? Array.from({ length: row[1] ?? 0 }, (_, i) => (i + 1 === row[1] ? row[0] : 0)) : row;
+  base.slots = slotsAt(cls, def.level);
 
   // A Thaumaturge knows one more (D128).
   base.cantripsKnown = (casting.cantripsByLevel?.[def.level] ?? 0) + (picksOf(def).order === 'thaumaturge' ? 1 : 0) + chosenKnows(def);

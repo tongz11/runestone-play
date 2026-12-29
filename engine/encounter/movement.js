@@ -3,24 +3,24 @@
 // mover leaves a threatened square. `opportunityThreats` stays pure (no
 // reaction spent, nothing resolved) so `/api/move-preview` can call it on a
 // route the player has only hovered or locked.
-import { holds } from '../traits.js?v=my827y9r';
-import { flySpeed, givesAny, ruleOf, unseenBy } from '../effects.js?v=my827y9r';
-import { previewAttack, resolveAttack } from '../attack.js?v=my827y9r';
-import { canAct } from '../conditions.js?v=my827y9r';
-import { CELL_FEET, bodySees, canStand, canStopAt, costMap, distance, enterCost, idx, inBounds, jumpsIn, movementClass, occupiedCells, pathTo, terrainAt } from '../grid.js?v=my827y9r';
+import { holds } from '../traits.js?v=my86dnuv';
+import { armLength, flySpeed, givesAny, ruleOf, unseenBy } from '../effects.js?v=my86dnuv';
+import { previewAttack, resolveAttack } from '../attack.js?v=my86dnuv';
+import { canAct } from '../conditions.js?v=my86dnuv';
+import { CELL_FEET, bodySees, canStand, canStopAt, costMap, distance, enterCost, idx, inBounds, jumpsIn, movementClass, occupiedCells, pathTo, terrainAt } from '../grid.js?v=my86dnuv';
                                        
                                               
                                                                    
-import { attackOptions, canReachInMelee, inRange, occupancy, reachOf } from './targeting.js?v=my827y9r';
-import { uncannyDodge } from './attacks.js?v=my827y9r';
-import { checkConcentration, living, markDown, say, spendMasteryRiders, spent } from './shared.js?v=my827y9r';
-import { shieldReaction } from './spellcasting.js?v=my827y9r';
-import { zonesEntered } from './zone-effects.js?v=my827y9r';
-import { inOmen } from './omens.js?v=my827y9r';
-import { answerHurt } from './strike-back.js?v=my827y9r';
-import { creatureDistance } from '../grid.js?v=my827y9r';
-import { hurt } from './sure.js?v=my827y9r';
-import { asPosts, runGauntlet, without } from './walls.js?v=my827y9r';
+import { attackOptions, canReachInMelee, inRange, occupancy, reachOf } from './targeting.js?v=my86dnuv';
+import { uncannyDodge } from './attacks.js?v=my86dnuv';
+import { checkConcentration, living, markDown, say, spendMasteryRiders, spent } from './shared.js?v=my86dnuv';
+import { shieldReaction } from './spellcasting.js?v=my86dnuv';
+import { zonesEntered } from './zone-effects.js?v=my86dnuv';
+import { inOmen } from './omens.js?v=my86dnuv';
+import { answerHurt } from './strike-back.js?v=my86dnuv';
+import { creatureDistance } from '../grid.js?v=my86dnuv';
+import { hurt } from './sure.js?v=my86dnuv';
+import { asPosts, runGauntlet, without } from './walls.js?v=my86dnuv';
                                                  
 
 export function doMove(e           , c           , to       , hover          , round          )       {
@@ -268,7 +268,7 @@ export function watchersStrike(e           , mover           , path         )   
       say(e, c, 'opportunity',
         `${c.name} was watching, and strikes ${mover.name} with their ${profile.name ?? 'weapon'}: ${r.hit ? `hits for ${r.appliedDamage}` : 'misses'}.`,
         { roll: r.attackRoll, detail: { target: mover.id, damage: r.appliedDamage, hit: r.hit, watch: profile.name,
-          ranged: profile.attackType !== 'melee' && !canReachInMelee(c, mover, profile.reach ?? CELL_FEET, e.map) } });
+          ranged: profile.attackType !== 'melee' && !canReachInMelee(c, mover, armLength(c, profile), e.map) } });
       if (r.appliedDamage > 0) checkConcentration(e, mover, r.appliedDamage);
       if (mover.hp <= 0) markDown(e, mover);
       answerHurt(e, mover, c, r.taken ?? 0);

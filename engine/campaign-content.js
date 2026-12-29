@@ -4,10 +4,10 @@
 // `checkCampaignContent` runs once, when the bundle is installed, and lists every
 // bad entry by file and name (D9). A typo in a mission must not wait for someone
 // to reach that mission. Nothing here imports the registry, which imports this.
-import { parseEnemyList } from './enemies.js?v=my827y9r';
+import { parseEnemyList } from './enemies.js?v=my86dnuv';
                                                   
                                                    
-import { MOMENTS, PLACES, REACHES } from './magic.js?v=my827y9r';
+import { MOMENTS, PLACES, REACHES } from './magic.js?v=my86dnuv';
                                                         
 
                                                                                       
@@ -272,7 +272,7 @@ export function readArts(file     )        {
     attackRoll: false, save: a.save ?? null, ...(a.sure ? { sure: true } : {}), damage: a.damage ?? null, damageTypes: a.type ? [a.type] : [],
     shape: a.shape ? { type: a.shape[0], size: a.shape[1], unit: 'feet' } : null, targetCount: 1, upcast: [], higherLevel: null,
     duration: 'instantaneous', description: a.text,
-    ...Object.fromEntries(['push', 'inflicts', 'swaps', 'surges', 'preserves', 'only', 'intercedes', 'recharges', 'bySlot', 'makes', 'card', 'acts', 'jumps', 'perMod', 'once', 'from', 'empty', 'shapes', 'mends', 'deals'].filter(k => a[k]).map(k => [k, a[k]])),
+    ...Object.fromEntries(['push', 'inflicts', 'swaps', 'surges', 'bids', 'preserves', 'only', 'intercedes', 'recharges', 'bySlot', 'makes', 'card', 'acts', 'jumps', 'perMod', 'once', 'from', 'empty', 'shapes', 'mends', 'deals'].filter(k => a[k]).map(k => [k, a[k]])),
     // A die more for each level of the slot that pays for it (Eldritch Smite).
     ...(a.perSlot ? { upcast: Array.from({ length: 8 }, (_, i) => ({ at: `slot_level_${i + 2}`, damage: a.damage.replace(/^\d+/, (n        ) => String(Number(n) + i + 1)) })) } : {}),
     ...(a.lasts ? { duration: a.lasts } : {}),
@@ -282,17 +282,18 @@ export function readArts(file     )        {
 /** What is wrong with something an item does by itself. */
 export function triggerProblems(t         )           {
   const out           = [], dice = (s         ) => typeof s === 'string' && /^\d+d\d+(\+\d+)?$/.test(s);
-  const known = ['on', 'of', 'while', 'bloody', 'arm', 'power', 'melee', 'moved', 'above', 'hampered', 'every', 'uses', 'to', 'within', 'dice', 'type', 'condition', 'push', 'slow', 'sap', 'edge', 'heal', 'ac', 'step', 'slip', 'swing', 'slot', 'refill'];
+  const known = ['on', 'of', 'while', 'bloody', 'arm', 'power', 'melee', 'moved', 'above', 'hampered', 'every', 'uses', 'to', 'within', 'dice', 'type', 'condition', 'push', 'slow', 'sap', 'edge', 'heal', 'ac', 'step', 'slip', 'swing', 'slot', 'refill', 'school', 'regain', 'inspires'];
   const extra = Object.keys(t).filter(k => !known.includes(k));
   if (extra.length) out.push(`has unknown fields: ${extra.join(', ')}`);
   if (!MOMENTS.includes(t.on)) out.push(`never does: ${JSON.stringify(t.on)}`);
   if (!REACHES.includes(t.to)) out.push(`reaches nobody: ${JSON.stringify(t.to)}`);
   if ((t.dice !== undefined && !dice(t.dice)) || (t.heal !== undefined && !dice(t.heal))) out.push('has dice that are not dice');
   if (Boolean(t.dice) !== Boolean(t.type)) out.push('has dice without a damage type, or the other way about');
+  if (t.school && t.on !== 'cast' && t.on !== 'cantrip') out.push('names a school of magic with no spell cast');
   if (t.slot && t.on !== 'cast') out.push('gives back a slot when none was spent');
   if (t.on === 'fall' && !(t.heal && t.uses && t.to === 'you')) out.push('stops a fall without healing its wearer so many times a fight');
   if ((t.on === 'used') !== Boolean(t.of)) out.push('names no spell or power to follow, or names one for nothing');
-  if (t.slot && !t.uses) out.push('gives back every slot there is');
+  if (t.slot === true && !t.uses) out.push('gives back every slot there is');
   return out;
 }
 

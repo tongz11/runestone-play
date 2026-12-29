@@ -3,20 +3,21 @@
 // get ready for it. When the round turns over it is there, and runs to the
 // nearest cover -- through whatever overwatch was set for it. It acts after
 // everybody else, so nobody is struck by somebody they had no turn to answer.
-import { combatantFromMonster, resetIds } from '../combatant.js?v=my827y9r';
-import { parseEnemyList } from '../enemies.js?v=my827y9r';
-import { monster } from '../content.js?v=my827y9r';
-import { CELL_FEET, canStand, canStopAt, costMap, creatureDistance, groundLevel, idx, inBounds, occupancyOf, pathTo, xy } from '../grid.js?v=my827y9r';
+import { combatantFromMonster } from '../combatant.js?v=my86dnuv';
+import { parseEnemyList } from '../enemies.js?v=my86dnuv';
+import { monster } from '../content.js?v=my86dnuv';
+import { CELL_FEET, canStopAt, costMap, creatureDistance, groundLevel, idx, inBounds, occupancyOf, pathTo, xy } from '../grid.js?v=my86dnuv';
                                                     
                                                 
                                                  
-import { living, markDown, say } from './shared.js?v=my827y9r';
-import { coverFor } from './targeting.js?v=my827y9r';
-import { watchersStrike } from './movement.js?v=my827y9r';
-import { zonesEntered } from './zone-effects.js?v=my827y9r';
-import { sweeps } from './shove.js?v=my827y9r';
-import { inOmen } from './omens.js?v=my827y9r';
-import { spreadAuras } from '../auras.js?v=my827y9r';
+import { living, markDown, say } from './shared.js?v=my86dnuv';
+import { freshIds, roomNear } from './called.js?v=my86dnuv';
+import { coverFor } from './targeting.js?v=my86dnuv';
+import { watchersStrike } from './movement.js?v=my86dnuv';
+import { zonesEntered } from './zone-effects.js?v=my86dnuv';
+import { sweeps } from './shove.js?v=my86dnuv';
+import { inOmen } from './omens.js?v=my86dnuv';
+import { spreadAuras } from '../auras.js?v=my86dnuv';
 
 /** Where one lot of reinforcements has got to. */
                             
@@ -87,11 +88,6 @@ export function callDue(e           )       {
   for (const w of e.reserves?.waves ?? []) if (w.state === 'waiting' && w.round !== undefined && w.round <= e.round + 1) call(e, w);
 }
 
-/** Nobody may be made with a name tag somebody is already wearing. A reload starts the count again. */
-function freshIds(e           )       {
-  resetIds(Math.max(0, ...e.combatants.map(c => parseInt(c.id.split('#')[1] ?? '0', 36) || 0)));
-}
-
 function arrive(e           , g           )       {
   freshIds(e);
   let n = 0;
@@ -109,18 +105,6 @@ function arrive(e           , g           )       {
       spreadAuras(e);
     }
   }
-}
-
-function roomNear(e           , c           , at       )               {
-  const occ = occupancyOf(e.map, e.combatants, e.objects);
-  for (let r = 0; r <= 5; r++) {
-    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
-      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
-      const p = { x: at.x + dx, y: at.y + dy };
-      if (inBounds(e.map, p.x, p.y) && canStand(e.map, p, c, occ)) return p;
-    }
-  }
-  return null;
 }
 
 /** A square with a long way down, or fast water, right beside it. */

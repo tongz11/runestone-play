@@ -3,16 +3,17 @@
 // winner decision and the view's per-condition progress, and the two places
 // the design doc says matter: a turn ending inside a zone (`reach`) and a
 // round ending with the zone held (`hold`).
+import { isHero } from './called.js?v=my86dnuv';
 import {
   describeCondition,
-} from '../scenario.js?v=my827y9r';
+} from '../scenario.js?v=my86dnuv';
                                                                                             
-import { occupiedCells } from '../grid.js?v=my827y9r';
+import { occupiedCells } from '../grid.js?v=my86dnuv';
                                              
-import { living, say } from './shared.js?v=my827y9r';
-import { areaCells } from '../saves.js?v=my827y9r';
-import { hurt } from './sure.js?v=my827y9r';
-import { callOnWork, moreToCome } from './waves.js?v=my827y9r';
+import { living, say } from './shared.js?v=my86dnuv';
+import { areaCells } from '../saves.js?v=my86dnuv';
+import { hurt } from './sure.js?v=my86dnuv';
+import { callOnWork, moreToCome } from './waves.js?v=my86dnuv';
                                                  
 
 /** Runtime progress for one condition, parallel to its position in its list. */
@@ -57,12 +58,12 @@ function statusOf(e           , cond                    , tracker               
       }
       const side = cond.side ?? 'enemy';
       // Whoever has been turned against their own is out of it too.
-      const group = e.combatants.filter(c => (c.own ?? c.side) === side);
+      const group = e.combatants.filter(c => (c.own ?? c.side) === side && !c.called);
       const down = group.filter(c => c.hp <= 0 || c.own).length;
       return { done: group.length > 0 && down === group.length && !(side === 'enemy' && moreToCome(e)), progress: `${down}/${group.length} down` };
     }
     case 'party-down': {
-      const group = e.combatants.filter(c => (c.own ?? c.side) === 'party');
+      const group = e.combatants.filter(c => isHero(c));
       const down = group.filter(c => c.hp <= 0 || c.own).length;
       return { done: group.length > 0 && down === group.length, progress: `${down}/${group.length} down` };
     }
@@ -183,7 +184,7 @@ export function evaluateScenarioEnd(e           )       {
   if (e.over || !e.objectives || !e.objectiveProgress) return;
 
   const defeatEval = evaluateList(e, e.objectives.defeat, e.objectiveProgress.defeat);
-  const partyWiped = !living(e, 'party').some(c => !c.own);
+  const partyWiped = !living(e, 'party').some(c => !c.own && !c.called);
   if (defeatEval.met || partyWiped) {
     e.over = true;
     e.winner = 'enemy';

@@ -1,16 +1,16 @@
 // Builds runtime combatants (§12). Party members and monsters converge on one
 // shape here so that nothing downstream -- resolution, scoring, the UI -- has to
 // branch on which side a creature is on.
-import { content, item, monster, spell } from './content.js?v=my827y9r';
-import { castingOf, freshUses } from './monster-spells.js?v=my827y9r';
-import { deriveCharacter } from './character.js?v=my827y9r';
+import { content, item, monster, spell, spellHere } from './content.js?v=my86dnuv';
+import { castingOf, freshUses } from './monster-spells.js?v=my86dnuv';
+import { deriveCharacter } from './character.js?v=my86dnuv';
                                                        
-import { featuresOf } from './features.js?v=my827y9r';
-import { featuresFor } from './packs.js?v=my827y9r';
-import { picksOf } from './picks.js?v=my827y9r';
-import { charmsFrom, triggersFrom } from './magic.js?v=my827y9r';
-import { alwaysOf, chosenAlways, discoveriesOf } from './classes.js?v=my827y9r';
-import { ABILITIES, FOOTPRINT } from './types.js?v=my827y9r';
+import { featuresOf } from './features.js?v=my86dnuv';
+import { featuresFor } from './packs.js?v=my86dnuv';
+import { picksOf } from './picks.js?v=my86dnuv';
+import { charmsFrom, triggersFrom } from './magic.js?v=my86dnuv';
+import { alwaysOf, chosenAlways, discoveriesOf } from './classes.js?v=my86dnuv';
+import { ABILITIES, FOOTPRINT } from './types.js?v=my86dnuv';
              
                                                                                             
                     
@@ -158,7 +158,7 @@ export function combatantFromCharacter(
   }
 
   // Spells a feature taught from another list are theirs like the rest (classes.ts).
-  const found = c.spellcasting ? discoveriesOf(c) : [];
+  const found = c.spellcasting ? discoveriesOf(c).filter(spellHere) : [];
   const cantrips = [...new Set([...(c.spellcasting?.cantrips ?? []), ...found.filter(n => spell(n).level === 0)])];
   const prepared = [...new Set([...(c.spellcasting?.prepared ?? []), ...(c.spellcasting ? alwaysOf(c) : []), ...found.filter(n => spell(n).level > 0)])];
   // What a choice always has ready, and no spell list knows of (Eldritch Smite, the spells of a Druid's land).
@@ -166,10 +166,13 @@ export function combatantFromCharacter(
     const at = spell(n).level === 0 ? cantrips : prepared;
     if (!at.includes(n)) at.push(n);
   }
+  // One out of a pack that is not here waits on the sheet until it is back (D134).
+  for (const at of [prepared, cantrips]) for (const n of at.filter(n => !spellHere(n))) at.splice(at.indexOf(n), 1);
   const own = [...prepared, ...cantrips];
   const picks = picksOf(c);
   const { features, does, reacts = [], traits, choices, strikes, alters, pools } = featuresOf(c.class, c.subclass, c.level, picks, c.mods);
-  const forms = featuresFor(content().packs ?? [], c.class, c.subclass, c.level, picks).flatMap(f => f.form ?? []);
+  const theirs = featuresFor(content().packs ?? [], c.class, c.subclass, c.level, picks), forms = theirs.flatMap(f => f.form ?? []), companions = theirs.flatMap(f => f.companion ?? []);
+  const wild = theirs.flatMap(f => f.wilder ?? []), hide = wild.find(w => w.ac)?.ac, temp = Math.max(1, ...wild.map(w => w.temp ?? 1));
   const triggers = triggersFrom([...does, ...(c.worn ?? [])]);
   const charms = charmsFrom([...does, ...(c.worn ?? [])], own, { dc: c.spellSaveDc, toHit: c.spellAttackBonus, pb: c.proficiencyBonus, mods: c.mods });
   // A reaction with uses of its own is counted and rested like anything else they can do.
@@ -232,6 +235,8 @@ export function combatantFromCharacter(
     ...(strikes ? { strikes } : {}),
     ...(alters ? { alters } : {}),
     ...(forms.length ? { forms } : {}),
+    ...(wild.length ? { wilder: { ...(hide ? { ac: hide.base + c.mods[hide.add] } : {}), temp } } : {}),
+    ...(companions.length ? { companions: structuredClone(companions) } : {}),
     ...(Object.keys(features).length ? { features } : {}),
     ...(features.indomitable ? { unbowed: features.indomitable } : {}),
     ...(features.eager ? { inspired: true } : {}),

@@ -4,10 +4,11 @@
 // gives which, so nothing in code names a spell. Every rule asks here, in the one place
 // where that rule already lives, so a preview, the AI and the real roll read one answer.
 // Pure: no dice are rolled here but by `rollSigned`, and nothing here needs a fight.
-import { holds } from './traits.js?v=my827y9r';
-import { content } from './content.js?v=my827y9r';
-import { meets, standing, under } from './traits.js?v=my827y9r';
-import { aurasOn, inHalo } from './auras.js?v=my827y9r';
+                                                      
+import { holds } from './traits.js?v=my86dnuv';
+import { content } from './content.js?v=my86dnuv';
+import { meets, standing, under } from './traits.js?v=my86dnuv';
+import { aurasOn, inHalo } from './auras.js?v=my86dnuv';
                                         
                                     
                                                                                                                
@@ -25,6 +26,10 @@ import { aurasOn, inHalo } from './auras.js?v=my827y9r';
                   
                  
                       
+                                                
+                 
+                                                 
+                   
                  
                   
                                                                          
@@ -252,6 +257,10 @@ export const WALLS = ['fire', 'thorns', 'wind', 'blades', 'stone', 'ice', 'force
                                            
                                                                   
                
+                                                 
+                  
+                                                                                                         
+                             
                                                       
                                             
                            
@@ -292,6 +301,8 @@ export const WALLS = ['fire', 'thorns', 'wind', 'blades', 'stone', 'ice', 'force
                   
                                                                     
                            
+                                                                                                             
+                   
                   
                                                   
                  
@@ -344,7 +355,7 @@ export const WALLS = ['fire', 'thorns', 'wind', 'blades', 'stone', 'ice', 'force
                                                                                                
                                                                                    
                                                                                      
-                                                         
+                                                                                     
                                                                                         
                
                
@@ -370,7 +381,7 @@ export const WALLS = ['fire', 'thorns', 'wind', 'blades', 'stone', 'ice', 'force
  
 
 const GIVES = [
-  'ac', 'acAtLeast', 'acBare', 'speed', 'speedTimes', 'attacks', 'attacked', 'against', 'attacksCaster', 'attackedCaster', 'attacksStr',
+  'ac', 'acAtLeast', 'acBare', 'speed', 'speedTimes', 'reach', 'healDie', 'attacks', 'attacked', 'against', 'attacksCaster', 'attackedCaster', 'attacksStr',
   'attackDie', 'saveDie', 'checkDie', 'saves', 'saveFlat', 'saveAll', 'savesAgainst', 'checks', 'checksBest', 'deathSaves', 'hits',
   'weaponLess', 'damageLess', 'resist', 'resistOne', 'less', 'lessOne', 'immune', 'eachTurn', 'hurtsBack', 'warded', 'noReactions', 'oneThing',
   'oneAttack', 'extraAction', 'fumbles', 'deathWard', 'seesInvisible', 'freeMove', 'climb', 'fly', 'trueEyes', 'maxHealing', 'noHealing',
@@ -379,15 +390,15 @@ const GIVES = [
 ];
 const SWAYS = ['attacks', 'attacked', 'attacksCaster', 'attackedCaster', 'attacksStr', 'checksBest', 'deathSaves', 'initiative', 'onLeaving'];
 const ENTRY = [
-  'to', 'card', 'gives', 'foe', 'targets', 'only', 'saveEnds', 'harm', 'condition', 'worsens', 'wakes', 'passes', 'onSave',
+  'inspires', 'rouses', 'to', 'card', 'gives', 'foe', 'targets', 'only', 'saveEnds', 'harm', 'condition', 'worsens', 'wakes', 'passes', 'onSave',
   'then', 'lifts', 'strike', 'unarmoured', 'worth', 'held', 'follows', 'lasts', 'spentBy', 'later', 'miss', 'chooses', 'bursts', 'leaps',
   'burst', 'sameDice', 'zone', 'strikeMore', 'saveNow', 'bigAdvantage', 'escapes', 'restores', 'stabilises', 'rangeAt', 'ends', 'curse', 'state', 'moves', 'temp',
   'reads', 'again', 'laterUse', 'striker', 'drains', 'orElse', 'onceSafe', 'repeats', 'metal', 'acts', 'other', 'weapon', 'swings', 'answers',
-  'words', 'drops', 'bolts', 'eased', 'unseen', 'tends', 'beams', 'bonded', 'topples', 'teleports', 'hides', 'wall', 'unmakes',
+  'words', 'drops', 'bolts', 'eased', 'unseen', 'tends', 'beams', 'bonded', 'topples', 'teleports', 'calls', 'hides', 'wall', 'unmakes',
 ];
 const AGAIN = ['name', 'card', 'cost', 'as', 'rule', 'moves', 'rams', 'from', 'same'];
 /** An entry with one of these is resolved some other way than by putting something on somebody. */
-const byItself = (x             )          => Boolean(x.laterUse || x.follows || x.zone || x.striker || x.swings || x.answers || x.drains || x.beams || x.teleports || x.wall || x.unmakes);
+const byItself = (x             )          => Boolean(x.laterUse || x.follows || x.zone || x.striker || x.swings || x.answers || x.drains || x.beams || x.teleports || x.calls || x.wall || x.unmakes);
 
 /** What in a bundle of changes the engine cannot use, in words. */
 export function givesProblems(where        , g         )           {
@@ -451,7 +462,10 @@ const bundles = (c        , about                        = () => true)          
 export const givesAny = (c        , key             )          => bundles(c).some(([g]) => Boolean(g[key]));
 /** How far they fly on a turn, by nature or by magic; 0 for somebody who does not. */
 export const flySpeed = (c           )         => (c.boons ?? []).reduce((n, b) => Math.max(n, b.gives?.fly ?? 0), c.speed.fly ?? 0);
-const sum = (c        , key                )         => bundles(c).reduce((n, [g]) => n + (g[key] ?? 0), 0);
+/** How far a melee attack of theirs reaches, in feet. */
+export const armLength = (c        , p                     )         => (p?.reach ?? 5) + sum(c, 'reach');
+export const healDice = (c        )           => bundles(c, g => Boolean(g.healDie)).map(([g]) => g.healDie );
+const sum = (c        , key                          )         => bundles(c).reduce((n, [g]) => n + (g[key] ?? 0), 0);
 
 export const typeOf = (c           )         => (c.identity?.type ?? 'humanoid').toLowerCase().split(' ')[0];
 const counts = (g       , other         )          => !g.against || (other !== undefined && g.against.includes(other));

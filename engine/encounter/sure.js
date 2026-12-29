@@ -7,14 +7,14 @@
 //   - whoever has just been Stunned (or held, or blinded...) is braced, and
 //     cannot be put back in the same state before the end of their next turn;
 //   - some creatures are immune.
-import { applyDamage } from '../attack.js?v=my827y9r';
-import * as C from '../conditions.js?v=my827y9r';
-import { rollDamage } from '../dice.js?v=my827y9r';
+import { applyDamage } from '../attack.js?v=my86dnuv';
+import * as C from '../conditions.js?v=my86dnuv';
+import { rollDamage } from '../dice.js?v=my86dnuv';
                                                                         
                                                  
-import { checkConcentration, markDown, say } from './shared.js?v=my827y9r';
-import { tooBig } from './shove.js?v=my827y9r';
-import { answerHurt } from './strike-back.js?v=my827y9r';
+import { checkConcentration, markDown, say } from './shared.js?v=my86dnuv';
+import { tooBig } from './shove.js?v=my86dnuv';
+import { answerHurt } from './strike-back.js?v=my86dnuv';
 
 /** What a condition would do to somebody just now. */
 export function takes(t           , name               )                                      {

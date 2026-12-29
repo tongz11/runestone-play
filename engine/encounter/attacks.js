@@ -2,29 +2,29 @@
 // (`doAttack`), multiattack's count, and everything a mastery property does
 // once a hit (or, for Graze, a miss) has resolved -- Cleave's second swing,
 // Sap/Vex/Slow/Topple/Push, and the shove they share.
-import { applyDamage, effectiveAc, resolveAttack } from '../attack.js?v=my827y9r';
-import * as C from '../conditions.js?v=my827y9r';
-import { armed, givesAny } from '../effects.js?v=my827y9r';
-import { rollSave } from '../saves.js?v=my827y9r';
-import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=my827y9r';
+import { applyDamage, effectiveAc, resolveAttack } from '../attack.js?v=my86dnuv';
+import * as C from '../conditions.js?v=my86dnuv';
+import { armed, armLength, givesAny } from '../effects.js?v=my86dnuv';
+import { rollSave } from '../saves.js?v=my86dnuv';
+import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=my86dnuv';
                                                                           
-import { attackOptions, canReachInMelee, inRange, sneakKey } from './targeting.js?v=my827y9r';
-import { keepQuiet, playTricks } from './tricks.js?v=my827y9r';
+import { attackOptions, canReachInMelee, inRange, sneakKey } from './targeting.js?v=my86dnuv';
+import { keepQuiet, playTricks } from './tricks.js?v=my86dnuv';
 import {
   byId, checkConcentration, fallFrom, heal, legendaryRescue, living, markDown, objectAsCombatant, profileFor, say, spendMasteryRiders, spent, stride, tellAgain, vexKey,
-} from './shared.js?v=my827y9r';
-import { attackObject } from './objects.js?v=my827y9r';
-import { thingOptions } from './things.js?v=my827y9r';
-import { tooBig } from './shove.js?v=my827y9r';
-import { setOff, thrown } from './triggers.js?v=my827y9r';
-import { takesHold } from './sure.js?v=my827y9r';
-import { blowSpent, landingsOf, playBlow, takeUp } from './stances.js?v=my827y9r';
-import { payStrike, playLandings } from './strikes.js?v=my827y9r';
-import { drinkDeep } from './gifts.js?v=my827y9r';
-import { rolledAttack } from './states.js?v=my827y9r';
-import { shareHarm } from './lasting.js?v=my827y9r';
-import { answerHurt, answerMiss, followsUp, followUpSpent, sayFollowUp, wentFor } from './strike-back.js?v=my827y9r';
-import { shieldReaction } from './spellcasting.js?v=my827y9r';
+} from './shared.js?v=my86dnuv';
+import { attackObject } from './objects.js?v=my86dnuv';
+import { thingOptions } from './things.js?v=my86dnuv';
+import { tooBig } from './shove.js?v=my86dnuv';
+import { setOff, thrown } from './triggers.js?v=my86dnuv';
+import { takesHold } from './sure.js?v=my86dnuv';
+import { blowSpent, landingsOf, playBlow, takeUp } from './stances.js?v=my86dnuv';
+import { payStrike, playLandings } from './strikes.js?v=my86dnuv';
+import { drinkDeep } from './gifts.js?v=my86dnuv';
+import { rolledAttack } from './states.js?v=my86dnuv';
+import { shareHarm } from './lasting.js?v=my86dnuv';
+import { answerHurt, answerMiss, followsUp, followUpSpent, sayFollowUp, wentFor } from './strike-back.js?v=my86dnuv';
+import { shieldReaction } from './spellcasting.js?v=my86dnuv';
                                                          
 
 /**
@@ -36,7 +36,7 @@ function cleaveInto(
   e           , c           , first           , profile               ,
 )       {
   if (e.turn.cleaved) return;
-  const reach = profile.reach ?? CELL_FEET;
+  const reach = armLength(c, profile);
   // A sweeping blade (D102) carries on through everyone in reach, and not only the first one's neighbour.
   const next = living(e)
     .filter(x => x.side !== c.side && x.id !== first.id
@@ -336,9 +336,10 @@ export function strike(e           , c           , target           , profile   
   applyRider(e, c, target, profile, r);
   if (sneaking) playTricks(e, c, target, profile);
   if (opts.blow) playBlow(e, c, target, opts.blow);
-  if (landings.length) playLandings(e, c, target, landings);
+  const lands = landings.filter(x => !x.sneak || sneaking);
+  if (lands.length) playLandings(e, c, target, lands);
 
-  const melee = profile.attackType !== 'ranged' && canReachInMelee(c, target, profile.reach ?? CELL_FEET, e.map);
+  const melee = profile.attackType !== 'ranged' && canReachInMelee(c, target, armLength(c, profile), e.map);
   const how = { other: target, weapon: profile.name, kinds: profile.kinds, melee, above: high, hampered };
   setOff(e, c, 'hit', how);
   if (r.critical) setOff(e, c, 'crit', how);

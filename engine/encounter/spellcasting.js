@@ -3,56 +3,58 @@
 // `doCast` itself, and resolving a cast's effect on its targets (damage, a
 // save, a buff, healing, or a spell attack). Placing the lingering zone an
 // area spell leaves behind is zone-effects.ts's job; this module calls it.
-import { rollDamage } from '../dice.js?v=my827y9r';
-import { applyDamage, effectiveAc, resolveAttack, shave } from '../attack.js?v=my827y9r';
-import { atTable } from '../reacts.js?v=my827y9r';
-import * as C from '../conditions.js?v=my827y9r';
-import { effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, unseenBy } from '../effects.js?v=my827y9r';
+import { rollDamage } from '../dice.js?v=my86dnuv';
+import { applyDamage, effectiveAc, resolveAttack, shave } from '../attack.js?v=my86dnuv';
+import { atTable } from '../reacts.js?v=my86dnuv';
+import * as C from '../conditions.js?v=my86dnuv';
+import { effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, unseenBy } from '../effects.js?v=my86dnuv';
                                                  
-import { TERRAIN } from '../grid.js?v=my827y9r';
-import { dropWard } from '../attack.js?v=my827y9r';
-import { careFor, castEffect, effectProblem, follow, pastWards, showSelf } from './effects.js?v=my827y9r';
+import { TERRAIN } from '../grid.js?v=my86dnuv';
+import { dropWard } from '../attack.js?v=my86dnuv';
+import { careFor, castEffect, effectProblem, follow, pastWards, showSelf } from './effects.js?v=my86dnuv';
 import {
   areaOf, boonFor, breakConcentration, costFor, dealsItsOwnDamage, damageFor, damageOf, givenTo, hasResolvableEffect,
   healingFor, isHealing, isScripted, isSelfCentred, knows, lowestSlotFor, mute, needsTargetFor, tooWild,
   pushOf, rangeFor, removeBoons, saveEffectFor, slotsRemaining, spellData, spellDamageVerdict, spendSlot,
   castName, leveled, spellProfile, targetCountFor, tooFast, touches, typedFor, rechargeProblem,
-} from '../spells.js?v=my827y9r';
+} from '../spells.js?v=my86dnuv';
                                               
-import { areaCells, creaturesIn, resolveSaveEffect, rollSave } from '../saves.js?v=my827y9r';
+import { areaCells, creaturesIn, resolveSaveEffect, rollSave } from '../saves.js?v=my86dnuv';
 import {
   bodySees, canStand, creatureDistance, distance, groundDistance, occupiedCells, sightCell,
-} from '../grid.js?v=my827y9r';
+} from '../grid.js?v=my86dnuv';
                                        
                                                                             
                                               
-import { attackOptions, occupancy, smokeBetween } from './targeting.js?v=my827y9r';
+import { attackOptions, occupancy, smokeBetween } from './targeting.js?v=my86dnuv';
 import {
   byId, checkConcentration, dropConcentrationEffects, legendaryRescue, living, markDown, say,
   beyondHelp, heal, shelterFrom, spendMasteryRiders, stride,
-} from './shared.js?v=my827y9r';
-import { setOff, thrown } from './triggers.js?v=my827y9r';
-import { hurt, takesHold } from './sure.js?v=my827y9r';
-import { moveMark } from './marks.js?v=my827y9r';
-import { playActs } from './focus.js?v=my827y9r';
-import { placeZone, turnStamp } from './zone-effects.js?v=my827y9r';
-import { batterObjects } from './blasts.js?v=my827y9r';
-import { castAtThing, thingById, thingSpellProblem } from './things.js?v=my827y9r';
-import { charmOf, charmReady, insteadOf, numbersFor, spendCharm } from '../magic.js?v=my827y9r';
-import { alterSpell, markTargets, marksOf, payAlters, plainDice, tradeSlot } from '../alters.js?v=my827y9r';
-import { tooBig } from './shove.js?v=my827y9r';
-import { giveAway } from './hiding.js?v=my827y9r';
-import { teleport, teleportProblem } from './movement.js?v=my827y9r';
-import { raiseWall, wallPlan } from './walls.js?v=my827y9r';
-import { leaveShape, shapeProblem, takeShape, usualShape } from './shapes.js?v=my827y9r';
-import { feed, keepUp, rolledAttack } from './states.js?v=my827y9r';
-import { answerHurt } from './strike-back.js?v=my827y9r';
-import { beamsOf, honedFor } from '../spells.js?v=my827y9r';
-import { notYet } from '../again.js?v=my827y9r';
-import { strike } from './attacks.js?v=my827y9r';
-import { aimProblem, attackerOf, lend, moveThing, pickProblem, sendStriker, spare, swingAt } from './lasting.js?v=my827y9r';
+} from './shared.js?v=my86dnuv';
+import { setOff, thrown } from './triggers.js?v=my86dnuv';
+import { calledBy, callProblem, callUp, tell } from './called.js?v=my86dnuv';
+import { hurt, takesHold } from './sure.js?v=my86dnuv';
+import { moveMark } from './marks.js?v=my86dnuv';
+import { playActs } from './focus.js?v=my86dnuv';
+import { placeZone, turnStamp } from './zone-effects.js?v=my86dnuv';
+import { batterObjects } from './blasts.js?v=my86dnuv';
+import { castAtThing, thingById, thingSpellProblem } from './things.js?v=my86dnuv';
+import { charmOf, charmReady, insteadOf, numbersFor, spendCharm } from '../magic.js?v=my86dnuv';
+import { alterSpell, markTargets, marksOf, payAlters, plainDice, tradeSlot } from '../alters.js?v=my86dnuv';
+import { tooBig } from './shove.js?v=my86dnuv';
+import { giveUpAttack, weaves } from './unarmed.js?v=my86dnuv';
+import { giveAway } from './hiding.js?v=my86dnuv';
+import { teleport, teleportProblem } from './movement.js?v=my86dnuv';
+import { raiseWall, wallPlan } from './walls.js?v=my86dnuv';
+import { leaveShape, shapeProblem, takeShape, usualShape } from './shapes.js?v=my86dnuv';
+import { feed, keepUp, rolledAttack } from './states.js?v=my86dnuv';
+import { answerHurt } from './strike-back.js?v=my86dnuv';
+import { beamsOf, honedFor } from '../spells.js?v=my86dnuv';
+import { notYet } from '../again.js?v=my86dnuv';
+import { strike } from './attacks.js?v=my86dnuv';
+import { aimProblem, attackerOf, lend, moveThing, pickProblem, sendStriker, spare, swingAt } from './lasting.js?v=my86dnuv';
                                                          
-import { consultReactionPolicy, expectedDamageOf } from './reaction-policy.js?v=my827y9r';
+import { consultReactionPolicy, expectedDamageOf } from './reaction-policy.js?v=my86dnuv';
                                                  
 
 /**
@@ -113,7 +115,7 @@ export function castScripted(
   // are Shield of Faith and Lesser Restoration, which used to be mischarged
   // against the action alongside everything else here.
   if (cost === 'bonus') e.turn.bonusUsed = true;
-  else e.turn.actionUsed = true;
+  else actFor(e, c, s, cost);
 
   say(e, c, 'attack', `${c.name} casts ${s.name}.`);
 
@@ -385,6 +387,13 @@ export function doCast(e           , c           , intent                       
   }
 }
 
+/** The action a spell takes, or one attack of it. */
+function actFor(e           , c           , s           , cost        )       {
+  if (!weaves(e, c, s, cost)) { e.turn.actionUsed = true; return; }
+  giveUpAttack(e, c);
+  e.turn.wove = true;
+}
+
 function castNow(e           , c           , intent                                   )       {
   let s;
   try { s = spellData(intent.spell); } catch {
@@ -422,7 +431,7 @@ function castNow(e           , c           , intent                             
     say(e, c, 'note', `${c.name} still has ${e.turn.attacksRemaining > 0 ? 'an attack' : 'an action'} to use first.`);
     return;
   }
-  if (cost !== 'free' && (cost === 'bonus' ? e.turn.bonusUsed : e.turn.actionUsed)) {
+  if (cost !== 'free' && (cost === 'bonus' ? e.turn.bonusUsed : e.turn.actionUsed && !weaves(e, c, s, cost))) {
     say(e, c, 'note',
       cost === 'bonus' ? `${c.name} has already used a bonus action this turn.` : `${c.name} has already acted.`);
     return;
@@ -468,6 +477,10 @@ function castNow(e           , c           , intent                             
   }
   if (ruleOf(s.name)?.teleports) {
     const { why } = teleportProblem(e, c, s, intent.at, intent.with);
+    if (why) { say(e, c, 'note', why); return; }
+  }
+  if (ruleOf(s.name)?.calls) {
+    const { why } = callProblem(e, c, s.name, s.range, intent.at, intent.word);
     if (why) { say(e, c, 'note', why); return; }
   }
   if (ruleOf(s.name)?.wall) {
@@ -552,7 +565,7 @@ function castNow(e           , c           , intent                             
 
   if (s.components?.verbal && !s.art && !charmOf(c, s.name)?.only) giveAway(e, c, 'a spell is said out loud');
   if (cost === 'bonus') e.turn.bonusUsed = true;
-  else if (cost !== 'free') e.turn.actionUsed = true;
+  else if (cost !== 'free') actFor(e, c, s, cost);
   else if (s.of || s.once) e.turn.fired = [...(e.turn.fired ?? []), `again/${s.name}`];
 
   dropWard(c);
@@ -583,6 +596,7 @@ function castNow(e           , c           , intent                             
   }
   if (s.surges) {
     e.turn.actionUsed = false;
+    delete e.turn.wove;
     e.turn.attacksRemaining = 0;
     say(e, c, 'note', `  ${c.name} can take another action this turn.`);
     return;
@@ -618,7 +632,7 @@ function castNow(e           , c           , intent                             
   if (c.features?.shifts && charmOf(c, s.name)?.feature && isHealing(s)) {
     stride(e, c, 'finds their feet');
   }
-  if (!s.art) setOff(e, c, s.level > 0 ? 'cast' : 'cantrip', { other: at ? enemyOf(e, c, at) : undefined, slot });
+  if (!s.art) setOff(e, c, s.level > 0 ? 'cast' : 'cantrip', { other: at ? enemyOf(e, c, at) : undefined, slot, school: s.school });
 }
 
 /** Somebody on the other side, by id: what a spell sets off is never set off on a friend. */
@@ -677,6 +691,9 @@ function carryOutCast(e           , c           , s           , castAt        , 
     if (s.brought) alsoLeaves(e, c, s, castAt);
     return;
   }
+  if (s.bids) { tell(e, c); return; }
+  const calls = calledBy(s.name, s.word);
+  if (calls) { callUp(e, c, s.name, calls, s.art ? c.level ?? 1 : castAt, intent.at ); return; }
   if (ruleOf(s.name)?.wall) { raiseWall(e, c, s, castAt, intent); return; }
   if (effectOf(s.name)) {
     castEffect(e, c, s, castAt, intent);

@@ -1,10 +1,10 @@
 // What a class is to the campaign (D129): who can be hired, and what its
 // features say about choices and spell lists. All of it comes from the packs, so
 // that no module has a list of classes of its own.
-import { characterOptions, content, rules } from './content.js?v=my827y9r';
-import { featuresFor } from './packs.js?v=my827y9r';
+import { casterOf, characterOptions, content, slotsAt } from './content.js?v=my86dnuv';
+import { featuresFor } from './packs.js?v=my86dnuv';
                                                          
-import { picksOf } from './picks.js?v=my827y9r';
+import { picksOf } from './picks.js?v=my86dnuv';
                                                    
 
                                                                                  
@@ -48,12 +48,7 @@ export function discoveryOf(who     )                                           
 }
 
 /** The highest level of spell somebody has slots for. */
-export function ceilingOf(who     )         {
-  const type = String(optionsFor(who.class)?.casterType ?? '').toLowerCase();
-  const row = rules().spellSlots[type          ]?.[who.level];
-  // Pact Magic's row is how many slots, and of which level.
-  return type === 'pact' ? row?.[1] ?? 0 : row?.length ?? 0;
-}
+export const ceilingOf = (who     )         => slotsAt(casterOf(who.class, who.subclass), who.level).length;
 
 /** Every spell a discovery can take: a cantrip, or one of a level they have slots for. */
 export function discoverable(who     )        {

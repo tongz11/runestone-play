@@ -7,20 +7,20 @@
 // One table of effects for all of them. An item is a line in items.json, and
 // `describeTrigger` in magic.ts reads the same fields to say what it does.
 // What a trigger kills or hits sets off no other trigger.
-import * as C from '../conditions.js?v=my827y9r';
-import { givesAny } from '../effects.js?v=my827y9r';
-import { parseDice, rollDamage } from '../dice.js?v=my827y9r';
-import { CELL_FEET, creatureDistance } from '../grid.js?v=my827y9r';
-import { awake } from '../magic.js?v=my827y9r';
-import { under } from '../traits.js?v=my827y9r';
+import * as C from '../conditions.js?v=my86dnuv';
+import { givesAny } from '../effects.js?v=my86dnuv';
+import { parseDice, rollDamage } from '../dice.js?v=my86dnuv';
+import { CELL_FEET, creatureDistance } from '../grid.js?v=my86dnuv';
+import { awake, spendCharm } from '../magic.js?v=my86dnuv';
+import { under } from '../traits.js?v=my86dnuv';
                                           
                                                     
                                                  
-import { fallFrom, heal, beyondHelp, living, markDown, say, vexKey } from './shared.js?v=my827y9r';
-import { shove, tooBig } from './shove.js?v=my827y9r';
-import { playPower } from './spellcasting.js?v=my827y9r';
-import { hurt, takesHold } from './sure.js?v=my827y9r';
-import { zonesEntered } from './zone-effects.js?v=my827y9r';
+import { fallFrom, heal, beyondHelp, living, markDown, say, vexKey } from './shared.js?v=my86dnuv';
+import { shove, tooBig } from './shove.js?v=my86dnuv';
+import { playPower } from './spellcasting.js?v=my86dnuv';
+import { hurt, takesHold } from './sure.js?v=my86dnuv';
+import { zonesEntered } from './zone-effects.js?v=my86dnuv';
 
                             
                                                    
@@ -37,6 +37,8 @@ import { zonesEntered } from './zone-effects.js?v=my827y9r';
                    
                                           
                 
+                                               
+                  
                                                          
                 
  
@@ -51,6 +53,7 @@ export function setOff(e           , c           , on        , how            = 
     if (t.moved && (e.turn.id !== c.id || (e.turn.moved ?? 0) < t.moved)) continue;
     if (t.slot && !how.slot) continue;
     if (t.of && t.of !== how.used) continue;
+    if (t.school && t.school.toLowerCase() !== how.school?.toLowerCase()) continue;
     if (t.arm && !how.kinds?.includes(t.arm)) continue;
     if (t.while && !t.while.every(name => under(c, name))) continue;
     if (t.bloody && !(how.other && how.other.hp > 0 && how.other.hp * 2 <= how.other.maxHp)) continue;
@@ -78,6 +81,7 @@ function reached(e           , c           , t      , other            , into   
     case 'near': return foes.filter(x => near(from, x));
     case 'around': return living(e).filter(x => x.side !== c.side && x.position && near(c, x));
     // The worst off, and one who is down counts as that.
+    case 'friends': return living(e).filter(x => x.side === c.side && x.id !== c.id && x.position && near(c, x));
     case 'friend': return e.combatants
       .filter(x => x.side === c.side && x.id !== c.id && x.position && !beyondHelp(x) && near(c, x) && (!t.heal || x.hp < x.maxHp))
       .sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, 1);
@@ -107,7 +111,15 @@ function act(e           , c           , x           , t      , how           ) 
     for (const x of back) x.left ++;
     if (back.length) note(`${back.map(x => x.item).join(' and ')} can be used once more.`);
   }
-  if (t.slot && how.slot) {
+  if (t.regain) {
+    const all = Object.values(c.charms ?? {}), it = all.find(x => x.pool === t.regain .pool) ?? c.charms?.[t.regain.pool];
+    const back = it && it.left !== null ? Math.min(t.regain.count, it.uses  - it.left) : 0;
+    if (back > 0) { spendCharm(c, it , -back); note(`${back} ${t.regain.pool} back.`); }
+  }
+  if (t.inspires && !x.inspired) { x.inspired = true; note(`${x.name} has Heroic Inspiration.`); }
+  if (t.slot === 'lower') {
+    for (let i = (how.slot ?? 0) - 2; i >= 0; i--) if (c.slotsUsed?.[i]) { c.slotsUsed[i]--; note(`a level ${i + 1} slot is back.`); break; }
+  } else if (t.slot && how.slot) {
     c.slotsUsed [how.slot - 1]--;
     note(`the level ${how.slot} slot is not spent.`);
   }

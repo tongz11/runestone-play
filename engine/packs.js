@@ -12,19 +12,20 @@
 //
 // A pack may also say which classes the campaign can hire, and what is not in
 // the rules data about each (classes.ts).
-import { FLAGS,               } from './features.js?v=my827y9r';
-import { triggerProblems } from './campaign-content.js?v=my827y9r';
-import { givesProblems,            } from './effects.js?v=my827y9r';
-import {                                                     } from './magic.js?v=my827y9r';
+import { FLAGS,               } from './features.js?v=my86dnuv';
+import { triggerProblems } from './campaign-content.js?v=my86dnuv';
+import { givesProblems,            } from './effects.js?v=my86dnuv';
+import {                                                     } from './magic.js?v=my86dnuv';
                                                                          
-import { baseClass } from './content.js?v=my827y9r';
-import { reactProblems,                         } from './reacts.js?v=my827y9r';
+import { baseClass } from './content.js?v=my86dnuv';
+import { reactProblems,                         } from './reacts.js?v=my86dnuv';
                                           
-import { ALTERS,            } from './alters.js?v=my827y9r';
-                                           
-                                                  
+import { ALTERS,            } from './alters.js?v=my86dnuv';
+                                                   
+                                                      
+                                                             
                                             
-import { FEAT_KEYS, featProblems } from './feats.js?v=my827y9r';
+import { FEAT_KEYS, featProblems } from './feats.js?v=my86dnuv';
                                                          
 
 /**
@@ -86,9 +87,18 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=my827y9r';
                                                                              
                                                                                                                                        
                    
+                                                                
+                  
+                                                                           
+                       
                                                                                                                             
                  
                       
+     
+                                                                                                                        
+                                                                                       
+     
+                                                                                                                                
                                                                     
                     
                                                                    
@@ -104,7 +114,7 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=my827y9r';
  * on the list that have to be chosen as well, or cantrips they have to know. `always` is for what is no spell of a list.
  * `skill` is one it teaches. `grants` is spells by the level they come at: cantrips, and others that are free once a mission.
  */
-                                                                                                                                                                                                                                                                           
+                                                                                                                                                                                                                                                                                                                                                                                                  
 
 /** A feat (feats.ts): what an option can do, and who may take it. */
                                                                                                                             
@@ -153,6 +163,8 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=my827y9r';
                      
                                                                          
                        
+                                                                                            
+                       
                                                                       
              
  
@@ -160,7 +172,7 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=my827y9r';
 const AMOUNTS = ['uses', 'plus', 'back', 'times', 'cost', 'die', 'least', 'flat']         ;
 const SHEET = ['ac', 'bareAc', 'bareBase', 'faster', 'saves', 'speed', 'resist', 'unarmed', 'unarmedAs', 'hp', 'bond', 'bondSwings'];
 const TRAIT = ['pierces', 'halts', 'gives', 'while', 'needs', 'firstHit', 'getsUp', 'pounces', 'another', 'guards', 'spreads', 'reads', 'primes', 'softens', 'shakes', 'chains', 'kindles', 'alters', 'aura', 'honed', 'sees', 'steadies', 'fells'];
-const CHOICE = ['name', 'card', 'ability', 'first', 'gives', 'with', 'dice', 'push', 'stride', 'slow', 'by', 'martial', 'lands', 'once', 'pool', 'cost'];
+const CHOICE = ['name', 'card', 'ability', 'first', 'gives', 'with', 'dice', 'push', 'stride', 'slow', 'by', 'martial', 'lands', 'once', 'pool', 'cost', 'sneak'];
 const LANDS = ['dice', 'save', 'dc', 'push', 'condition', 'gives', 'until', 'onSave'];
 const GROWS = ['ac', 'speed', 'acAtLeast'];
 /** The same with a number wherever one would be worked out, for the check of its shape. */
@@ -168,8 +180,8 @@ const settledGives = (g     )      => (g && typeof g === 'object' ? { ...g, ...O
   ...(g.saveFlat ? { saveFlat: Object.fromEntries(Object.keys(g.saveFlat).map(k => [k, 1])) } : {}), ...(g.strikeFlat && typeof g.strikeFlat.flat !== 'number' ? { strikeFlat: { ...g.strikeFlat, flat: 1 } } : {}) } : g);
 const STRIKES = ['name', 'card', 'count', 'pool', 'cost', 'needs'];
 const NEEDS = ['noHeavyArmour', 'able', 'bare'];
-const KEYS = ['name', 'card', 'class', 'species', 'origin', 'covers', 'subclass', 'level', 'if', 'flags', 'spells', 'when', 'trait', 'choices', 'sheet', 'reacts', 'pools', 'missing', 'asks', 'lists', 'discovers', 'savant', 'options', 'always', 'strikes', 'alters', 'forms'];
-const OPTION_KEYS = ['name', 'card', 'level', 'needs', 'always', 'flags', 'spells', 'when', 'trait', 'choices', 'sheet', 'reacts', 'pools', 'missing', 'alters', 'knows', 'training', 'form', 'skill', 'grants'];
+const KEYS = ['name', 'card', 'class', 'species', 'origin', 'covers', 'subclass', 'level', 'if', 'flags', 'spells', 'when', 'trait', 'choices', 'sheet', 'reacts', 'pools', 'missing', 'asks', 'lists', 'casts', 'discovers', 'savant', 'options', 'always', 'strikes', 'alters', 'forms', 'wilder', 'companion'];
+const OPTION_KEYS = ['name', 'card', 'level', 'needs', 'always', 'flags', 'spells', 'when', 'trait', 'choices', 'sheet', 'reacts', 'pools', 'missing', 'alters', 'knows', 'training', 'form', 'sooner', 'companion', 'skill', 'grants'];
 const ASKS = ['styles', 'order', 'strikes', 'expertise', 'skills'];
 const CLASS_KEYS = ['class', 'looks', 'cantrip', 'spells', 'scores', 'main', 'kit', 'increases', 'book', 'changes'];
 const ABILITY_NAMES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
@@ -223,7 +235,7 @@ export function gathered(list               , cls        , level        , mods  
     }
     for (const x of f.pools ?? []) pools.push({ name: x.name, uses: amountAt(x.uses, level, mods, cls), back: x.back === undefined ? 0 : amountAt(x.back, level, mods, cls) });
     if (f.reacts) {
-      const does = Object.fromEntries(Object.entries(f.reacts.does).map(([k, v]) => [k, typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([x, n]) => [x, amountAt(n          , level, mods, cls)])) : v]));
+      const does = Object.fromEntries(Object.entries(f.reacts.does).map(([k, v]) => [k, typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([x, n]) => [x, n === true ? n : amountAt(n          , level, mods, cls)])) : v]));
       reacts.push({ ...f.reacts, name: f.name, does, ...(f.reacts.costs ? { costs: at(f.reacts.costs) } : {}), ...(f.reacts.back ? { back: at(f.reacts.back) } : {}) }         );
     }
     if (f.trait) {
@@ -287,6 +299,7 @@ export function packProblems(pack     , spellKnown                           )  
       if (!kind) say(`no rule here is called "${k}"`);
       else if (kind === 'yes' ? v !== true : !number(v)) say(`"${k}" has to be ${kind === 'yes' ? 'true' : 'a number, "level" or a table by level'}`);
     }
+    if (f.casts !== undefined && !(typeof f.subclass === 'string' && ability(f.casts?.ability) && [2, 3].includes(f.casts?.slots) && typeof f.casts?.list === 'string' && plain(f.casts?.prepared))) say('"casts" is for a subclass, and needs an ability, a list, "slots" of 2 or 3 and how many are "prepared"');
     for (const s of f.spells ?? []) {
       if (typeof s?.spell !== 'string' || !spellKnown(s.spell)) { say(`no spell or power here is called ${JSON.stringify(s?.spell)}`); continue; }
       for (const k of Object.keys(s)) if (!SPELL_KEYS.includes(k)) say(`${s.spell} has a "${k}" that means nothing here`);
@@ -365,6 +378,7 @@ export function packProblems(pack     , spellKnown                           )  
     if (d !== undefined && !(plain(d) && Number.isInteger(d.count) && names(d.lists) && names(d.usual) && d.usual.every(spellKnown))) say('"discovers" needs a count, lists and usual spells');
     if (f.savant !== undefined && typeof f.savant !== 'string') say('"savant" names a school');
     if (f.always !== undefined && !(names(f.always) && f.always.every(spellKnown))) say('"always" names spells');
+    if (f.wilder !== undefined && !(typeof f.subclass === 'string' && plain(f.wilder) && (f.wilder.cr === undefined || (plain(f.wilder.cr) && number(f.wilder.cr))) && (f.wilder.ac === undefined || (number(f.wilder.ac?.base) && ability(f.wilder.ac.add))))) say('"wilder" is for a subclass: challenge ratings by level, an "ac", or how many "temp" a level');
     const beasts = f.forms;
     if (beasts !== undefined && !(plain(beasts) && plain(beasts.choose) && number(beasts.choose) && plain(beasts.cr) && number(beasts.cr) && Number.isInteger(beasts.fly) && names(beasts.usual))) say('"forms" needs how many to "choose" and the highest "cr" by level, the level they "fly" from, and the "usual" ones');
     const o = f.options;
@@ -386,7 +400,7 @@ export function packProblems(pack     , spellKnown                           )  
         });
       }
     }
-    const does = f.flags || f.spells || f.when || f.trait || f.choices || f.strikes || f.alters || f.sheet || f.reacts || f.pools || f.asks || f.lists || d || f.savant || f.always || f.forms || f.origin || o || otherwise;
+    const does = f.flags || f.spells || f.when || f.trait || f.choices || f.strikes || f.alters || f.sheet || f.reacts || f.pools || f.asks || f.lists || f.casts || d || f.savant || f.always || f.forms || f.wilder || f.companion || f.origin || o || otherwise;
     if (!f.missing && !does) say('it does nothing, and does not say it is missing');
   };
   pack.features.forEach((f     , i        ) => each(f, i));
