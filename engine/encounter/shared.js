@@ -7,35 +7,35 @@
 // spells, saves, zones, grid) and on `Encounter` / `Intent` / `LogEntry` /
 // `TurnState` as *types* from encounter.ts -- never as values -- so nothing
 // here can form a runtime import cycle with the modules that use it.
-import { breakConcentration, concentrationDc, removeBoons } from '../spells.js?v=mydz9lb8';
-import { rollSave } from '../saves.js?v=mydz9lb8';
+import { breakConcentration, concentrationDc, removeBoons } from '../spells.js?v=mye0g5ha';
+import { rollSave } from '../saves.js?v=mye0g5ha';
                                                     
-import { dropZonesFor } from '../zones.js?v=mydz9lb8';
+import { dropZonesFor } from '../zones.js?v=mye0g5ha';
                                         
-import * as C from '../conditions.js?v=mydz9lb8';
-import { roll, rollDamage } from '../dice.js?v=mydz9lb8';
-import { applyDamage, COVER_AC } from '../attack.js?v=mydz9lb8';
+import * as C from '../conditions.js?v=mye0g5ha';
+import { roll, rollDamage } from '../dice.js?v=mye0g5ha';
+import { applyDamage, COVER_AC } from '../attack.js?v=mye0g5ha';
                                           
-import { bodyCover, canStand, movementClass, occupancyOf, sightCell, speedOf } from '../grid.js?v=mydz9lb8';
-import { crosses, dropWalls } from './walls.js?v=mydz9lb8';
-import { TERRAIN } from '../grid.js?v=mydz9lb8';
+import { bodyCover, canStand, movementClass, occupancyOf, sightCell, speedOf } from '../grid.js?v=mye0g5ha';
+import { crosses, dropWalls } from './walls.js?v=mye0g5ha';
+import { TERRAIN } from '../grid.js?v=mye0g5ha';
                                                               
                                                                                   
                                                       
                                                                               
-import { giveAway, quietKey } from './hiding.js?v=mydz9lb8';
-import { endStates, standsUp } from './states.js?v=mydz9lb8';
-import { asChosen } from './tricks.js?v=mydz9lb8';
-import { flySpeed, givesAny, healDice, steadyAt10 } from '../effects.js?v=mydz9lb8';
-import { dismiss, vanish } from './called.js?v=mydz9lb8';
-import { awake } from '../magic.js?v=mydz9lb8';
-import { afterAttack, dropEffects } from './effects.js?v=mydz9lb8';
-import { wasHit } from './strike-back.js?v=mydz9lb8';
-import { shareHarm } from './lasting.js?v=mydz9lb8';
-import { goHome } from './orders.js?v=mydz9lb8';
-import { loosen } from './marks.js?v=mydz9lb8';
-import { feast } from './gifts.js?v=mydz9lb8';
-import { softened } from './focus.js?v=mydz9lb8';
+import { giveAway, quietKey } from './hiding.js?v=mye0g5ha';
+import { endStates, standsUp } from './states.js?v=mye0g5ha';
+import { asChosen } from './tricks.js?v=mye0g5ha';
+import { flySpeed, givesAny, healDice, steadyAt10 } from '../effects.js?v=mye0g5ha';
+import { dismiss, vanish } from './called.js?v=mye0g5ha';
+import { awake } from '../magic.js?v=mye0g5ha';
+import { afterAttack, dropEffects } from './effects.js?v=mye0g5ha';
+import { wasHit } from './strike-back.js?v=mye0g5ha';
+import { shareHarm } from './lasting.js?v=mye0g5ha';
+import { goHome } from './orders.js?v=mye0g5ha';
+import { loosen } from './marks.js?v=mye0g5ha';
+import { feast } from './gifts.js?v=mye0g5ha';
+import { softened } from './focus.js?v=mye0g5ha';
 
 /**
  * What cover adds to a Dexterity save against something that comes from `at`
@@ -243,8 +243,11 @@ export function checkConcentration(e           , c           , damage        , b
   // Every harm comes past here, so whoever shares it is hurt here too.
   shareHarm(e, c, damage);
   if (!c.concentration) return;
+  const held = c.concentration, steady = c.traits?.filter(t => t.steadies && (t.steadies === true || t.steadies.school === held.school)) ?? [];
+  if (held.firm || steady.some(t => t.steadies !== true && t.steadies .never)) return;
+  const more = steady.flatMap(t => (t.steadies !== true && t.steadies .adds ? [{ source: t.name, value: Math.max(0, t.steadies .adds === 'spell' ? (c.spellSaveDc ?? 8 + c.proficiencyBonus) - 8 - c.proficiencyBonus : c.mods[t.steadies .adds]) }] : []));
   const dc = concentrationDc(damage);
-  const r = rollSave(e.rng, c, 'con', dc, [], false, [], c.concentration.steady || c.traits?.some(t => t.steadies), Boolean(by?.features?.breaksFocus), steadyAt10(c, 'concentration') ? 10 : 0);
+  const r = rollSave(e.rng, c, 'con', dc, more, false, [], c.concentration.steady || steady.some(t => t.steadies === true), Boolean(by?.features?.breaksFocus), steadyAt10(c, 'concentration') ? 10 : 0);
   if (r.success) {
     say(e, c, 'note', `  ${c.name} holds concentration on ${c.concentration.spell} (${r.roll.total} vs DC ${dc}).`,
       { roll: r.roll });

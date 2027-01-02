@@ -1,24 +1,24 @@
 // Dice held and reactions that change a roll (D129). Each is offered only when it
 // could change the result: a hero's player is asked (reaction-policy.ts), and an
 // enemy, or a hero left to itself, takes it by a simple rule.
-import { rethrow, rollD20 } from '../dice.js?v=mydz9lb8';
-import * as C from '../conditions.js?v=mydz9lb8';
-import { givesAny } from '../effects.js?v=mydz9lb8';
-import { charmOf, spendCharm } from '../magic.js?v=mydz9lb8';
+import { rethrow, rollD20 } from '../dice.js?v=mye0g5ha';
+import * as C from '../conditions.js?v=mye0g5ha';
+import { givesAny } from '../effects.js?v=mye0g5ha';
+import { charmOf, spendCharm } from '../magic.js?v=mye0g5ha';
                                          
                                                                             
-import { creatureDistance, bodySees } from '../grid.js?v=mydz9lb8';
+import { creatureDistance, bodySees } from '../grid.js?v=mye0g5ha';
                                        
-import { under } from '../traits.js?v=mydz9lb8';
-import { lowestSlotFor, spendSlot } from '../spells.js?v=mydz9lb8';
+import { under } from '../traits.js?v=mye0g5ha';
+import { lowestSlotFor, spendSlot } from '../spells.js?v=mye0g5ha';
                                                                    
                                                  
-import { consultReactionPolicy } from './reaction-policy.js?v=mydz9lb8';
-import { smokeBetween } from './targeting.js?v=mydz9lb8';
-import { living, say } from './shared.js?v=mydz9lb8';
-import { swayed, turnAside } from './aside.js?v=mydz9lb8';
-import { playPower } from './spellcasting.js?v=mydz9lb8';
-import { hurt } from './sure.js?v=mydz9lb8';
+import { consultReactionPolicy } from './reaction-policy.js?v=mye0g5ha';
+import { smokeBetween } from './targeting.js?v=mye0g5ha';
+import { living, say } from './shared.js?v=mye0g5ha';
+import { swayed, turnAside } from './aside.js?v=mye0g5ha';
+import { playPower } from './spellcasting.js?v=mye0g5ha';
+import { hurt } from './sure.js?v=mye0g5ha';
 
 const most = (c        )         => (c.count ?? 1) * (c.die ?? 0) + (c.flat ?? 0);
 const usual = (c        )         => Math.ceil((c.count ?? 1) * (c.die ? (c.die + 1) / 2 : 0) + (c.flat ?? 0));
@@ -244,6 +244,17 @@ function damage(e           , dealer                                , target    
     // Nothing left of it: it can go on to somebody else once the blow is told.
     if (hit && r.when.endsWith('it')) e.answered = { by: c.id, react: r.name, on: target.id };
     if (r.back && hit && off >= total) e.caught = { by: c.id, react: r.name, ranged: hit.ranged, type: hit.types[0] };
+  }
+  // What a healing left round them takes some of it, for a Reaction of whoever healed them.
+  for (const b of hit ? (target.boons ?? []).filter(x => x.wrap) : []) {
+    const by = e.combatants.find(c => c.id === b.source), left = total - off;
+    if (!by || by.hp <= 0 || left <= 0 || e.reactionsUsed.has(by.id) || !C.canAct(by) || givesAny(by, 'noReactions')) continue;
+    if (!takes(e, by, b.spell, left >= target.hp || b.wrap  >= 4, `${from?.name ?? 'Something'} rolls ${left} damage on ${target.name}`, `${b.spell}: −${b.wrap} damage (your Reaction)`, b.spell, target)) continue;
+    e.reactionsUsed.add(by.id);
+    target.boons = target.boons .filter(x => x !== b);
+    const n = Math.min(left, b.wrap );
+    off += n;
+    note(e, by, `  ${b.spell}: ${n} less damage to ${target.name}.`, target);
   }
   return off;
 }

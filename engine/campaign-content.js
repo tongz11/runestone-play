@@ -4,10 +4,10 @@
 // `checkCampaignContent` runs once, when the bundle is installed, and lists every
 // bad entry by file and name (D9). A typo in a mission must not wait for someone
 // to reach that mission. Nothing here imports the registry, which imports this.
-import { parseEnemyList } from './enemies.js?v=mydz9lb8';
+import { parseEnemyList } from './enemies.js?v=mye0g5ha';
                                                   
                                                    
-import { MOMENTS, PLACES, REACHES } from './magic.js?v=mydz9lb8';
+import { MOMENTS, PLACES, REACHES } from './magic.js?v=mye0g5ha';
                                                         
 
                                                                                       
@@ -280,20 +280,46 @@ export function readArts(file     )        {
 }
 
 /** What is wrong with something an item does by itself. */
+/**
+ * Dice as a pack writes them (`1d10+wis`): dice, numbers, `pb` (Proficiency Bonus), `level`, `twiceLevel` or an ability,
+ * and `pbd4` for so many dice. They are numbers before anybody has them (`diceFor`). Or a table of those by level.
+ */
+const PART = /^(\d{1,2}d\d{1,2}|pbd\d{1,2}|\d{1,3}|pb|level|twiceLevel|str|dex|con|int|wis|cha)$/;
+export const sumOfDice = (v         )          => (typeof v === 'object' && v !== null && !Array.isArray(v)
+  ? Object.keys(v).length > 0 && Object.entries(v).every(([l, x]) => /^([1-9]|1\d|20)$/.test(l) && typeof x === 'string' && sumOfDice(x))
+  : typeof v === 'string' && v.split('+').length <= 4 && v.split('+').every(p => PART.test(p)) && v.split('+').filter(p => /d\d/.test(p)).length <= 1);
+export function diceFor(v         , level        , mods                                  )         {
+  if (typeof v === 'object' && v !== null) {
+    const reached = Object.keys(v).map(Number).filter(l => l <= level);
+    return reached.length ? diceFor((v                          )[Math.max(...reached)], level, mods) : '1d1';
+  }
+  const pb = 2 + Math.floor((level - 1) / 4);
+  let dice = '', flat = 0;
+  for (const p of String(v).split('+')) {
+    if (/d\d/.test(p)) dice = p.replace('pb', String(pb));
+    else flat += p === 'pb' ? pb : p === 'level' ? level : p === 'twiceLevel' ? 2 * level : mods?.[p] ?? (Number(p) || 0);
+  }
+  flat = Math.max(flat, dice ? 0 : 1);
+  return dice ? `${dice}${flat ? `+${flat}` : ''}` : `${flat}d1`;
+}
+
 export function triggerProblems(t         )           {
-  const out           = [], dice = (s         ) => typeof s === 'string' && /^\d+d\d+(\+\d+)?$/.test(s);
-  const known = ['on', 'of', 'kin', 'chance', 'bears', 'sneak', 'while', 'bloody', 'arm', 'power', 'melee', 'moved', 'above', 'hampered', 'every', 'uses', 'to', 'within', 'dice', 'type', 'condition', 'push', 'slow', 'sap', 'edge', 'heal', 'ac', 'step', 'slip', 'swing', 'slot', 'refill', 'school', 'regain', 'inspires'];
+  const out           = [];
+  const known = ['on', 'of', 'kin', 'chance', 'bears', 'sneak', 'while', 'bloody', 'arm', 'power', 'melee', 'moved', 'above', 'hampered', 'every', 'uses', 'to', 'within', 'dice', 'type', 'condition', 'push', 'slow', 'sap', 'edge', 'heal', 'ac', 'step', 'slip', 'swing', 'slot', 'refill', 'school', 'regain', 'inspires',
+    'via', 'leveled', 'list', 'mine', 'bound', 'wounded', 'never', 'asks', 'pool', 'hitDice', 'perSlot', 'temp', 'share', 'burns', 'wraps', 'mark', 'clears', 'frail', 'drains'];
   const extra = Object.keys(t).filter(k => !known.includes(k));
   if (extra.length) out.push(`has unknown fields: ${extra.join(', ')}`);
   if (!MOMENTS.includes(t.on)) out.push(`never does: ${JSON.stringify(t.on)}`);
   if (!REACHES.includes(t.to)) out.push(`reaches nobody: ${JSON.stringify(t.to)}`);
   // "pb" in a pack is their Proficiency Bonus and "twiceLevel" twice their level: both are numbers before anybody has them.
-  if ((t.dice !== undefined && t.dice !== 'pb' && !dice(t.dice)) || (t.heal !== undefined && t.heal !== 'twiceLevel' && !dice(t.heal))) out.push('has dice that are not dice');
-  if (Boolean(t.dice) !== Boolean(t.type)) out.push('has dice without a damage type, or the other way about');
-  if (t.school && t.on !== 'cast' && t.on !== 'cantrip') out.push('names a school of magic with no spell cast');
+  if ([t.dice, t.heal, t.temp].some(x => x !== undefined && !sumOfDice(x))) out.push('has dice that are not dice');
+  if (Boolean(t.dice || t.hitDice && !t.heal && !t.perSlot?.heal) !== Boolean(t.type) && t.on !== 'harm') out.push('has dice without a damage type, or the other way about');
+  if (t.school && !['cast', 'cantrip', 'harm', 'heals'].includes(t.on)) out.push('names a school of magic with no spell cast');
   if (t.slot && t.on !== 'cast') out.push('gives back a slot when none was spent');
   if (t.on === 'fall' && !(t.heal && t.uses && t.to === 'you')) out.push('stops a fall without healing its wearer so many times a fight');
-  if ((t.on === 'used') !== Boolean(t.of)) out.push('names no spell or power to follow, or names one for nothing');
+  if ((t.on === 'used' || t.on === 'spends') !== Boolean(t.of) && t.on !== 'foeFails' && t.on !== 'harm' && t.on !== 'heals') out.push('names no spell or power to follow, or names one for nothing');
+  if ((t.to === 'marked') !== Boolean(t.mark)) out.push('"mark" and "to": "marked" go together');
+  if (t.clears && !t.bears) out.push('"clears" needs the mark it "bears"');
   if (t.slot === true && !t.uses) out.push('gives back every slot there is');
   return out;
 }

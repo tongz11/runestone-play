@@ -49,7 +49,12 @@ export const lentCharm = (s           , numbers                               , 
   ({ item: s.name, left: null, uses: null, self: false, only: true, feature: true, ...numbers, lent });
 
 /** Moving something along with yourself costs nothing: once a turn, and only after you have moved. */
-export function notYet(s           , turn                                       )                {
+export function notYet(s           , turn                                                                                                   , c            )                {
+  if (s.strikeOf && turn && !(turn.flurry?.by === s.strikeOf && turn.flurry.left > 0)) {
+    // The first of them pays for them all.
+    const x = c?.strikes?.find(y => y.name === s.strikeOf), pool = x?.pool && Object.values(c .charms ?? {}).find(y => y.pool === x.pool);
+    if (!x || turn.bonusUsed || (x.pool && !(pool && (pool.left ?? 0) >= (x.cost ?? 1)))) return `in place of a strike of ${s.strikeOf}`;
+  }
   if (!(s.of || s.once) || s.castingTime !== 'free' || !turn) return null;
   if (turn.fired?.includes(`again/${s.name}`)) return 'once a turn';
   return turn.moved || s.once || !s.moves ? null : 'only after you move';

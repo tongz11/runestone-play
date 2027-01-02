@@ -12,6 +12,8 @@ const NOTATION = /^\s*(\d*)d(\d+)\s*(?:([+-])\s*(\d+))?\s*$/i;
                                                        
                                                                                        
                   
+                                          
+                 
  
 
 /** "2d6+3" -> { count: 2, die: 6, bonus: 3 }. Also accepts "d20" and "8d6". */
@@ -158,6 +160,7 @@ export function rollDamage(
   least = 1,
 )             {
   const count = critical ? spec.count * 2 : spec.count;
+  least = Math.max(least, spec.least ?? 1);
   const rolls           = [];
   for (let i = 0; i < count; i++) rolls.push(Math.max(least, rng.roll(spec.die)));
   const again = spec.rerolls;

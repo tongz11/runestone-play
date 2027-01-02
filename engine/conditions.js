@@ -5,8 +5,8 @@
 // economy, movement and critical hits. So every rule lives here as a query the
 // rest of the engine asks, rather than being scattered through the call sites.
                                                                                    
-import { attackBends, checkBends, givesAny, holdsOff, saveBends, unseenBy } from './effects.js?v=mydz9lb8';
-import { inHalo } from './auras.js?v=mydz9lb8';
+import { attackBends, checkBends, givesAny, holdsOff, saveBends, unseenBy } from './effects.js?v=mye0g5ha';
+import { inHalo } from './auras.js?v=mye0g5ha';
 
                                   
                       

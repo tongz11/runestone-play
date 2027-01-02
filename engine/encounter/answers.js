@@ -3,23 +3,23 @@
 // is hurt or goes down; they are brought to half themselves. reacts.ts is for the dice; this
 // is for what comes once they have been read. What is done is either one attack or a power
 // of the pack's own, so what a power can do, an answer can do.
-import { previewAttack } from '../attack.js?v=mydz9lb8';
-import { armLength } from '../effects.js?v=mydz9lb8';
-import { canStopAt, creatureDistance, idx } from '../grid.js?v=mydz9lb8';
-import { spendCharm } from '../magic.js?v=mydz9lb8';
-import { holds, under } from '../traits.js?v=mydz9lb8';
+import { previewAttack } from '../attack.js?v=mye0g5ha';
+import { armLength } from '../effects.js?v=mye0g5ha';
+import { canStopAt, creatureDistance, idx } from '../grid.js?v=mye0g5ha';
+import { spendCharm } from '../magic.js?v=mye0g5ha';
+import { holds, under } from '../traits.js?v=mye0g5ha';
                                                 
                                                                    
                                                  
-import { strike } from './attacks.js?v=mydz9lb8';
-import { arrive, instead, landings } from './aside.js?v=mydz9lb8';
-import { bestCantrip } from './cantrips.js?v=mydz9lb8';
-import { purse, reaches, takes, takesTo } from './reacts.js?v=mydz9lb8';
-import { beyondHelp, living, say } from './shared.js?v=mydz9lb8';
-import { playPower } from './spellcasting.js?v=mydz9lb8';
-import { hurt } from './sure.js?v=mydz9lb8';
-import { attackOptions, canReachInMelee, inRange, occupancy } from './targeting.js?v=mydz9lb8';
-import { setOff } from './triggers.js?v=mydz9lb8';
+import { strike } from './attacks.js?v=mye0g5ha';
+import { arrive, instead, landings } from './aside.js?v=mye0g5ha';
+import { bestCantrip } from './cantrips.js?v=mye0g5ha';
+import { purse, reaches, takes, takesTo } from './reacts.js?v=mye0g5ha';
+import { beyondHelp, living, say } from './shared.js?v=mye0g5ha';
+import { playPower } from './spellcasting.js?v=mye0g5ha';
+import { hurt } from './sure.js?v=mye0g5ha';
+import { attackOptions, canReachInMelee, inRange, occupancy } from './targeting.js?v=mye0g5ha';
+import { setOff } from './triggers.js?v=mye0g5ha';
 
                                                           
 

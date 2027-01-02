@@ -2,12 +2,12 @@
 // written story, and the player's own. A wish says what is settled -- a name, a
 // class, a weapon -- and the rest is drawn from the seed, so whatever is asked
 // for comes out as a legal character. `validate` in build.ts has the last word.
-import { Rng } from './rng.js?v=mydz9lb8';
-import { alwaysPreparedFor, emptyDraft, finalAbilities, spellsFor } from './build.js?v=mydz9lb8';
+import { Rng } from './rng.js?v=mye0g5ha';
+import { alwaysPreparedFor, emptyDraft, finalAbilities, spellsFor } from './build.js?v=mye0g5ha';
                                                  
-import { asCaster, campaignContent, characterOptions, item } from './content.js?v=mydz9lb8';
-import { classRow, hireClasses, optionsFor } from './classes.js?v=mydz9lb8';
-import { hasProperty } from './proficiency.js?v=mydz9lb8';
+import { asCaster, campaignContent, characterOptions, item } from './content.js?v=mye0g5ha';
+import { classRow, hireClasses, optionsFor } from './classes.js?v=mye0g5ha';
+import { hasProperty } from './proficiency.js?v=mye0g5ha';
                                                          
                                                   
 

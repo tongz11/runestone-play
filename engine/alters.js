@@ -6,25 +6,30 @@
 //
 // What cannot be said in a spell's own fields is in `altered`: who is spared, who saves at
 // Disadvantage, and the dice thrown again. Those last are paid for only when they are used.
-import { defensesOf, movesOn, ruleOf } from './effects.js?v=mydz9lb8';
-import { damageMultiplier } from './attack.js?v=mydz9lb8';
-import { charmOf, spendCharm } from './magic.js?v=mydz9lb8';
+import { defensesOf, movesOn, ruleOf } from './effects.js?v=mye0g5ha';
+import { damageMultiplier } from './attack.js?v=mye0g5ha';
+import { charmOf, spendCharm } from './magic.js?v=mye0g5ha';
                                         
-import { asksAttackRoll } from './spell-summary.js?v=mydz9lb8';
-import { ABILITY_KEY, areaOf, costFor, dealsItsOwnDamage, gainsTargets, isHealing, isScripted, isSelfCentred, rangeFor, slotsRemaining, spendSlot } from './spells.js?v=mydz9lb8';
+import { asksAttackRoll } from './spell-summary.js?v=mye0g5ha';
+import { ABILITY_KEY, areaOf, costFor, dealsItsOwnDamage, gainsTargets, isHealing, isScripted, isSelfCentred, rangeFor, slotsRemaining, spendSlot } from './spells.js?v=mye0g5ha';
                                              
-import { holds } from './traits.js?v=mydz9lb8';
+import { holds } from './traits.js?v=mye0g5ha';
                                                                     
-import { roundsForDuration } from './zones.js?v=mydz9lb8';
+import { roundsForDuration } from './zones.js?v=mye0g5ha';
 
-/** One option. Exactly one of the last ten says what it does. */
+/** One option. Exactly one of the fields in `ALTERS` says what it does. */
                         
                
                                                                                 
              
                
-               
-               
+                                                      
+                
+                
+                                                                                    
+                     
+                
+              
                                                                     
                 
                                                                 
@@ -47,8 +52,15 @@ import { roundsForDuration } from './zones.js?v=mydz9lb8';
                        
                                                             
                   
+                                                                                               
+                 
+                                                          
+                      
+                                                                                           
+                
+                   
  
-export const ALTERS = ['spares', 'farther', 'rerolls', 'lasts', 'hinders', 'quick', 'seeks', 'silent', 'types', 'raises']         ;
+export const ALTERS = ['spares', 'farther', 'rerolls', 'lasts', 'hinders', 'quick', 'seeks', 'silent', 'types', 'raises', 'lifts', 'into', 'adds', 'hitDice']         ;
 
 /** What was chosen for one casting, and what became of it. */
                           
@@ -56,6 +68,10 @@ export const ALTERS = ['spares', 'farther', 'rerolls', 'lasts', 'hinders', 'quic
                   
                  
                   
+                 
+                
+                                                                                                        
+                   
                 
                                                
                           
@@ -66,9 +82,11 @@ export const ALTERS = ['spares', 'farther', 'rerolls', 'lasts', 'hinders', 'quic
                     
  
 
-                                                   
+                                                                     
+const onceKey = (x       )         => `alter/${x.name}`;
+export const diceUnspent = (c           )         => (c.hitDice ? c.hitDice.total - c.hitDice.spent : 0);
 const poolOf = (c           , pool        )                    => Object.values(c.charms ?? {}).find(x => x.pool === pool);
-export const pointsLeft = (c           , pool        )         => poolOf(c, pool)?.left ?? 0;
+export const pointsLeft = (c           , pool         )         => (pool === undefined ? Infinity : poolOf(c, pool)?.left ?? 0);
 
 /** "Transmuted Spell/fire" is the option, and the type that was picked for it. */
 const parted = (name        )                               => { const [a, b] = name.split('/'); return [a, b]; };
@@ -82,6 +100,11 @@ const dealt = (s           )                     => (ruleOf(s.name)?.chooses ? u
 export function alterFits(c           , s           , x       )                {
   const charm = charmOf(c, s.name), saves = Boolean(s.save) && ABILITY_KEY[String(s.save).toLowerCase()] !== undefined && !s.sure;
   if (s.art || charm?.only || s.castingTime === 'reaction' || movesOn(c, s.name)) return 'only on a spell you cast';
+  if ((x.schools && !x.schools.includes(s.school)) || (x.list && !s.classes.includes(x.list))) return 'not on a spell of this kind';
+  const harms = dealsItsOwnDamage(s) && !isHealing(s);
+  if (x.adds || x.hitDice) return harms ? null : 'rolls no damage';
+  if (x.into) return harms && !ruleOf(s.name)?.chooses && openTypes(c, s, x.into).length ? null : 'not a type that can change';
+  if (x.lifts) return s.level > 0 && !s.attackRoll && !s.save && !harms ? null : 'makes an attack or asks for a save';
   if (x.spares) return saves && (areaOf(s) && !isSelfCentred(s) || ruleOf(s.name)?.burst) ? null : 'catches no friends';
   if (x.farther) return /^\s*touch/i.test(s.rangeText ?? '') || (s.range ?? 0) >= 5 ? null : 'no range to lengthen';
   if (x.rerolls) return dealsItsOwnDamage(s) && !isHealing(s) ? null : 'rolls no damage';
@@ -99,10 +122,12 @@ export function alterFits(c           , s           , x       )                {
 export function alterProblem(c           , s           , x       , turn       , also          = [])                {
   const no = alterFits(c, s, x);
   if (no) return no;
-  if (pointsLeft(c, x.pool) < x.cost + also.reduce((n, y) => n + (y.pool === x.pool ? y.cost : 0), 0)) return `not enough ${x.pool}`;
+  if (pointsLeft(c, x.pool) < (x.cost ?? 0) + also.reduce((n, y) => n + (y.pool === x.pool ? y.cost ?? 0 : 0), 0)) return `not enough ${x.pool}`;
+  if (x.hitDice && !diceUnspent(c)) return 'no Hit Dice left';
+  if (x.once && turn?.fired?.includes(onceKey(x))) return 'once a turn';
   if (x.quick && turn?.leveled) return 'a spell with a slot was cast this turn';
   if (x.quick && turn?.bonusUsed) return 'Bonus Action used';
-  return !x.beside && also.filter(y => !y.beside).length >= alterLimit(c) ? 'one to a spell' : null;
+  return !x.beside && also.filter(y => !y.beside && y.of === x.of).length >= alterLimit(c) ? 'one to a spell' : null;
 }
 
 /** The type of theirs that is worth more to them: Elemental Affinity. */
@@ -123,6 +148,9 @@ export function alterSpell(c           , s           , names                    
     if (x.spares) a.spares = x.spares;
     if (x.hinders) a.hinders = true;
     if (x.raises) a.raises = x.raises;
+    if (x.lifts) a.lifts = x.lifts;
+    if (x.adds) a.adds = (a.adds ?? 0) + x.adds;
+    if (x.hitDice) { a.hitDice = Math.min(x.hitDice, diceUnspent(c)); a.adds = (a.adds ?? 0) + Math.floor(a.hitDice * (c.hitDice .die + 1) / 2); }
     if (x.rerolls) a.rerolls = { most: x.rerolls, ...(asksAttackRoll(s, c) ? { once: true          } : {}) };
     if (x.seeks) a.seeks = {};
     if (x.quick) out.castingTime = 'bonus-action';
@@ -143,10 +171,10 @@ export function alterSpell(c           , s           , names                    
       const m = s.components , dear = m.consumed || m.cost;
       out.components = { ...m, verbal: false, somatic: false, ...(dear ? {} : { material: false }) };
     }
-    if (x.types) {
-      const open = openTypes(c, s, x.types);
+    if (x.types || x.into) {
+      const open = openTypes(c, s, (x.types ?? x.into) );
       if (type && !open.includes(type              )) return { problem: `${name} cannot make it ${type}` };
-      out.damageTypes = [type               ?? bestFor(open, foes), ...s.damageTypes.slice(1)];
+      out.damageTypes = [type               ?? bestFor(open, foes), ...(x.into ? [] : s.damageTypes.slice(1))];
     }
   }
   return { s: { ...out, altered: a } };
@@ -182,19 +210,21 @@ export const marksOf = (s           )                                           
 export const plainDice = (dice              )               => dice.map(({ rerolls, ...d }) => d);
 
 /** Takes the points, and says so: at once for most, and for what is thrown again only once it was. */
-export function payAlters(c           , s           , when                 )           {
+export function payAlters(c           , s           , when                 , turn       )           {
   const a = s.altered;
-  return (a?.by ?? []).filter(x => (when === 'now' ? !x.beside : x.beside && Boolean(x.rerolls ? a .rerolls?.used : a .seeks?.used))).map(x => {
-    spendCharm(c, poolOf(c, x.pool) , x.cost);
+  if (when === 'now' && turn) for (const x of a?.by ?? []) if (x.once) turn.fired = [...(turn.fired ?? []), onceKey(x)];
+  return (a?.by ?? []).filter(x => (when === 'now' ? !x.beside : x.beside && Boolean(x.rerolls ? a .rerolls?.used : a .seeks?.used))).flatMap(x => {
+    if (!x.pool) return [`  ${x.name}.`];
+    spendCharm(c, poolOf(c, x.pool) , x.cost ?? 1);
     return `  ${x.name}: ${pointsLeft(c, x.pool)} ${x.pool} left.`;
   });
 }
 
 /** The options for the card: what each does to this spell, and why one is off. Those that never could are left out. The types that get most out of these foes come first. */
-export const altersFor = (c           , s           , turn                  , foes             )                                                                                                                     =>
+export const altersFor = (c           , s           , turn                  , foes             )                                                                                                                                                               =>
   (c.alters ?? []).filter(x => !alterFits(c, s, x)).map(x => {
     const off = alterProblem(c, s, x, turn);
-    return { name: x.name, cost: x.cost, card: x.card, ...(off ? { off } : {}), ...(x.beside ? { beside: true          } : {}), ...(x.raises ? { raises: x.raises } : {}), ...(x.types ? { types: openTypes(c, s, x.types).sort((a, b) => worthOf(b, foes) - worthOf(a, foes)) } : {}) };
+    return { name: x.name, of: x.of, cost: x.pool ? x.cost ?? 1 : 0, ...(x.pool ? { pool: x.pool, left: pointsLeft(c, x.pool) } : {}), card: x.card, ...(off ? { off } : {}), ...(x.beside ? { beside: true          } : {}), ...(x.raises || x.lifts ? { raises: x.raises ?? x.lifts } : {}), ...(x.types || x.into ? { types: openTypes(c, s, (x.types ?? x.into) ).sort((a, b) => worthOf(b, foes) - worthOf(a, foes)) } : {}) };
   });
 
 /** Whether only an option that makes it a Bonus Action can still pay for it this turn, and which. */

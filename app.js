@@ -6256,13 +6256,13 @@ function pickAlter(entry) {
   if (on && s.fast === name) { showToast('The action is spent: it has to be a Bonus Action'); return; }
   let rest = state.alters.filter(y => y.split('/')[0] !== name);
   if (!on) {
-    const cost = y => s.alters.find(z => z.name === y.split('/')[0]).cost, alone = y => !s.alters.find(z => z.name === y.split('/')[0]).beside;
+    const it = y => s.alters.find(z => z.name === y.split('/')[0]), cost = y => (it(y).pool === x.pool ? it(y).cost : 0), alone = y => !it(y).beside && it(y).of === x.of;
     if (!x.beside) while (rest.filter(alone).length >= v.alters.limit) {
       const drop = rest.find(y => alone(y) && y !== s.fast);
       if (!drop) { showToast('One to a spell'); return; }
       rest = rest.filter(y => y !== drop);
     }
-    if (rest.reduce((n, y) => n + cost(y), x.cost) > v.alters.left) { showToast(`Not enough ${v.alters.pool}`); return; }
+    if (x.pool && rest.reduce((n, y) => n + cost(y), x.cost) > x.left) { showToast(`Not enough ${x.pool}`); return; }
     rest.push(x.types && !entry.includes('/') ? `${name}/${x.types[0]}` : entry);
   }
   state.alters = rest;
@@ -7231,10 +7231,11 @@ function altersHtml(v, s, slots) {
   const all = v.alters ? s.alters ?? [] : [], on = state.alters.map(x => x.split('/')), short = name => name.replace(/ Spell$/, '');
   if (!all.length) return slots.length ? chipRow('Slot', slots) : '';
   const chosen = on.map(([name, type]) => (type ? `${short(name)}: ${type}` : short(name))).join(', ');
-  const fold = `<button type="button" data-do="alters:" aria-expanded="${state.altersOpen}" aria-pressed="${on.length > 0}">${esc(chosen || v.alters.label)} <small>${v.alters.left} pts ${state.altersOpen ? '▴' : '▾'}</small></button>`;
+  const label = all.every(x => x.of === all[0].of) ? all[0].of : 'Alter it', paid = all.find(x => x.pool);
+  const fold = `<button type="button" data-do="alters:" aria-expanded="${state.altersOpen}" aria-pressed="${on.length > 0}">${esc(chosen || label)} <small>${paid ? `${paid.left} pts ` : ''}${state.altersOpen ? '▴' : '▾'}</small></button>`;
   if (!state.altersOpen) return chipRow('Slot', [fold, ...slots]);
   const typed = all.find(x => x.types && on.some(([name]) => name === x.name));
-  return chipRow(v.alters.label, [fold, ...all.map(x => `<button type="button" data-do="alter:${esc(x.name)}" data-read="alter:${esc(x.name)}" aria-pressed="${on.some(([name]) => name === x.name)}" ${x.off && s.fast !== x.name ? 'disabled' : ''}>${esc(short(x.name))} <small>${x.cost}</small></button>`)])
+  return chipRow(label, [fold, ...all.map(x => `<button type="button" data-do="alter:${esc(x.name)}" data-read="alter:${esc(x.name)}" aria-pressed="${on.some(([name]) => name === x.name)}" ${x.off && s.fast !== x.name ? 'disabled' : ''}>${esc(short(x.name))}${x.pool ? ` <small>${x.cost}</small>` : ''}</button>`)])
     + (typed ? chipRow('Damage type', typed.types.map(t => `<button type="button" data-do="alter:${esc(typed.name)}/${esc(t)}" aria-pressed="${state.alters.includes(`${typed.name}/${t}`)}">${esc(t)}</button>`)) : '');
 }
 
@@ -7604,7 +7605,7 @@ function readThing(what) {
   } else if (what.startsWith('alter:')) {
     const x = state.aiming?.alters?.find(y => y.name === name);
     if (!x) return;
-    state.read = { title: x.name, sub: v.alters.label, facts: [`${x.cost} ${v.alters.pool}`, x.off ?? ''].filter(Boolean), text: `${x.card}.` };
+    state.read = { title: x.name, sub: x.of === x.name ? '' : x.of, facts: [x.pool ? `${x.cost} ${x.pool}` : '', x.off ?? ''].filter(Boolean), text: `${x.card}.` };
   } else if (what.startsWith('word:')) {
     const w = state.aiming?.words?.find(y => y.name === name);
     if (!w) return;

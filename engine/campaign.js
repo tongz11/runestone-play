@@ -5,20 +5,20 @@
 // until a rest, which is the whole point of D7. It also carries the definitions
 // of the characters it was started with, so a save needs no sheet to look them
 // up in: anyone can be on a run, and still be on it after a reload.
-import { isHero } from './encounter/called.js?v=mydz9lb8';
-import { Rng } from './rng.js?v=mydz9lb8';
-import { rollDamage } from './dice.js?v=mydz9lb8';
-import * as C from './conditions.js?v=mydz9lb8';
-import { restoreAllSlots, slotsRemaining, withoutGone } from './spells.js?v=mydz9lb8';
-import { readyItems, refreshCharms, shortRestCharms } from './magic.js?v=mydz9lb8';
-import { takeOff } from './forms.js?v=mydz9lb8';
-import { combatantFromCharacter, combatantFromMonster, resetIds } from './combatant.js?v=mydz9lb8';
-import { content } from './content.js?v=mydz9lb8';
-import { deriveParty } from './character.js?v=mydz9lb8';
+import { isHero } from './encounter/called.js?v=mye0g5ha';
+import { Rng } from './rng.js?v=mye0g5ha';
+import { rollDamage } from './dice.js?v=mye0g5ha';
+import * as C from './conditions.js?v=mye0g5ha';
+import { restoreAllSlots, slotsRemaining, withoutGone } from './spells.js?v=mye0g5ha';
+import { readyItems, refreshCharms, shortRestCharms } from './magic.js?v=mye0g5ha';
+import { takeOff } from './forms.js?v=mye0g5ha';
+import { combatantFromCharacter, combatantFromMonster, resetIds } from './combatant.js?v=mye0g5ha';
+import { content } from './content.js?v=mye0g5ha';
+import { deriveParty } from './character.js?v=mye0g5ha';
                                                                      
-import { startEncounter } from './encounter.js?v=mydz9lb8';
+import { startEncounter } from './encounter.js?v=mye0g5ha';
                                                 
-import { parseEnemyList } from './enemies.js?v=mydz9lb8';
+import { parseEnemyList } from './enemies.js?v=mye0g5ha';
                                             
 
 export const RUN_SCHEMA_VERSION = 2;
@@ -245,12 +245,13 @@ export function shortRest(run     , opts                        = {})           
     if (back.length) lines.push(`${c.name} recovers ${back.map(n => `a level ${n} slot`).join(' and ')}.`);
     if (!c.hitDice) continue;
     let spent = 0;
+    const least = Math.max(1, ...(c.traits ?? []).map(t => t.hearty ?? 1)), meal = Math.max(0, ...partyAlive(run).flatMap(x => x.traits ?? []).map(t => t.cooks ?? 0));
     while (spent < diceEach
       && c.hitDice.spent < c.hitDice.total
       && c.hp < c.maxHp) {
-      const roll = rollDamage(rng, { count: 1, die: c.hitDice.die, bonus: c.mods.con });
+      const roll = rollDamage(rng, { count: 1, die: c.hitDice.die, bonus: c.mods.con, least }), food = meal && !spent ? rng.roll(meal) : 0;
       const before = c.hp;
-      c.hp = Math.min(c.maxHp, c.hp + Math.max(1, roll.total));
+      c.hp = Math.min(c.maxHp, c.hp + Math.max(1, roll.total) + food);
       c.hitDice.spent++;
       spent++;
       lines.push(`${c.name} spends a hit die: +${c.hp - before} (${c.hp}/${c.maxHp}).`);

@@ -50,6 +50,13 @@ export const PLACES = { head: 1, eyes: 1, neck: 1, cloak: 1, arms: 1, hands: 1, 
                                                                                                                                         
                
               
+                                                                                                               
+               
+              
+                                               
+                
+                                            
+                           
                                                                                                                                    
                
  
@@ -107,9 +114,9 @@ export const PLACES = { head: 1, eyes: 1, neck: 1, cloak: 1, arms: 1, hands: 1, 
 
 /** A worn thing and what it does, as a character sheet carries it. */
 /** When a trigger goes off. 'fall' is dropping to 0 hit points; 'slam' is pushing somebody into a creature or something solid; 'start' is the wearer's turn beginning. */
-                                                                                                                                                                                   
-export const MOMENTS           = ['hit', 'crit', 'kill', 'cast', 'cantrip', 'hurt', 'fall', 'slam', 'start', 'miss', 'used', 'bloodied', 'end', 'fight', 'spellHit', 'spellCrit'];
-export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'friends', 'you']         ;
+                                                                                                                                                                                                                              
+export const MOMENTS           = ['hit', 'crit', 'kill', 'cast', 'cantrip', 'hurt', 'fall', 'slam', 'start', 'miss', 'used', 'bloodied', 'end', 'fight', 'spellHit', 'spellCrit', 'harm', 'heals', 'foeFails', 'spends'];
+export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'friends', 'ally', 'party', 'marked', 'you']         ;
 
 /**
  * Something an item does by itself (D102), once a turn unless it says otherwise.
@@ -117,7 +124,7 @@ export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'friends',
  */
                           
              
-                                                       
+                                                                                                                        
               
                                                            
                   
@@ -142,6 +149,41 @@ export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'friends',
                
                                                                                                          
                   
+                                                                                 
+                                                                             
+                                   
+                                                                   
+                 
+                
+                                                                
+              
+                                                                                                                       
+                        
+                 
+                   
+                                                                                           
+              
+                                          
+                
+                                                                                                                         
+                   
+                                                                                         
+                                                                           
+                                       
+                
+                                                              
+                 
+                                                                                                                 
+                                            
+                                                                                                                                                                                
+               
+                                                                                           
+                
+                                        
+                
+                                                                                                 
+               
+                
                                          
                
                                                        
@@ -219,6 +261,10 @@ export const awake = (c           , t             )          => t.left !== 0 && 
                
                
               
+               
+              
+                
+                           
                                                      
                
                                 
@@ -286,7 +332,7 @@ export function charmsFrom(
       ...(usedUp || had?.usedUp ? { usedUp: true } : {}),
       ...(feature ? { feature: true, plus: s.plus ?? 0, back: s.back ?? 0, ...(s.pool ? { pool: s.pool } : {}), ...(s.times ? { times: s.times } : {}),
         ...(s.cost !== undefined ? { cost: s.cost } : {}), ...(s.die ? { die: s.die } : {}), ...(s.least ? { least: s.least } : {}), ...(s.flat ? { flat: s.flat } : {}),
-        ...(s.instead ? { instead: s.instead } : {}), ...(s.seldom ? { seldom: true } : {}), ...(s.while ? { while: s.while } : {}), ...(s.quiet ? { quiet: true } : {}), ...(s.opens ? { opens: true } : {}), ...(s.most ? { most: true } : {}) } : {}),
+        ...(s.instead ? { instead: s.instead } : {}), ...(s.seldom ? { seldom: true } : {}), ...(s.while ? { while: s.while } : {}), ...(s.quiet ? { quiet: true } : {}), ...(s.opens ? { opens: true } : {}), ...(s.most ? { most: true } : {}), ...(s.loose ? { loose: true } : {}), ...(s.firm ? { firm: true } : {}), ...(s.halves ? { halves: true } : {}), ...(s.quick ? { quick: s.quick } : {}) } : {}),
       ...(usedUp || feature ? (had?.kept ? { kept: had.kept } : {}) : { kept: (had?.kept ?? 0) + (s.uses ?? 0) }),
       item: !had || had.item === item ? item : `${had.item}, ${item}`,
       left: uses,
@@ -355,6 +401,7 @@ const NAMES                                         = {
   spellHit: t => `Hit with a${t.kin ? ` ${t.kin}` : ''} spell attack`, spellCrit: () => 'Critical hit with a spell', crit: () => 'Critical hit', kill: () => 'Kill', cast: t => `Cast ${t.school ? `a spell of ${t.school}` : 'a spell'} with a slot or an item`, cantrip: () => 'Cast a cantrip',
   hurt: t => (t.melee ? 'Hit in melee' : 'Hit by an attack'), fall: () => 'Drop to 0 hit points',
   slam: () => 'Push somebody into a creature or something solid', start: () => 'Your turn starts', end: () => 'Your turn ends', fight: () => 'The fight begins', bloodied: () => 'Bring an enemy down to half its hit points', miss: () => 'Miss with an attack', used: t => `Use ${t.of}`,
+  harm: t => `Deal ${t.kin ? `${t.kin} ` : ''}damage${t.via === 'spell' ? ' with a spell' : t.via === 'hit' ? ' with a hit' : ''}${t.bound ? ` to somebody ${t.bound[0].toUpperCase()}${t.bound.slice(1)}` : ''}`, heals: () => 'Heal somebody', foeFails: () => 'An enemy fails a save', spends: t => `Spend ${t.of}`,
 };
 
 /** "Kill: attack once more." Made from the same fields that make it happen. */
@@ -362,14 +409,15 @@ export function describeTrigger(t         )         {
   const w = t.within ?? 5;
   const whom = {
     target: t.on === 'hurt' ? 'the attacker' : t.on === 'slam' ? 'everybody in the crash' : 'the target', next: `the nearest other enemy within ${w} ft`, near: `every other enemy within ${w} ft of them`,
-    around: `every enemy within ${w} ft of you`, friend: `your worst-off friend within ${w} ft`, friends: `every friend within ${w} ft`, you: 'you',
+    around: `every enemy within ${w} ft of you`, friend: `your worst-off friend within ${w} ft`, friends: `every friend within ${w} ft`, ally: `whoever of you is worst off within ${w} ft`, party: `you and every friend within ${w} ft`, marked: `everybody with ${t.mark}`, you: 'you',
   }[t.to];
   const bad = [
-    t.dice && `${t.dice} ${t.type}`, t.condition && (t.condition === 'prone' ? 'knocked Prone' : `${t.condition[0].toUpperCase()}${t.condition.slice(1)} for a turn`),
+    t.dice && `${t.dice} ${t.type ?? 'more'}`, t.burns && `set on fire (1d${t.burns.die}, more each time)`, t.condition && (t.condition === 'prone' ? 'knocked Prone' : `${t.condition[0].toUpperCase()}${t.condition.slice(1)} for a turn`),
     t.push && (t.push > 0 ? `pushed ${t.push} ft` : `dragged ${-t.push} ft to you`), t.slow && `${t.slow} ft slower`, t.sap && 'Disadvantage on their next attack',
   ].filter(Boolean)            ;
   const good = [
     t.power, t.edge && 'Advantage on your next attack on them', t.heal && (t.on === 'fall' ? `get up with ${t.heal} hit points` : `${t.to === 'you' ? 'heal' : `${whom} heals`} ${t.heal}`),
+    t.temp && `${t.temp} temporary hit points${t.to === 'you' ? '' : ` for ${whom}`}`, t.share && 'some of it heals', t.hitDice && `spend up to ${t.hitDice} Hit Dice`, t.wraps && 'a mist that softens the next hit',
     t.ac && `+${t.ac} AC${t.to === 'you' ? '' : ` for ${whom}`} until the next turn`, t.step && `move ${t.step} ft more`, t.slip && 'no Opportunity Attacks',
     t.swing && 'attack once more', t.slot && (t.slot === 'lower' ? 'get a lower slot back' : 'keep the slot'), t.regain && `${t.regain.count} ${t.regain.pool} back`, t.inspires && `Heroic Inspiration for ${whom}`, t.refill && 'every other item gets a use back',
   ].filter(Boolean)            ;

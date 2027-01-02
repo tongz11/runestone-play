@@ -5,21 +5,21 @@
 //
 // `choicesFor` is the other half: what stands now, and what else it could be, for
 // a screen to draw. The screen sends back what it was shown, with one thing changed.
-import { Rng } from './rng.js?v=mydz9lb8';
-import { asCaster, campaignContent, casterOf, characterOptions, content, spell } from './content.js?v=mydz9lb8';
-import { alwaysPreparedFor, errorsOf, finalAbilities, POINT_BUY, pointBuySpent, spellsFor, toCharacterDef, validate } from './build.js?v=mydz9lb8';
+import { Rng } from './rng.js?v=mye0g5ha';
+import { asCaster, campaignContent, casterOf, characterOptions, content, spell } from './content.js?v=mye0g5ha';
+import { alwaysPreparedFor, errorsOf, finalAbilities, POINT_BUY, pointBuySpent, spellsFor, toCharacterDef, validate } from './build.js?v=mye0g5ha';
                                                  
-import { deriveCharacter } from './character.js?v=mydz9lb8';
+import { deriveCharacter } from './character.js?v=mye0g5ha';
                                                    
-import { alwaysOf, chosenKnows, chosenTraining, classRow, hireClasses, optionsFor } from './classes.js?v=mydz9lb8';
-import { combatantFromCharacter } from './combatant.js?v=mydz9lb8';
-import { kinFeats, originOf, takeFeat, usualChoice } from './feats.js?v=mydz9lb8';
+import { alwaysOf, chosenKnows, chosenTraining, classRow, hireClasses, optionsFor } from './classes.js?v=mye0g5ha';
+import { combatantFromCharacter } from './combatant.js?v=mye0g5ha';
+import { kinFeats, originOf, takeFeat, usualChoice } from './feats.js?v=mye0g5ha';
                                                        
-import { gearFor, looksFor, lookOf, makeHire, worth } from './hires.js?v=mydz9lb8';
+import { gearFor, looksFor, lookOf, makeHire, worth } from './hires.js?v=mye0g5ha';
                                                   
-import { choose, pickSlots } from './picks.js?v=mydz9lb8';
+import { choose, pickSlots } from './picks.js?v=mye0g5ha';
                                                   
-import { hasResolvableEffect, playable, spellData } from './spells.js?v=mydz9lb8';
+import { hasResolvableEffect, playable, spellData } from './spells.js?v=mye0g5ha';
                                                          
                                                   
                                                     

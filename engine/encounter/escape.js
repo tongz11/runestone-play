@@ -11,14 +11,14 @@
 // (`saveDc`, set by `resolveSaveEffect`) before anything here existed. If a
 // condition carries no DC, there is nothing to roll against and this build
 // does not invent one (D9): it is skipped rather than offered.
-import * as C from '../conditions.js?v=mydz9lb8';
+import * as C from '../conditions.js?v=mye0g5ha';
                                                         
-import { spellData } from '../spells.js?v=mydz9lb8';
-import { atTable } from '../reacts.js?v=mydz9lb8';
+import { spellData } from '../spells.js?v=mye0g5ha';
+import { atTable } from '../reacts.js?v=mye0g5ha';
                                                                      
-import { dropConcentrationEffects, say } from './shared.js?v=mydz9lb8';
-import { ruleOf } from '../effects.js?v=mydz9lb8';
-import { checkRoll, quickThinking } from './checks.js?v=mydz9lb8';
+import { dropConcentrationEffects, say } from './shared.js?v=mye0g5ha';
+import { ruleOf } from '../effects.js?v=mye0g5ha';
+import { checkRoll, quickThinking } from './checks.js?v=mye0g5ha';
                                                  
 
 /** Conditions this build knows how to try to break free of. */
@@ -104,4 +104,17 @@ export function doEscape(e           , c           , condition               )  
       `${c.name} fails to escape ${name}: ${best.roll.total} vs DC ${cond.saveDc}${rolledBoth}.`,
       { roll: best.roll, detail: { escape: true, condition, success: false } });
   }
+}
+
+/** How much burns on them, on the average of a turn. */
+export const burning = (c           )         => (c.boons ?? []).reduce((n, b) => n + (b.burns ? b.gives .eachTurn .dice .count * (b.gives .eachTurn .dice .die + 1) / 2 : 0), 0);
+
+/** An action and lying down put out whatever burns on them. */
+export function doDouse(e           , c           )       {
+  const why = e.turn.actionUsed ? 'has already acted' : !burning(c) ? 'is not on fire' : null;
+  if (why) { say(e, c, 'note', `${c.name} ${why}.`); return; }
+  e.turn.actionUsed = true;
+  c.boons = c.boons .filter(b => !b.burns);
+  C.apply(c, { name: 'prone', until: 'permanent' });
+  say(e, c, 'note', `${c.name} rolls on the ground and puts the flames out.`, { detail: { target: c.id } });
 }

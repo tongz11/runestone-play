@@ -1,29 +1,29 @@
 // A Reaction to being hurt (D129): Retaliation. Whatever deals damage tells `answerHurt`
 // who did it, and somebody with a `hurt` reaction and their attacker close by may strike.
 // Below: what one attack leads to in the same turn, a further one or a guard.
-import { previewAttack } from '../attack.js?v=mydz9lb8';
-import { answers, harmAnswered } from './answers.js?v=mydz9lb8';
-import { goesOn, sendBack } from './aside.js?v=mydz9lb8';
+import { previewAttack } from '../attack.js?v=mye0g5ha';
+import { answers, harmAnswered } from './answers.js?v=mye0g5ha';
+import { goesOn, sendBack } from './aside.js?v=mye0g5ha';
                                                             
                                                  
-import { strike } from './attacks.js?v=mydz9lb8';
-import { setOff } from './triggers.js?v=mydz9lb8';
-import { spreadHarm } from './marks.js?v=mydz9lb8';
-import { takes } from './reacts.js?v=mydz9lb8';
-import { living, say, shelterFrom, tellAgain } from './shared.js?v=mydz9lb8';
-import { poolOf } from './strikes.js?v=mydz9lb8';
-import { hurt } from './sure.js?v=mydz9lb8';
-import { attackOptions, inRange, smokeBetween } from './targeting.js?v=mydz9lb8';
-import { bodySees, creatureDistance, sightCell } from '../grid.js?v=mydz9lb8';
+import { strike } from './attacks.js?v=mye0g5ha';
+import { harmDone, setOff } from './triggers.js?v=mye0g5ha';
+import { spreadHarm } from './marks.js?v=mye0g5ha';
+import { takes } from './reacts.js?v=mye0g5ha';
+import { living, say, shelterFrom, tellAgain } from './shared.js?v=mye0g5ha';
+import { poolOf } from './strikes.js?v=mye0g5ha';
+import { hurt } from './sure.js?v=mye0g5ha';
+import { attackOptions, inRange, smokeBetween } from './targeting.js?v=mye0g5ha';
+import { bodySees, creatureDistance, sightCell } from '../grid.js?v=mye0g5ha';
                                        
-import { charmOf, charmReady, spendCharm } from '../magic.js?v=mydz9lb8';
-import { previewSaveEffect, rollSave, saveFailChance } from '../saves.js?v=mydz9lb8';
-import * as C from '../conditions.js?v=mydz9lb8';
-import { givesAny, ruleOf } from '../effects.js?v=mydz9lb8';
-import { showSelf } from './effects.js?v=mydz9lb8';
-import { lowestSlotFor, mute, saveEffectFor, spellData, spendSlot, tooWild } from '../spells.js?v=mydz9lb8';
-import { creatureTargetProblem, saveAndSay } from './spellcasting.js?v=mydz9lb8';
-import { holds } from '../traits.js?v=mydz9lb8';
+import { charmOf, charmReady, spendCharm } from '../magic.js?v=mye0g5ha';
+import { previewSaveEffect, rollSave, saveFailChance } from '../saves.js?v=mye0g5ha';
+import * as C from '../conditions.js?v=mye0g5ha';
+import { givesAny, ruleOf } from '../effects.js?v=mye0g5ha';
+import { showSelf } from './effects.js?v=mye0g5ha';
+import { lowestSlotFor, mute, saveEffectFor, spellData, spendSlot, tooWild } from '../spells.js?v=mye0g5ha';
+import { creatureTargetProblem, saveAndSay } from './spellcasting.js?v=mye0g5ha';
+import { holds } from '../traits.js?v=mye0g5ha';
 
 /** Deflect Attacks: an attack taken down to nothing goes on to somebody else, for a price. */
 function throwOn(e           , c           , dealer                       )       {
@@ -69,10 +69,12 @@ function rebuke(e           , c           , dealer           , taken        )   
   return true;
 }
 
-export function answerHurt(e           , c           , dealer                       , taken        )       {
+export function answerHurt(e           , c           , dealer                       , taken        , how                                         )       {
+  if (c.shelled) { say(e, c, 'note', `  ${c.shelled.by} takes ${c.shelled.held} of it (${c.shelled.left} left).`, { detail: { target: c.id } }); delete c.shelled; }
   // Every harm comes past here, so what follows from dealing it is asked here too.
   spreadHarm(e, c, dealer, taken);
   if (dealer && taken > 0) showSelf(e, dealer);
+  if (dealer) harmDone(e, dealer, c, taken, how);
   sendBack(e, c, dealer);
   if (e.caught?.by === c.id) throwOn(e, c, dealer);
   followUp(e, c, dealer);

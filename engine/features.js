@@ -9,9 +9,9 @@
 // Who has which of them, and from what level, is data: sim/content/packs/ (D129).
 // The open rules are there for the classes that can be played, up to level 12
 // (D128). The choices inside a class are in picks.ts.
-import { content } from './content.js?v=mydz9lb8';
+import { content } from './content.js?v=mye0g5ha';
                                        
-import { featuresFor, gathered } from './packs.js?v=mydz9lb8';
+import { featuresFor, gathered } from './packs.js?v=mye0g5ha';
                                           
                                          
                                                                 

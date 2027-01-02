@@ -5,18 +5,18 @@
 // What is its own: numbers that grow with the slot or with its master, a place in the order right
 // behind that master, and, for some, waiting to be told. It is nobody's hero: it does not keep a lost
 // fight going, does not go home with the party, and is gone when it falls.
-import * as C from '../conditions.js?v=mydz9lb8';
-import { combatantFromMonster, resetIds } from '../combatant.js?v=mydz9lb8';
-import { CELL_FEET, canStand, distance, inBounds, occupancyOf } from '../grid.js?v=mydz9lb8';
-import { castingMod } from '../spells.js?v=mydz9lb8';
-import { FOOTPRINT } from '../types.js?v=mydz9lb8';
-import { ruleOf } from '../effects.js?v=mydz9lb8';
-import { numbersFor } from '../magic.js?v=mydz9lb8';
+import * as C from '../conditions.js?v=mye0g5ha';
+import { combatantFromMonster, resetIds } from '../combatant.js?v=mye0g5ha';
+import { CELL_FEET, canStand, distance, inBounds, occupancyOf } from '../grid.js?v=mye0g5ha';
+import { castingMod } from '../spells.js?v=mye0g5ha';
+import { FOOTPRINT } from '../types.js?v=mye0g5ha';
+import { ruleOf } from '../effects.js?v=mye0g5ha';
+import { numbersFor } from '../magic.js?v=mye0g5ha';
                                                                                                                                             
                                            
                                                  
-import { give } from './effects.js?v=mydz9lb8';
-import { byId, dodgers, say } from './shared.js?v=mydz9lb8';
+import { give } from './effects.js?v=mye0g5ha';
+import { byId, dodgers, say } from './shared.js?v=mye0g5ha';
 
 /** A number, or one that grows: so much, and `per` for each level `above` one; the caster's modifier, or a part of it; their proficiency bonus. Or a table by level. */
                                                                                                                                    
@@ -181,7 +181,7 @@ export const howMany = (c           , spell        , x          , level        )
   Math.max(1, grown(x.count ?? 1, { level, mod: numbers(c, spell).mod, pb: c.proficiencyBonus }));
 
 /** Puts them on the board beside each other, as near to `at` as there is room. */
-export function callUp(e           , c           , spell        , x          , level        , at       )              {
+export function callUp(e           , c           , spell        , x          , level        , at       , halves = false)              {
   dismiss(e, c, spell);
   freshIds(e);
   const count = howMany(c, spell, x, level), out              = [];
@@ -189,6 +189,7 @@ export function callUp(e           , c           , spell        , x          , l
     const body = creatureOf(c, spell, x, level, count > 1 ? `${x.name} ${i + 1}` : x.name), room = roomNear(e, body, at);
     if (!room) continue;
     body.position = room;
+    if (halves) body.hp = body.maxHp = Math.max(1, Math.floor(body.maxHp / 2));
     e.combatants.push(body);
     e.order.push(body.id);
     out.push(body);

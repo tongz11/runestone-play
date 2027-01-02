@@ -3,29 +3,29 @@
 // and safe for `preview()` to call. Owns `attackOptions`, the one function
 // that turns distance, cover, conditions and mastery riders into advantage/
 // disadvantage -- `preview` and every attack-resolution site route through it.
-import * as C from '../conditions.js?v=mydz9lb8';
+import * as C from '../conditions.js?v=mye0g5ha';
 import {
   CELL_FEET, HIGH_GROUND_BONUS, HIGH_GROUND_LEVELS, bodyCover, bodySees, canStopAt, costMap, creatureDistance,
   TERRAIN, groundDistance, groundLevel, occupancyOf, sightCell, speedOf, xy,
-} from '../grid.js?v=mydz9lb8';
+} from '../grid.js?v=mye0g5ha';
                                                              
                                                          
                                           
                                                                    
-import { boonDice } from '../spells.js?v=mydz9lb8';
-import { escapableConditions } from './escape.js?v=mydz9lb8';
-import { canGiveUpAttack, shoveProblem } from './unarmed.js?v=mydz9lb8';
+import { boonDice } from '../spells.js?v=mye0g5ha';
+import { escapableConditions } from './escape.js?v=mye0g5ha';
+import { canGiveUpAttack, shoveProblem } from './unarmed.js?v=mye0g5ha';
 import {
   behindWall, byId, hasVex, isSapped, living, objectAsCombatant,
-} from './shared.js?v=mydz9lb8';
-import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=mydz9lb8';
-import { lights } from './blasts.js?v=mydz9lb8';
-import { armLength, hardToCatch, trueEyes, typeOf } from '../effects.js?v=mydz9lb8';
-import { crosses } from './walls.js?v=mydz9lb8';
-import { followsUp, guardOf } from './strike-back.js?v=mydz9lb8';
-import { markDice } from './marks.js?v=mydz9lb8';
-import { zoneDice } from './zone-effects.js?v=mydz9lb8';
-import { asTaken, blowDice, blowOf, firstHits } from './stances.js?v=mydz9lb8';
+} from './shared.js?v=mye0g5ha';
+import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=mye0g5ha';
+import { lights } from './blasts.js?v=mye0g5ha';
+import { armLength, hardToCatch, trueEyes, typeOf } from '../effects.js?v=mye0g5ha';
+import { crosses } from './walls.js?v=mye0g5ha';
+import { followsUp, guardOf } from './strike-back.js?v=mye0g5ha';
+import { markDice } from './marks.js?v=mye0g5ha';
+import { zoneDice } from './zone-effects.js?v=mye0g5ha';
+import { asTaken, blowDice, blowOf, firstHits } from './stances.js?v=mye0g5ha';
                                                          
 
 export function occupancy(e           )            {

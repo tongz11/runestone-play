@@ -4,11 +4,13 @@
 // the UI shows "68% to hit" from it, so the maths lives here once and nowhere
 // else. It is pure -- it consumes no randomness and mutates nothing.
                                     
-import { averageDice, averageDie, bestOfTwo, foreseen, luckOdds, lucky, rethrow, rollD20, rollDamage, resolveMode } from './dice.js?v=mydz9lb8';
-import { atTable } from './reacts.js?v=mydz9lb8';
-import * as C from './conditions.js?v=mydz9lb8';
-import { acWith, armed, bestType, damageLessOf, defensesTo, hitDice, imageChance, imagesBetween, meanSigned, rollSigned, strikeFlat } from './effects.js?v=mydz9lb8';
-import { rollSave, saveFailChance } from './saves.js?v=mydz9lb8';
+import { averageDice, averageDie, bestOfTwo, foreseen, luckOdds, lucky, rethrow, rollD20, rollDamage, resolveMode } from './dice.js?v=mye0g5ha';
+import { atTable } from './reacts.js?v=mye0g5ha';
+import { spendCharm } from './magic.js?v=mye0g5ha';
+import { holds } from './traits.js?v=mye0g5ha';
+import * as C from './conditions.js?v=mye0g5ha';
+import { acWith, armed, bestType, damageLessOf, defensesTo, hitDice, imageChance, imagesBetween, meanSigned, rollSigned, strikeFlat } from './effects.js?v=mye0g5ha';
+import { rollSave, saveFailChance } from './saves.js?v=mye0g5ha';
                    
                                                                       
                                                        
@@ -81,6 +83,8 @@ const twice = (o               , i        )          => i === 0 && Boolean(o.ext
 /** An attack that may deal one of several types deals the one that hurts this target most: Empowered Strikes. */
 export function settled(p               , target           , c            )                {
   if (c) p = armed(c, p);
+  const more = c?.traits?.flatMap(t => (t.turns && holds(c, t) && (t.turns.with === 'unarmed' ? p.unarmed : t.turns.with === 'shape' ? c.shape : !p.unarmed && !p.magic) ? t.turns.types : []));
+  if (more?.length) p = { ...p, types: [...(p.types ?? []), ...more] };
   if (!p.types) return p;
   const [own, ...rest] = p.damage;
   return { ...p, damage: [{ ...own, type: bestType([own.type, ...p.types], target) }, ...rest] };
@@ -247,6 +251,13 @@ export function applyDamage(target           , packets                , from    
     taken += amount;
     const back = amount > 0 ? target.traits?.find(t => t.returns === p.type) : undefined;
     if (back) atTable()?.mirror(target, back.name, amount, p.type);
+    const pool = amount > 0 ? target.traits?.find(t => t.ward && holds(target, t))?.ward : undefined, shell = pool && Object.values(target.charms ?? {}).find(x => x.pool === pool);
+    if (shell && shell.left) {
+      const held = Math.min(shell.left, amount);
+      spendCharm(target, shell, held);
+      target.shelled = { by: pool , held: (target.shelled?.held ?? 0) + held, left: shell.left };
+      amount -= held;
+    }
     if (target.temporaryHp > 0) {
       const absorbed = Math.min(target.temporaryHp, amount);
       target.temporaryHp -= absorbed;
@@ -269,6 +280,9 @@ export function applyDamage(target           , packets                , from    
   if (applied > 0) target.conditions = target.conditions.filter(x => x.spell !== 'Turn Undead');
   return { applied, before, after: target.hp, taken };
 }
+
+/** What a hit was made of, for what harm sets off. */
+export const rolledHarm = (r                              )                                    => ({ types: r.damage.filter(d => d.amount > 0).map(d => d.type), rolled: true });
 
 /** Rolls and applies one attack. Mutates the target's hit points. */
 export function resolveAttack(

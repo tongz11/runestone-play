@@ -4,19 +4,19 @@
 //
 // Also what a choice made with an attack does once it lands (`Landing`): Stunning Strike,
 // and what a flurry does to whoever it hits.
-import * as C from '../conditions.js?v=mydz9lb8';
-import { spendCharm } from '../magic.js?v=mydz9lb8';
+import * as C from '../conditions.js?v=mye0g5ha';
+import { spendCharm } from '../magic.js?v=mye0g5ha';
                                          
-import { rollSave, saveFailChance } from '../saves.js?v=mydz9lb8';
-import { meets } from '../traits.js?v=mydz9lb8';
+import { rollSave, saveFailChance } from '../saves.js?v=mye0g5ha';
+import { meets } from '../traits.js?v=mye0g5ha';
                                                           
                                                             
                                                  
-import { give } from './effects.js?v=mydz9lb8';
-import { sneakKey } from './targeting.js?v=mydz9lb8';
-import { hurt } from './sure.js?v=mydz9lb8';
-import { say, tellAgain } from './shared.js?v=mydz9lb8';
-import { setOff, thrown } from './triggers.js?v=mydz9lb8';
+import { give } from './effects.js?v=mye0g5ha';
+import { sneakKey } from './targeting.js?v=mye0g5ha';
+import { hurt } from './sure.js?v=mye0g5ha';
+import { say, tellAgain } from './shared.js?v=mye0g5ha';
+import { setOff, thrown } from './triggers.js?v=mye0g5ha';
 
 /** The count of uses several powers share, by its name. */
 export const poolOf = (c           , pool        )                    => Object.values(c.charms ?? {}).find(x => x.pool === pool);
@@ -58,12 +58,13 @@ export function payStrike(e           , c           , name        )          {
 // ------------------------------------------------------------- what a hit does besides
 
 const landDc = (c           , x              )         => 8 + c.mods[x.lands .dc ] + c.proficiencyBonus;
-export const landKey = (c           , x              )         => `${x.name}/${c.id}`;
+export const landKey = (c           , x              )         => `${x.shares ?? x.name}/${c.id}`;
 
 /** Why this one cannot be chosen for this attack, or null. */
 export function landingProblem(e           , c           , p               , x              )                {
   if (x.by && p.by !== x.by) return `only with ${x.by}`;
   if (x.martial && !p.martial) return 'needs a Monk weapon or an Unarmed Strike';
+  if (x.unarmed && !p.unarmed) return 'needs an Unarmed Strike';
   if (x.sneak && (!p.sneaky || (c.features?.sneak ?? 0) < x.sneak || e.turn.fired?.includes(sneakKey(c)))) return 'needs a Sneak Attack';
   if (x.once && e.turn.fired?.includes(landKey(c, x))) return 'once a turn';
   if (!x.pool) return null;
@@ -124,7 +125,7 @@ export function playLandings(e           , c           , t           , chosen   
     }
     if (it.push && t.hp > 0 && c.position && t.position) {
       const { moved, fell } = thrown(e, c, c.position, t, it.push);
-      say(e, c, 'note', moved ? `  ${t.name} is driven back ${moved} feet${fell ? ' and over the edge' : ''}.` : `  There is no room behind ${t.name}.`, { detail: { ...detail, shoved: moved } });
+      say(e, c, 'note', moved ? `  ${t.name} is ${it.push < 0 ? 'dragged' : 'driven back'} ${moved} feet${fell ? ' and over the edge' : ''}.` : `  There is no room behind ${t.name}.`, { detail: { ...detail, shoved: moved } });
     }
   }
   // What follows from having used it, whether or not it was withstood.

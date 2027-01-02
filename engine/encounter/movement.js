@@ -3,26 +3,26 @@
 // mover leaves a threatened square. `opportunityThreats` stays pure (no
 // reaction spent, nothing resolved) so `/api/move-preview` can call it on a
 // route the player has only hovered or locked.
-import { holds } from '../traits.js?v=mydz9lb8';
-import { armLength, flySpeed, givesAny, ruleOf, unseenBy } from '../effects.js?v=mydz9lb8';
-import { previewAttack, resolveAttack } from '../attack.js?v=mydz9lb8';
-import { canAct } from '../conditions.js?v=mydz9lb8';
-import { CELL_FEET, bodySees, canStand, canStopAt, costMap, distance, enterCost, idx, inBounds, jumpsIn, movementClass, occupiedCells, pathTo, terrainAt } from '../grid.js?v=mydz9lb8';
+import { holds } from '../traits.js?v=mye0g5ha';
+import { armLength, flySpeed, givesAny, ruleOf, unseenBy } from '../effects.js?v=mye0g5ha';
+import { previewAttack, resolveAttack, rolledHarm } from '../attack.js?v=mye0g5ha';
+import { canAct } from '../conditions.js?v=mye0g5ha';
+import { CELL_FEET, bodySees, canStand, canStopAt, costMap, distance, enterCost, idx, inBounds, jumpsIn, movementClass, occupiedCells, pathTo, terrainAt } from '../grid.js?v=mye0g5ha';
                                        
                                               
                                                                    
-import { attackOptions, canReachInMelee, inRange, occupancy, reachOf } from './targeting.js?v=mydz9lb8';
-import { uncannyDodge } from './attacks.js?v=mydz9lb8';
-import { checkConcentration, living, markDown, say, spendMasteryRiders, spent } from './shared.js?v=mydz9lb8';
-import { playPower, shieldReaction } from './spellcasting.js?v=mydz9lb8';
-import { zonesEntered } from './zone-effects.js?v=mydz9lb8';
-import { inOmen } from './omens.js?v=mydz9lb8';
-import { comersMet } from './answers.js?v=mydz9lb8';
-import { bestCantrip } from './cantrips.js?v=mydz9lb8';
-import { answerHurt } from './strike-back.js?v=mydz9lb8';
-import { creatureDistance } from '../grid.js?v=mydz9lb8';
-import { hurt } from './sure.js?v=mydz9lb8';
-import { asPosts, runGauntlet, without } from './walls.js?v=mydz9lb8';
+import { attackOptions, canReachInMelee, inRange, occupancy, reachOf } from './targeting.js?v=mye0g5ha';
+import { uncannyDodge } from './attacks.js?v=mye0g5ha';
+import { checkConcentration, living, markDown, say, spendMasteryRiders, spent } from './shared.js?v=mye0g5ha';
+import { playPower, shieldReaction } from './spellcasting.js?v=mye0g5ha';
+import { zonesEntered } from './zone-effects.js?v=mye0g5ha';
+import { inOmen } from './omens.js?v=mye0g5ha';
+import { comersMet } from './answers.js?v=mye0g5ha';
+import { bestCantrip } from './cantrips.js?v=mye0g5ha';
+import { answerHurt } from './strike-back.js?v=mye0g5ha';
+import { creatureDistance } from '../grid.js?v=mye0g5ha';
+import { hurt } from './sure.js?v=mye0g5ha';
+import { asPosts, runGauntlet, without } from './walls.js?v=mye0g5ha';
                                                  
 
 export function doMove(e           , c           , to       , hover          , round          )       {
@@ -274,7 +274,7 @@ export function watchersStrike(e           , mover           , path         )   
           ranged: profile.attackType !== 'melee' && !canReachInMelee(c, mover, armLength(c, profile), e.map) } });
       if (r.appliedDamage > 0) checkConcentration(e, mover, r.appliedDamage);
       if (mover.hp <= 0) markDown(e, mover);
-      answerHurt(e, mover, c, r.taken ?? 0);
+      answerHurt(e, mover, c, r.taken ?? 0, rolledHarm(r));
       if (mover.hp <= 0) return best.at;
     }
     mover.position = home;
@@ -329,7 +329,7 @@ function triggerOpportunity(e           , mover           , from       , path   
   if (mover.hp <= 0) markDown(e, mover);
   // It is answered from where it was made, too.
   mover.position = from;
-  answerHurt(e, mover, foe, r.taken ?? 0);
+  answerHurt(e, mover, foe, r.taken ?? 0, rolledHarm(r));
   mover.position = now;
   // one reaction resolves per move in this build
   if (!r.hit || mover.hp <= 0 || !foe.traits?.some(t => t.halts && holds(foe, t))) return false;

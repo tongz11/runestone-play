@@ -12,20 +12,20 @@
 //
 // A pack may also say which classes the campaign can hire, and what is not in
 // the rules data about each (classes.ts).
-import { FLAGS,               } from './features.js?v=mydz9lb8';
-import { triggerProblems } from './campaign-content.js?v=mydz9lb8';
-import { givesProblems,            } from './effects.js?v=mydz9lb8';
-import {                                                     } from './magic.js?v=mydz9lb8';
+import { FLAGS,               } from './features.js?v=mye0g5ha';
+import { diceFor, triggerProblems } from './campaign-content.js?v=mye0g5ha';
+import { givesProblems,            } from './effects.js?v=mye0g5ha';
+import {                                                     } from './magic.js?v=mye0g5ha';
                                                                          
-import { baseClass } from './content.js?v=mydz9lb8';
-import { reactProblems,                         } from './reacts.js?v=mydz9lb8';
+import { baseClass } from './content.js?v=mye0g5ha';
+import { reactProblems,                         } from './reacts.js?v=mye0g5ha';
                                           
-import { ALTERS,            } from './alters.js?v=mydz9lb8';
+import { ALTERS,            } from './alters.js?v=mye0g5ha';
                                                    
                                                       
                                                              
                                             
-import { FEAT_KEYS, featProblems } from './feats.js?v=mydz9lb8';
+import { FEAT_KEYS, featProblems } from './feats.js?v=mye0g5ha';
                                                          
 
 /**
@@ -89,6 +89,8 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=mydz9lb8';
                    
                                                                 
                   
+                                                                 
+                      
                                                                            
                        
                                                                                                                             
@@ -114,7 +116,7 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=mydz9lb8';
  * on the list that have to be chosen as well, or cantrips they have to know. `always` is for what is no spell of a list.
  * `skill` is one it teaches. `grants` is spells by the level they come at: cantrips, and others that are free once a mission.
  */
-                                                                                                                                                                                                                                                                                                                                                                                                  
+                                                                                                                                                                                                                                                                                                                                                                                                               
 
 /** A feat (feats.ts): what an option can do, and who may take it. */
                                                                                                                             
@@ -171,8 +173,8 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=mydz9lb8';
 
 const AMOUNTS = ['uses', 'plus', 'back', 'times', 'cost', 'die', 'least', 'flat']         ;
 const SHEET = ['ac', 'bareAc', 'bareBase', 'faster', 'saves', 'speed', 'resist', 'unarmed', 'unarmedAs', 'hp', 'bond', 'bondSwings'];
-const TRAIT = ['returns', 'defers', 'ricochets', 'torments', 'rethrows', 'pierces', 'halts', 'gives', 'while', 'needs', 'firstHit', 'getsUp', 'pounces', 'another', 'guards', 'spreads', 'reads', 'primes', 'softens', 'shakes', 'chains', 'kindles', 'alters', 'aura', 'honed', 'sees', 'steadies', 'fells'];
-const CHOICE = ['name', 'card', 'ability', 'first', 'gives', 'with', 'dice', 'push', 'stride', 'slow', 'by', 'martial', 'lands', 'once', 'pool', 'cost', 'sneak'];
+const TRAIT = ['hushes', 'least', 'boosts', 'fullest', 'mendsOnes', 'turns', 'ward', 'castsAs', 'hearty', 'cooks', 'returns', 'defers', 'ricochets', 'torments', 'rethrows', 'pierces', 'halts', 'gives', 'while', 'needs', 'firstHit', 'getsUp', 'pounces', 'another', 'guards', 'spreads', 'reads', 'primes', 'softens', 'shakes', 'chains', 'kindles', 'alters', 'aura', 'honed', 'sees', 'steadies', 'fells'];
+const CHOICE = ['name', 'card', 'shares', 'unarmed', 'ability', 'first', 'gives', 'with', 'dice', 'push', 'stride', 'slow', 'by', 'martial', 'lands', 'once', 'pool', 'cost', 'sneak'];
 const LANDS = ['dice', 'save', 'dc', 'push', 'condition', 'gives', 'until', 'onSave'];
 const GROWS = ['ac', 'speed', 'acAtLeast'];
 /** The same with a number wherever one would be worked out, for the check of its shape. */
@@ -180,12 +182,12 @@ const settledGives = (g     )      => (g && typeof g === 'object' ? { ...g, ...O
   ...(g.saveFlat ? { saveFlat: Object.fromEntries(Object.keys(g.saveFlat).map(k => [k, 1])) } : {}), ...(g.strikeFlat && typeof g.strikeFlat.flat !== 'number' ? { strikeFlat: { ...g.strikeFlat, flat: 1 } } : {}) } : g);
 const STRIKES = ['name', 'card', 'count', 'pool', 'cost', 'needs'];
 const NEEDS = ['noHeavyArmour', 'able', 'bare'];
-const KEYS = ['name', 'card', 'class', 'species', 'origin', 'covers', 'subclass', 'level', 'if', 'flags', 'spells', 'when', 'trait', 'choices', 'sheet', 'reacts', 'pools', 'missing', 'asks', 'lists', 'casts', 'discovers', 'savant', 'options', 'always', 'strikes', 'alters', 'forms', 'wilder', 'companion'];
+const KEYS = ['replaces', 'name', 'card', 'class', 'species', 'origin', 'covers', 'subclass', 'level', 'if', 'flags', 'spells', 'when', 'trait', 'choices', 'sheet', 'reacts', 'pools', 'missing', 'asks', 'lists', 'casts', 'discovers', 'savant', 'options', 'always', 'strikes', 'alters', 'forms', 'wilder', 'companion'];
 const OPTION_KEYS = ['name', 'card', 'level', 'needs', 'always', 'flags', 'spells', 'when', 'trait', 'choices', 'sheet', 'reacts', 'pools', 'missing', 'alters', 'knows', 'training', 'form', 'sooner', 'companion', 'skill', 'grants'];
 const ASKS = ['styles', 'order', 'strikes', 'expertise', 'skills'];
 const CLASS_KEYS = ['class', 'looks', 'cantrip', 'spells', 'scores', 'main', 'kit', 'increases', 'book', 'changes'];
 const ABILITY_NAMES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
-const SPELL_KEYS = ['spell', 'self', 'dc', 'toHit', 'pool', 'instead', 'seldom', 'opens', 'most', 'by', 'while', 'quiet', ...AMOUNTS];
+const SPELL_KEYS = ['spell', 'self', 'dc', 'toHit', 'pool', 'instead', 'seldom', 'loose', 'firm', 'halves', 'quick', 'opens', 'most', 'by', 'while', 'quiet', ...AMOUNTS];
 
 /** A cell of a class's own table: "+2" is 2, and "1d6" is a 6-sided die. */
 const cell = (cls                    , column        , level        )         =>
@@ -213,7 +215,9 @@ export function featuresFor(packs        , cls        , subclass                
     // What was chosen from a list is a feature like any other, after the one that offers it.
     .flatMap(f => [f, ...(f.options?.of ?? []).filter(o => picks?.options[f.name]?.includes(o.name) && !o.missing).map(o => ({ ...o, class: cls, level: f.level, of: f.name }))])
     // And so is a feat (feats.ts), and what a lineage grants (picks.ts).
-    .concat(picks?.feats ?? []);
+    .concat(picks?.feats ?? [])
+    // What a subclass has in place of something of its class.
+    .filter((f, _, all) => !all.some(x => x.replaces?.includes(f.name) || (x.replaces && f.of && x.replaces.includes(f.of))));
 }
 
                                                                   
@@ -246,8 +250,8 @@ export function gathered(list               , cls        , level        , mods  
     for (const x of f.choices ?? []) choices.push({ ...x, ...(x.lands?.dice ? { lands: { ...x.lands, dice: { type: x.lands.dice.type, ...Object.fromEntries((['count', 'die', 'plus']         ).flatMap(k => (x.lands .dice [k] === undefined ? [] : [[k, amountAt(x.lands .dice [k]          , level, mods, cls)]]))) } } } : {}), name: x.name ?? f.name, of: f.name }                );
     for (const x of f.strikes ?? []) strikes.push({ ...x, count: amountAt(x.count, level, mods, cls) });
     // An option of a list goes by the list's name on the card.
-    for (const x of f.alters ?? []) alters.push({ ...x, name: x.name ?? f.name, of: f.of ?? f.name, ...Object.fromEntries((['spares', 'rerolls']         ).flatMap(k => (x[k] === undefined ? [] : [[k, amountAt(x[k] , level, mods, cls)]]))) }         );
-    if (f.when || f.sheet) does.push({ item: f.name, power: { ...sheetAt(f.sheet, level, cls), ...(f.when ? { when: f.when.map(t => ({ ...t, ...(t.uses === undefined ? {} : { uses: amountAt(t.uses          , level, mods, cls) }), ...((t.heal          ) === 'twiceLevel' ? { heal: `${2 * level}d1` } : {}), ...(t.dice === 'pb' ? { dice: `${2 + Math.floor((level - 1) / 4)}d1` } : {}) })) } : {}) }, feature: true });
+    for (const x of f.alters ?? []) alters.push({ ...x, name: x.name ?? f.name, of: f.of ?? f.name, ...Object.fromEntries((['spares', 'rerolls', 'adds', 'hitDice']         ).flatMap(k => (x[k] === undefined ? [] : [[k, amountAt(x[k] , level, mods, cls)]]))) }         );
+    if (f.when || f.sheet) does.push({ item: f.name, power: { ...sheetAt(f.sheet, level, cls), ...(f.when ? { when: f.when.map(t => ({ ...t, ...(t.uses === undefined ? {} : { uses: amountAt(t.uses          , level, mods, cls) }), ...Object.fromEntries((['heal', 'dice', 'temp']         ).filter(k => t[k] !== undefined).map(k => [k, diceFor(t[k], level, mods)])) })) } : {}) }, feature: true });
   }
   if (spells.length) does.unshift({ item: cls, power: { spells }, feature: true });
   return { features: features            , does, ...(reacts.length ? { reacts } : {}), ...(traits.length ? { traits } : {}), ...(choices.length ? { choices } : {}), ...(strikes.length ? { strikes } : {}), ...(alters.length ? { alters } : {}), ...(pools.length ? { pools } : {}) };
@@ -289,6 +293,7 @@ export function packProblems(pack     , spellKnown                           )  
     if (typeof f.name !== 'string' || !f.name) say('it has no name');
     if (typeof (f.species ?? f.class) !== 'string' || !(f.species ?? f.class)) say('it does not say whose it is');
     if (f.covers !== undefined && !names(f.covers)) say('"covers" lists names');
+    if (f.replaces !== undefined && !(names(f.replaces) && typeof f.subclass === 'string')) say('"replaces" is for a subclass, and lists features of its class');
     if (f.origin !== undefined && f.origin !== true) say('"origin" can only be true');
     if (f.card !== undefined && typeof f.card !== 'string') say('its "card" is plain words');
     if (!Number.isInteger(f.level) || f.level < 1 || f.level > 20) say('its level has to be 1 to 20');
@@ -338,9 +343,9 @@ export function packProblems(pack     , spellKnown                           )  
       if (t.firstHit !== undefined && !((t.firstHit?.ability === undefined || ability(t.firstHit.ability)) && number(t.firstHit?.count) && number(t.firstHit.die))) say('"firstHit" needs a count and a die, and an ability if it names one');
       if (t.kindles !== undefined && !(typeof t.kindles?.type === 'string' && ability(t.kindles.ability))) say('"kindles" needs a damage type and an ability');
       if (t.alters !== undefined && !Number.isInteger(t.alters)) say('"alters" in a trait is a number');
-      if (t.honed !== undefined && !(typeof t.honed?.spell === 'string' && spellKnown(t.honed.spell) && (t.honed.adds === undefined || ability(t.honed.adds)))) say('"honed" names a spell, and an ability if it "adds" one');
+      if (t.honed !== undefined && !(typeof t.honed?.school === 'string' && Number.isFinite(t.honed.far)) && !(typeof t.honed?.spell === 'string' && spellKnown(t.honed.spell) && (t.honed.adds === undefined || ability(t.honed.adds)))) say('"honed" names a spell, and an ability if it "adds" one');
       if (t.sees !== undefined && !Number.isFinite(t.sees?.dark)) say('"sees" needs how far in the "dark"');
-      if (t.steadies !== undefined && t.steadies !== true) say('"steadies" can only be true');
+      if (t.steadies !== undefined && t.steadies !== true && !(typeof t.steadies?.school === 'string' && (t.steadies.never === true || t.steadies.adds === 'spell' || ability(t.steadies.adds)))) say('"steadies" is true, or a school with what it "adds" or "never"');
       if (t.fells !== undefined && !(amount(t.fells?.temp) && Number.isFinite(t.fells.near))) say('"fells" needs "temp" and how "near"');
       if (t.another !== undefined && !Number.isFinite(t.another?.within)) say('"another" needs how far "within"');
       if (t.spreads !== undefined && !(typeof t.spreads?.mark === 'string' && Number.isFinite(t.spreads.feet))) say('"spreads" needs a mark and feet');
@@ -365,8 +370,8 @@ export function packProblems(pack     , spellKnown                           )  
       if (x?.needs !== undefined && !NEEDS.includes(x.needs)) say('"needs" is noHeavyArmour, able or bare');
     }
     for (const x of f.alters ?? []) {
-      for (const k of Object.keys(x ?? {})) if (!['name', 'card', 'pool', 'cost', 'beside', ...ALTERS].includes(k)) say(`"alters" has a "${k}" that means nothing here`);
-      if (typeof x?.card !== 'string' || typeof x?.pool !== 'string' || !Number.isInteger(x?.cost)) say('"alters" needs a card, a pool and a cost');
+      for (const k of Object.keys(x ?? {})) if (!['name', 'card', 'pool', 'cost', 'beside', 'schools', 'list', 'once', ...ALTERS].includes(k)) say(`"alters" has a "${k}" that means nothing here`);
+      if (typeof x?.card !== 'string' || (typeof x?.pool === 'string') !== Number.isInteger(x?.cost)) say('"alters" needs a card, and a pool and a cost or neither');
       if (ALTERS.filter(k => k in (x ?? {})).length !== 1) say('"alters" does one thing to a spell');
     }
     for (const x of f.reacts === undefined ? [] : [f.reacts].flat()) {

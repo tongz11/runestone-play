@@ -2,30 +2,30 @@
 // death saves, end-of-turn condition ticks, and advancing to the next living
 // (or dying) combatant in initiative order, wrapping the round and clearing
 // what only lives for one.
-import { lucky, rollD20 } from '../dice.js?v=mydz9lb8';
-import * as C from '../conditions.js?v=mydz9lb8';
-import { atTable } from '../reacts.js?v=mydz9lb8';
-import { foesAnswer } from './answers.js?v=mydz9lb8';
-import { comesDue } from './aside.js?v=mydz9lb8';
-import { rollSave } from '../saves.js?v=mydz9lb8';
-import { tickZones } from '../zones.js?v=mydz9lb8';
-import { TURNED, removeBoons } from '../spells.js?v=mydz9lb8';
-import { givesAny, onEverySave } from '../effects.js?v=mydz9lb8';
-import { effectsOnTurn, lapseFor, sourceTick } from './effects.js?v=mydz9lb8';
+import { lucky, rollD20 } from '../dice.js?v=mye0g5ha';
+import * as C from '../conditions.js?v=mye0g5ha';
+import { atTable } from '../reacts.js?v=mye0g5ha';
+import { foesAnswer } from './answers.js?v=mye0g5ha';
+import { comesDue } from './aside.js?v=mye0g5ha';
+import { rollSave } from '../saves.js?v=mye0g5ha';
+import { tickZones } from '../zones.js?v=mye0g5ha';
+import { TURNED, removeBoons } from '../spells.js?v=mye0g5ha';
+import { givesAny, onEverySave } from '../effects.js?v=mye0g5ha';
+import { effectsOnTurn, lapseFor, sourceTick } from './effects.js?v=mye0g5ha';
                                              
 import {
   active, byId, dodgers, expireMasteryRiders, freshTurn, heal, say, slowPenalty, stride, tellAgain,
-} from './shared.js?v=mydz9lb8';
-import { lookAbout, settleQuiet } from './hiding.js?v=mydz9lb8';
-import { ripen } from './marks.js?v=mydz9lb8';
-import { shakeOff } from './focus.js?v=mydz9lb8';
-import { takeOrders } from './orders.js?v=mydz9lb8';
-import { guardsBite, zonesOnTurn } from './zone-effects.js?v=mydz9lb8';
-import { setOff } from './triggers.js?v=mydz9lb8';
-import { holdBack } from './called.js?v=mydz9lb8';
-import { fulfilOmens, plantOmen } from './omens.js?v=mydz9lb8';
-import { updateHoldOnRoundEnd, updateReachOnTurnEnd, workOnRoundEnd } from './objectives.js?v=mydz9lb8';
-import { wavesOnRound } from './waves.js?v=mydz9lb8';
+} from './shared.js?v=mye0g5ha';
+import { lookAbout, settleQuiet } from './hiding.js?v=mye0g5ha';
+import { ripen } from './marks.js?v=mye0g5ha';
+import { shakeOff } from './focus.js?v=mye0g5ha';
+import { takeOrders } from './orders.js?v=mye0g5ha';
+import { guardsBite, zonesOnTurn } from './zone-effects.js?v=mye0g5ha';
+import { setOff } from './triggers.js?v=mye0g5ha';
+import { holdBack } from './called.js?v=mye0g5ha';
+import { fulfilOmens, plantOmen } from './omens.js?v=mye0g5ha';
+import { updateHoldOnRoundEnd, updateReachOnTurnEnd, workOnRoundEnd } from './objectives.js?v=mye0g5ha';
+import { wavesOnRound } from './waves.js?v=mye0g5ha';
                                                  
 
 /** §7.3: three successes stabilise, three failures kill. */

@@ -69,6 +69,7 @@ export const FOOTPRINT                               = {
                                                              
                                                       
                   
+                 
  
 
                            
@@ -205,7 +206,8 @@ export const FOOTPRINT                               = {
                  
 
                                                                                                                                                    
-                                                                                                                                                           
+                    
+                                                                                                                                                                                                         
 
                                                                                   
                                 
@@ -242,6 +244,9 @@ export const FOOTPRINT                               = {
  * (Bless is 1d4 per roll, not a fixed +2); `flat` is a constant (Shield of
  * Faith is +2 AC).
  */
+/** What a pool of theirs has just taken of a harm, until it is said (`Trait.ward`). */
+                                                                   
+
                        
                 
                  
@@ -269,6 +274,10 @@ export const FOOTPRINT                               = {
                                                                                              
               
                      
+                                                                                              
+               
+                                                                                    
+                
                                    
                                                     
                                                             

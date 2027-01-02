@@ -3,26 +3,28 @@
 // turn it catches, and redrawing an aura around its anchor every intent. The
 // zone data structure itself (Zone, triggersFromText, tickZones, ...) lives in
 // zones.ts; this module is the Encounter-coupled half that acts on it.
-import { areaCells, resolveSaveEffect } from '../saves.js?v=mydz9lb8';
+import { areaCells, resolveSaveEffect } from '../saves.js?v=mye0g5ha';
                                               
-import { ABILITY_KEY, areaOf, damageOf, isSelfCentred, saveEffectFor } from '../spells.js?v=mydz9lb8';
-import { kinOf, marksOf, plainDice } from '../alters.js?v=mydz9lb8';
-import { ruleOf } from '../effects.js?v=mydz9lb8';
-import { numbersFor } from '../magic.js?v=mydz9lb8';
+import { ABILITY_KEY, areaOf, damageOf, isSelfCentred, saveEffectFor } from '../spells.js?v=mye0g5ha';
+import { kinOf, marksOf, plainDice } from '../alters.js?v=mye0g5ha';
+import { ruleOf } from '../effects.js?v=mye0g5ha';
+import { numbersFor } from '../magic.js?v=mye0g5ha';
                                               
                                           
-import { bestType } from '../effects.js?v=mydz9lb8';
-import { spellData } from '../spells.js?v=mydz9lb8';
-import { answerHurt } from './strike-back.js?v=mydz9lb8';
-import { follow, showSelf } from './effects.js?v=mydz9lb8';
-import { pickType, thingOf } from './lasting.js?v=mydz9lb8';
+import { bestType } from '../effects.js?v=mye0g5ha';
+import { spellData } from '../spells.js?v=mye0g5ha';
+import { spellHere } from '../content.js?v=mye0g5ha';
+import { answerHurt } from './strike-back.js?v=mye0g5ha';
+import { harmDone, saveFailed } from './triggers.js?v=mye0g5ha';
+import { follow, showSelf } from './effects.js?v=mye0g5ha';
+import { pickType, thingOf } from './lasting.js?v=mye0g5ha';
 import {
   movementEffectsFromText, newZoneId, NO_TRIGGER, obscuresFromText, roundsForDuration, triggersAnything, triggersFromText,
-} from '../zones.js?v=mydz9lb8';
+} from '../zones.js?v=mye0g5ha';
                                         
-import { occupiedCells, sightCell } from '../grid.js?v=mydz9lb8';
+import { occupiedCells, sightCell } from '../grid.js?v=mye0g5ha';
                                                     
-import { byId, checkConcentration, legendaryRescue, markDown, say } from './shared.js?v=mydz9lb8';
+import { byId, checkConcentration, legendaryRescue, markDown, say } from './shared.js?v=mye0g5ha';
                                                  
 
 /**
@@ -206,13 +208,15 @@ function triggerZone(e           , z      , victim           , why        )     
   z.lastSaved[victim.id] = turnStamp(e);
 
   const caster = e.combatants.find(x => x.id === z.casterId) ?? victim;
-  const by = caster === victim ? undefined : caster;
+  const by = caster === victim ? undefined : caster, harmed = (z.effect.damage ?? []).map(d => d.type);
+  const s = spellHere(z.spell) ? spellData(z.spell) : null, made = { by: z.casterId, name: z.spell, art: !s || Boolean(s.art), level: s?.level ?? 0, school: s?.school, lists: s?.classes ?? [] };
   for (const r of resolveSaveEffect(e.rng, z.effect, [victim])) {
     if (z.effect.sure) {
       say(e, caster, 'damage', `  ${z.spell} ${why}: ${victim.name} takes ${r.applied}. ${victim.name}: ${victim.hp}/${victim.maxHp}.`, { detail: { target: victim.id, damage: r.applied, zone: z.id } });
       if (r.applied > 0) checkConcentration(e, victim, r.applied);
       if (victim.hp <= 0) markDown(e, victim, by);
-      if (z.wall) answerHurt(e, victim, by, r.applied);
+      if (z.wall) answerHurt(e, victim, by, r.applied, { types: harmed });
+      else if (by) harmDone(e, by, victim, r.applied, { types: harmed, by: made });
       continue;
     }
     const saved = legendaryRescue(e, victim, r) || r.save.success;
@@ -228,10 +232,12 @@ function triggerZone(e           , z      , victim           , why        )     
     if (r.applied > 0) checkConcentration(e, victim, r.applied);
     if (victim.hp <= 0) markDown(e, victim, by);
     if (by && r.applied > 0) showSelf(e, by);
-    if (z.wall) answerHurt(e, victim, by, r.applied);
+    if (z.wall) answerHurt(e, victim, by, r.applied, { types: harmed });
+    else if (by && !z.thing) harmDone(e, by, victim, r.applied, { types: harmed, by: made });
+    if (!saved) saveFailed(e, victim, by, z.spell);
     if (z.thing) {
       if (!saved && ruleOf(z.spell)?.follows === 'fail') follow(e, caster, victim, spellData(z.spell), z.castAt );
-      answerHurt(e, victim, caster, r.applied);
+      answerHurt(e, victim, caster, r.applied, { types: harmed });
     }
     if (z.left !== undefined && (z.left -= r.applied) <= 0) {
       e.zones.splice(e.zones.indexOf(z), 1);

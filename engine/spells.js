@@ -5,16 +5,16 @@
 // The rest keep their text and are surfaced as unimplemented (D9) rather than
 // silently doing nothing.
                                     
-import { parseDice } from './dice.js?v=mydz9lb8';
-import { spell as lookupSpell, content, spellHere } from './content.js?v=mydz9lb8';
-import { bestType, damageLessOf, diceFor, effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, typeOf } from './effects.js?v=mydz9lb8';
+import { parseDice } from './dice.js?v=mye0g5ha';
+import { spell as lookupSpell, content, spellHere } from './content.js?v=mye0g5ha';
+import { bestType, damageLessOf, diceFor, effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, typeOf } from './effects.js?v=mye0g5ha';
                                                                                                                  
                                                    
-import { charmOf, charmReady, insteadOf, numbersFor } from './magic.js?v=mydz9lb8';
-import { holds } from './traits.js?v=mydz9lb8';
-import { obscuresFromText } from './zones.js?v=mydz9lb8';
-import { lentTo, notYet } from './again.js?v=mydz9lb8';
-import { kinOf, marksOf, slotTrades } from './alters.js?v=mydz9lb8';
+import { charmOf, charmReady, insteadOf, numbersFor } from './magic.js?v=mye0g5ha';
+import { holds } from './traits.js?v=mye0g5ha';
+import { obscuresFromText } from './zones.js?v=mye0g5ha';
+import { lentTo, notYet } from './again.js?v=mye0g5ha';
+import { kinOf, marksOf, slotTrades } from './alters.js?v=mye0g5ha';
                                            
 
                             
@@ -101,6 +101,18 @@ import { kinOf, marksOf, slotTrades } from './alters.js?v=mydz9lb8';
                
                                                                
                     
+                                                                                            
+                 
+                                                   
+              
+                                               
+                
+                                                                                   
+                    
+                                                                                                                       
+               
+                                                                                
+                    
                                                                                              
                 
 
@@ -165,13 +177,17 @@ export const spellData = (name        )            => lookupSpell(name)         
 
 /** Why they cannot say it: inside magical silence. */
 export const mute = (c           , s           )          =>
-  Boolean(s.components?.verbal && !s.art && !charmOf(c, s.name)?.only && givesAny(c, 'silenced'));
+  Boolean(s.components?.verbal && !s.art && !charmOf(c, s.name)?.only && givesAny(c, 'silenced') && !hushed(c, s));
+
+/** How their features let them cast it: without a word, and perhaps without a gesture (`Trait.hushes`). */
+export const hushed = (c           , s           )                               =>
+  c.traits?.find(t => t.hushes && t.hushes.schools.includes(s.school) && (!t.hushes.list || s.classes.includes(t.hushes.list)) && holds(c, t))?.hushes;
 
 /** Why they are in no state to cast it (Rage), or null. What a class or an item does that is no spell is not barred. */
 export function tooWild(c           , s           )                {
   const by = s.art ? undefined : c.boons?.find(b => b.gives?.noCasting);
   // What they carry is part of the form, and does nothing until they are themselves again.
-  if (c.shape && !s.art) return `no spells as a ${c.shape.name}`;
+  if (c.shape && !s.art && !c.traits?.some(t => t.castsAs?.includes(s.name) && holds(c, t))) return `no spells as a ${c.shape.name}`;
   if (c.shape && c.charms?.[s.name] && !c.charms[s.name].feature) return `not as a ${c.shape.name}`;
   return by ? `no spells during ${by.spell}` : null;
 }
@@ -187,6 +203,7 @@ export function rangeFor(s           , c           )                {
 export function honedFor(s           , c           )                                                  {
   const out = { adds: 0, push: 0, farther: 0 };
   if (s.art || s.of || !c.traits || charmOf(c, s.name)?.only) return out;
+  for (const t of c.traits) if (t.honed?.school === s.school && (s.range ?? 0) >= 10 && holds(c, t)) out.farther += t.honed.far ?? 0;
   for (const t of c.traits) if (t.honed?.spell === s.name && holds(c, t)) {
     if (t.honed.adds) out.adds += Math.max(0, c.mods[t.honed.adds]);
     out.push = Math.max(out.push, t.honed.push ?? 0);
@@ -234,6 +251,7 @@ export const tooFast = (c           , s           , turn        )               
 export function costFor(c           , s           , turn        )                               {
   const cost = spellCost(s), charm = charmOf(c, s.name);
   if (givenTo(c, s)) return 'action';
+  if (charm?.quick && charmReady(c, s.name)) return charm.quick;
   // Fleet Step: right after another Bonus Action it takes none.
   if (turn?.fleet && c.traits?.some(t => t.chains === s.name)) return 'free';
   return cost === 'action' && c.features?.fast && charm?.only && !charm.feature && !turn?.bonusUsed ? 'bonus' : cost;
@@ -351,10 +369,12 @@ export function damageFor(s           , castAt        , casterLevel        )    
 
 /** The same for one caster: with what their class adds to one damage roll (D128), or to its own powers' dice. */
 export function damageOf(s           , castAt        , c           )               {
-  const charm = charmOf(c, s.name), lent = charm?.lent, times = charm?.times ?? 1, more = addedBy(s, c) + honedFor(s, c).adds + (s.addsMod ? castingMod(c, s.name) : 0);
+  const charm = charmOf(c, s.name), lent = charm?.lent, times = charm?.times ?? 1, more = addedBy(s, c) + honedFor(s, c).adds + (s.altered?.adds ?? 0) + (s.boost ?? 0) + (s.addsMod ? castingMod(c, s.name) : 0);
   const dice = damageFor(s, lent && s.level ? lent.castAt : castAt, c.level ?? 1).map(d => (lent?.type ? { ...d, type: lent.type } : s.brought && charm?.die ? { ...d, die: charm.die } : d));
+  const floor = s.art ? [] : (c.traits ?? []).filter(t => t.least && holds(c, t)).map(t => t.least );
+  const leastOf = (type            )                     => { const it = floor.find(x => x.type === type); return it ? { least: it.die } : {}; };
   const again = s.altered?.rerolls, bursts = ruleOf(s.name)?.bursts ? castingMod(c, s.name) : 0;
-  return times === 1 && !more && !again && !bursts ? dice : dice.map((d, i) => ({ ...d, count: d.count * times, bonus: d.bonus + (i ? 0 : more), ...(again ? { rerolls: again } : {}), ...(bursts > 0 ? { bursts } : {}) }));
+  return times === 1 && !more && !again && !bursts && !floor.length ? dice : dice.map((d, i) => ({ ...d, ...leastOf(d.type), count: d.count * times, bonus: d.bonus + (i ? 0 : more), ...(again ? { rerolls: again } : {}), ...(bursts > 0 ? { bursts } : {}) }));
 }
 
 /** The dice of a spell whose type is picked as it is cast, for this target: the type that gets most out of them, their own (Elemental Affinity) before one no better. */
@@ -363,7 +383,8 @@ export function typedFor(s           , c           , dice              , t      
   if (!types) return dice;
   const kin = s.of || charmOf(c, s.name)?.only ? null : kinOf(c, types), best = bestType(types, t);
   const own = kin && types.includes(kin.type) && bestType([kin.type, best], t) === kin.type;
-  return dice.map((d, i) => ({ ...d, type: own ? kin.type : best, bonus: d.bonus + (own && first && !i ? kin.plus : 0) }));
+  const type = own ? kin.type : best, least = s.art ? 0 : Math.max(0, ...(c.traits ?? []).map(x => (x.least?.type === type && holds(c, x) ? x.least.die : 0)));
+  return dice.map((d, i) => ({ ...d, type, ...(least ? { least } : {}), bonus: d.bonus + (own && first && !i ? kin.plus : 0) }));
 }
 
 function addedBy(s           , c           )         {
@@ -869,7 +890,7 @@ export function castable(c           , turn        )                  {
     const charm = charmOf(c, s.name), byItem = charmReady(c, s.name), given = givenTo(c, s);
     const slot = given || c.spellUses || byItem || charm?.only || movesOn(c, s.name) ? null : lowestSlotFor(c, s.level);
     const moving = movesOn(c, s.name);
-    const unavailable = moving ? undefined : mute(c, s) ? 'no sound here (Silence)' : tooWild(c, s) ?? stateProblem(c, s.name) ?? rechargeProblem(c, s) ?? notYet(s, turn) ?? tooFast(c, s, turn) ?? (given || keepsUp(c, s.name) ? undefined : c.spellUses
+    const unavailable = moving ? undefined : mute(c, s) ? 'no sound here (Silence)' : tooWild(c, s) ?? stateProblem(c, s.name) ?? rechargeProblem(c, s) ?? notYet(s, turn, c) ?? tooFast(c, s, turn) ?? (given || keepsUp(c, s.name) ? undefined : c.spellUses
       ? (rationed && c.spellUses [name] <= 0 ? 'no casts left today' : undefined)
       : byItem ? undefined
         : charm?.only ? charm.feature ? 'used up until a rest' : `${charm.item} is ${charm.usedUp ? 'used up' : 'spent until you are home again'}`

@@ -9,8 +9,8 @@
                                                         
 import {
   ABILITY_KEY, areaOf, boonFor, damageOf, dealsItsOwnDamage, healingFor, isHealing,
-} from './spells.js?v=mydz9lb8';
-import { effectOf, ruleOf } from './effects.js?v=mydz9lb8';
+} from './spells.js?v=mye0g5ha';
+import { effectOf, ruleOf } from './effects.js?v=mye0g5ha';
                                              
 
                                     

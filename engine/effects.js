@@ -5,10 +5,10 @@
 // where that rule already lives, so a preview, the AI and the real roll read one answer.
 // Pure: no dice are rolled here but by `rollSigned`, and nothing here needs a fight.
                                                       
-import { holds } from './traits.js?v=mydz9lb8';
-import { content } from './content.js?v=mydz9lb8';
-import { meets, standing, under } from './traits.js?v=mydz9lb8';
-import { aurasOn, inHalo } from './auras.js?v=mydz9lb8';
+import { holds } from './traits.js?v=mye0g5ha';
+import { content } from './content.js?v=mye0g5ha';
+import { meets, standing, under } from './traits.js?v=mye0g5ha';
+import { aurasOn, inHalo } from './auras.js?v=mye0g5ha';
                                         
                                     
                                                                                                                

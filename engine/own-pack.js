@@ -7,18 +7,19 @@
 // plain, small and bounded, and the engine can read it like a pack of ours.
 //
 // docs/PACK-FILE.md is the same list for whoever writes a file.
-import { characterOptions, content, packsHere, shelve, unshelve } from './content.js?v=mydz9lb8';
-import { deriveCharacter,                   } from './character.js?v=mydz9lb8';
-import { combatantFromCharacter } from './combatant.js?v=mydz9lb8';
-import { FLAGS } from './features.js?v=mydz9lb8';
-import { FEAT_KINDS } from './feats.js?v=mydz9lb8';
-import { MOMENTS, REACHES } from './magic.js?v=mydz9lb8';
-import { ORDERS } from './effects.js?v=mydz9lb8';
-import { packSpell, powerProblems, powerSpell,                                } from './pack-powers.js?v=mydz9lb8';
-import { packProblems,                             } from './packs.js?v=mydz9lb8';
-import { STYLES } from './picks.js?v=mydz9lb8';
-import { LEANS, ROLLS, WHEN, WHOSE } from './reacts.js?v=mydz9lb8';
-import { hasResolvableEffect, playable, spellData } from './spells.js?v=mydz9lb8';
+import { characterOptions, content, packsHere, shelve, unshelve } from './content.js?v=mye0g5ha';
+import { deriveCharacter,                   } from './character.js?v=mye0g5ha';
+import { combatantFromCharacter } from './combatant.js?v=mye0g5ha';
+import { FLAGS } from './features.js?v=mye0g5ha';
+import { FEAT_KINDS } from './feats.js?v=mye0g5ha';
+import { MOMENTS, REACHES } from './magic.js?v=mye0g5ha';
+import { ORDERS } from './effects.js?v=mye0g5ha';
+import { packSpell, powerProblems, powerSpell,                                } from './pack-powers.js?v=mye0g5ha';
+import { packProblems,                             } from './packs.js?v=mye0g5ha';
+import { STYLES } from './picks.js?v=mye0g5ha';
+import { sumOfDice } from './campaign-content.js?v=mye0g5ha';
+import { LEANS, ROLLS, WHEN, WHOSE } from './reacts.js?v=mye0g5ha';
+import { hasResolvableEffect, playable, spellData } from './spells.js?v=mye0g5ha';
 
 /** The longest file that is read, in letters. */
 export const LONGEST = 600_000;
@@ -90,6 +91,8 @@ let theirs = new Map             ();
 const theirFx = new Map             ();
 /** The features of it that answer something with a Reaction. */
 let theirReacts = new Set         ();
+/** And the pools something is spent from. */
+let theirPools = new Set         ();
 const known = (n         )      => (typeof n === 'string' ? theirs.get(n.toLowerCase()) ?? content().bySpellName.get(n.toLowerCase()) : undefined);
 const spellName        = (v, at, out) => {
   if (typeof v !== 'string') out.wrong.push(`"${at}" has to name a spell or a power`);
@@ -119,6 +122,8 @@ const holding = oneOf(['noHeavyArmour', 'able', 'bare']);
 
 /** How many, by class level: { "3": 2, "10": 3 }. */
 const levels = (most        )        => needs(`a count, ${most} at most, for each level it changes at`, v => plain(v) && Object.keys(v).length > 0 && Object.entries(v).every(([l, n]) => Number(l) >= 1 && Number(l) <= 20 && Number.isInteger(n) && (n          ) >= 0 && (n          ) <= most));
+/** Dice with what depends on who has them: "1d10+wis", "pbd4", or a table of those by level. 20 dice and +99 at most. */
+const sum        = needs('dice like "1d10+wis", "pbd4" or "level+cha", or a table of them by level', v => sumOfDice(v) && [v].flatMap(x => (plain(x) ? Object.values(x) : [x])).every(x => String(x).split('+').every(p => { const m = /^(\d+)d(\d+)$/.exec(p) ?? /^()pbd(\d+)$/.exec(p); return m ? +(m[1] || 1) >= 1 && +(m[1] || 1) <= 20 && +m[2] >= 2 && +m[2] <= 20 : !/^\d/.test(p) || +p <= 99; })));
 /** A power of this file that can be carried out without anybody aiming it. */
 const powerToSetOff        = (v, at, out) => {
   spellName(v, at, out);
@@ -149,7 +154,7 @@ const BLOCKS                        = {
   spells: many((v, at, out) => {
     shape({
       spell: spellName, uses: amount(0, 20), back: amount(0, 20), pool: name, cost: amount(1, 20), self: yes, plus: amount(0, 50), times: amount(1, 10), die: aDie, least: amount(0, 20), flat: amount(0, 20),
-      dc: whole(5, 30), toHit: whole(-5, 20), by: ability, most: yes, opens: yes, seldom: yes, quiet: yes, while: many(name), instead: shape({ pool: name, cost: count }, ['pool', 'cost']),
+      dc: whole(5, 30), toHit: whole(-5, 20), by: ability, most: yes, opens: yes, seldom: yes, loose: yes, firm: yes, halves: yes, quick: oneOf(['bonus', 'free']), quiet: yes, while: many(name), instead: shape({ pool: name, cost: count }, ['pool', 'cost']),
     }, ['spell'])(v, at, out);
     // Something free that is done at will would never let a turn end. Only a cantrip may be.
     const s = known(v?.spell);
@@ -161,13 +166,15 @@ const BLOCKS                        = {
   }, 10),
   when: many(both(shape({
     bears: name, sneak: yes,
-    of: (v, at, out) => { if (!theirReacts.has(v)) spellName(v, at, out); }, school: oneOf(SCHOOLS), swing: yes, inspires: yes,
-    slot: needs('true or "lower"', v => v === true || v === 'lower'), regain: shape({ pool: name, count }, ['pool', 'count']), while: many(name), bloody: yes, arm, power: powerToSetOff, every: yes,
-    kin: damage, chance: whole(2, 100), on: oneOf(MOMENTS), to: oneOf(REACHES), melee: needs('true or false', v => typeof v === 'boolean'), moved: feet, above: yes, hampered: yes, uses: whole(1, 20), within: feet, dice, type: damage,
-    condition: oneOf(CONDITIONS), push: whole(5, 60), slow: whole(5, 60), sap: yes, edge: yes, heal: (x, a, o) => { if (x !== 'twiceLevel') dice(x, a, o); }, ac: whole(1, 10), step: whole(5, 60), slip: yes,
+    of: (v, at, out) => { if (!theirReacts.has(v) && !theirPools.has(v)) spellName(v, at, out); }, school: oneOf(SCHOOLS), swing: yes, inspires: yes,
+    slot: needs('true or "lower"', v => v === true || v === 'lower'), regain: shape({ pool: name, count: whole(0, 20) }, ['pool', 'count']), while: many(name), bloody: yes, arm, power: powerToSetOff, every: yes,
+    via: oneOf(['spell', 'hit', 'either']), leveled: yes, list: (v, at, out) => oneOf(classes())(v, at, out), mine: yes, bound: oneOf(CONDITIONS), wounded: yes, frail: yes, drains: yes, never: many((v, at, out) => oneOf(CREATURES)(v, at, out)), asks: yes, pool: name, hitDice: whole(1, 5),
+    perSlot: shape({ heal: whole(1, 10), temp: whole(1, 10), step: whole(5, 30), back: whole(1, 5) }), temp: sum, share: needs('a part, from 0.1 to 1', v => typeof v === 'number' && v >= 0.1 && v <= 1), burns: shape({ die, type: damage }, ['die', 'type']), wraps: yes, mark: name, clears: yes,
+    kin: damage, chance: whole(2, 100), on: oneOf(MOMENTS), to: oneOf(REACHES), melee: needs('true or false', v => typeof v === 'boolean'), moved: feet, above: yes, hampered: yes, uses: whole(1, 20), within: feet, dice: sum, type: damage,
+    condition: oneOf(CONDITIONS), push: whole(5, 60), slow: whole(5, 60), sap: yes, edge: yes, heal: sum, ac: whole(1, 10), step: whole(5, 60), slip: yes,
   }, ['on', 'to']), (v, at, out) => {
     // An attack for every hit would never end, and a slot for every spell never run out.
-    if (plain(v) && v.every) for (const k of ['swing', 'slot', 'regain']) if (k in v) out.odd.push(`"every" with "${k}"`);
+    if (plain(v) && v.every) for (const k of ['swing', 'slot', ...(v.perSlot ? [] : ['regain'])]) if (k in v) out.odd.push(`"every" with "${k}"`);
   }), 10),
   pools: many(shape({ name, uses: amount(0, 100), back: amount(0, 100) }, ['name', 'uses']), 5),
   trait: shape({
@@ -177,7 +184,11 @@ const BLOCKS                        = {
     pierces: many(damage), halts: yes,
     another: shape({ within: feet }, ['within']), guards: yes, getsUp: shape({ ability, dc: whole(5, 30), step: whole(1, 20), perLevel: whole(1, 5) }, ['ability', 'dc', 'step', 'perLevel']),
     softens: shape({ perLevel: whole(1, 10) }, ['perLevel']), shakes: many(oneOf(CONDITIONS)), kindles: shape({ type: damage, ability }, ['type', 'ability']),
-    honed: shape({ spell: spellName, adds: ability, push: whole(5, 60), farther: whole(5, 60) }, ['spell']), sees: shape({ dark: feet }, ['dark']), steadies: yes,
+    honed: shape({ spell: spellName, adds: ability, push: whole(5, 60), farther: whole(5, 60), school: oneOf(SCHOOLS), far: whole(5, 120) }), sees: shape({ dark: feet }, ['dark']),
+    steadies: (v, at, out) => { if (v !== true) shape({ school: oneOf(SCHOOLS), adds: oneOf([...ABILITIES, 'spell']), never: yes }, ['school'])(v, at, out); },
+    hushes: shape({ schools: many(oneOf(SCHOOLS)), list: (v, at, out) => oneOf(classes())(v, at, out), still: yes }, ['schools']), least: shape({ type: damage, die: whole(2, 4) }, ['type', 'die']),
+    boosts: shape({ list: (v, at, out) => oneOf(classes())(v, at, out), die }, ['list', 'die']), fullest: yes, mendsOnes: yes, turns: shape({ types: many(damage), with: oneOf(['unarmed', 'shape', 'weapon']) }, ['types', 'with']),
+    ward: name, castsAs: many(spellName), hearty: whole(2, 6), cooks: die,
     fells: shape({ temp: amount(1, 50), near: feet }, ['temp', 'near']), pounces: yes,
   }),
   choices: many((v, at, out) => {
@@ -185,8 +196,8 @@ const BLOCKS                        = {
     if (plain(v) && !v.dice) for (const k of ['push', 'stride', 'slow']) if (k in v) out.wrong.push(`"${k}" in a choice goes with "dice"; without them write it inside "lands"`);
     if (plain(v) && v.pool && !v.lands) out.wrong.push('a choice paid from a "pool" needs "lands": what a hit does');
     shape({
-    name, card, ability, first: yes, gives, with: name, dice: shape({ count, die }, ['count', 'die']), push: whole(5, 60), stride: yes, slow: whole(5, 60), once: yes, pool: name, cost: count, sneak: whole(1, 6),
-    lands: shape({ dice: shape({ count: amount(1, 10), die: aDie, plus: amount(0, 20), type: damage }, ['count', 'die', 'type']), save: ability, dc: ability, push: whole(5, 60), condition: oneOf(CONDITIONS), gives, until: oneOf(['theirStart', 'yourStart']), onSave: shape({ gives, opening: yes }, ['gives']) }),
+    name, card, by: name, shares: name, unarmed: yes, ability, first: yes, gives, with: name, dice: shape({ count, die }, ['count', 'die']), push: whole(5, 60), stride: yes, slow: whole(5, 60), once: yes, pool: name, cost: count, sneak: whole(1, 6),
+    lands: shape({ dice: shape({ count: amount(1, 10), die: aDie, plus: amount(0, 20), type: damage }, ['count', 'die', 'type']), save: ability, dc: ability, push: whole(-60, 60), condition: oneOf(CONDITIONS), gives, until: oneOf(['theirStart', 'yourStart']), onSave: shape({ gives, opening: yes }, ['gives']) }),
     }, ['card'])(v, at, out);
   }, 10),
   strikes: many(shape({ name, card, count: amount(1, 5), pool: name, cost: count, needs: holding }, ['name', 'card', 'count']), 5),
@@ -198,7 +209,8 @@ const BLOCKS                        = {
   alters: many(shape({
     name, card, pool: name, cost: count, beside: yes, spares: amount(1, 10), farther: shape({ times: whole(2, 5), touch: feet }, ['times', 'touch']), rerolls: amount(1, 10), lasts: whole(2, 10),
     hinders: yes, quick: yes, seeks: yes, silent: yes, types: many(damage), raises: whole(1, 3),
-  }, ['card', 'pool', 'cost']), 10),
+    schools: many(oneOf(SCHOOLS)), list: (v, at, out) => oneOf(classes())(v, at, out), once: yes, lifts: whole(1, 3), into: many(damage), adds: amount(1, 20), hitDice: whole(1, 5),
+  }, ['card']), 10),
   asks: shape({ styles: amount(1, 5), expertise: amount(1, 8), skills: amount(1, 8), from: many(oneOf(SKILLS)) }),
   always: many((v, at, out) => { spellName(v, at, out); if (known(v)?.brought && known(v).art) out.wrong.push(`${short(v)} is a power: name it under "spells"`);
     else if (known(v)?.name === v && !known(v).brought && !castable(v          )) out.odd.push(`casting ${v}`); }),
@@ -245,6 +257,7 @@ const CREATURE                        = {
 };
 const WHOLE = ['name', 'look', 'kind', 'size', 'ac', 'hp', 'speed', 'scores', 'blows'], creature = shape(CREATURE, WHOLE);
 BLOCKS.companion = creature;
+BLOCKS.replaces = many(name);
 const lasting = oneOf(['theirStart', 'theirEnd', 'yourStart', 'yourEnd']), forGood = byWord(['conditions', 'curses', 'spells', 'exhaustion'], () => {});
 const effect = shape({
   calls: creature, words: (v, at, out) => {
@@ -264,7 +277,7 @@ const POWER                        = {
   name, card, cost: oneOf(['action', 'bonus', 'free']), range: whole(5, 300), area: shape({ shape: oneOf(['sphere', 'cone', 'line', 'cube', 'emanation']), size: whole(5, 120) }, ['shape', 'size']),
   save: ability, attack: yes, half: yes, damage: dice, type: damage, heals: dice, push: shape({ feet: whole(-60, 60), from: oneOf(['you', 'middle']) }, ['feet']),
   inflicts: shape({ name: oneOf(CONDITIONS), rounds: whole(1, 10) }, ['name', 'rounds']), targets: (v, at, out) => { if (v !== 'mod') whole(1, 10)(v, at, out); }, only: oneOf(CREATURES),
-  acts: many(oneOf(['dash', 'disengage', 'dodge'])), jumps: whole(2, 5), swaps: yes, draws: many(powerToSetOff, 20), swings: whole(1, 3), once: yes, lasts: oneOf(['1 minute', '10 minutes', '1 hour']), effect,
+  acts: many(oneOf(['dash', 'disengage', 'dodge'])), jumps: whole(2, 5), swaps: yes, draws: many(powerToSetOff, 20), swings: whole(1, 3), once: yes, strikeOf: name, medic: yes, feeds: shape({ pool: name, perLevel: whole(1, 5) }, ['pool', 'perLevel']), lasts: oneOf(['1 minute', '10 minutes', '1 hour']), effect,
 };
 const SPELL                        = {
   level: whole(0, 9), school: oneOf(SCHOOLS), classes: (v, at, out) => { if (!Array.isArray(v) || v.length) many((x, a, o) => oneOf(classes())(x, a, o), 12)(v, at, out); }, concentration: yes, adds: yes,
@@ -322,6 +335,7 @@ export function readOwnPack(source         )          {
   // Besides spells and powers, a reaction or a choice made with an attack can be followed: theirs, or one of ours.
   const ours = packsHere().filter(p => !p.own).flatMap(p => p.features), sent = [...(file.features ?? []), ...(Array.isArray(file.feats) ? file.feats : [])];
   theirReacts = new Set([...sent, ...ours].flatMap((f     ) => (!plain(f) ? [] : [...(f.reacts ? [f.name] : []), ...(Array.isArray(f.choices) ? f.choices.map((x     ) => x?.name ?? f.name) : [])])));
+  theirPools = new Set([...sent, ...ours].flatMap((f     ) => (!plain(f) ? [] : [f.pools, f.spells].flatMap(l => (Array.isArray(l) ? l.map((x     ) => x?.pool ?? x?.name) : [])))));
   theirFx.clear();
   const powers              = [], spells              = [];
   const lists = (['powers', 'spells']         ).filter(k => file[k] !== undefined && !(Array.isArray(file[k]) && file[k].length <= MOST_POWERS));

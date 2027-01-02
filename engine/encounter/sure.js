@@ -7,14 +7,14 @@
 //   - whoever has just been Stunned (or held, or blinded...) is braced, and
 //     cannot be put back in the same state before the end of their next turn;
 //   - some creatures are immune.
-import { applyDamage } from '../attack.js?v=mydz9lb8';
-import * as C from '../conditions.js?v=mydz9lb8';
-import { rollDamage } from '../dice.js?v=mydz9lb8';
+import { applyDamage } from '../attack.js?v=mye0g5ha';
+import * as C from '../conditions.js?v=mye0g5ha';
+import { rollDamage } from '../dice.js?v=mye0g5ha';
                                                                         
                                                  
-import { checkConcentration, markDown, say } from './shared.js?v=mydz9lb8';
-import { tooBig } from './shove.js?v=mydz9lb8';
-import { answerHurt } from './strike-back.js?v=mydz9lb8';
+import { checkConcentration, markDown, say } from './shared.js?v=mye0g5ha';
+import { tooBig } from './shove.js?v=mye0g5ha';
+import { answerHurt } from './strike-back.js?v=mye0g5ha';
 
 /** What a condition would do to somebody just now. */
 export function takes(t           , name               )                                      {
@@ -60,5 +60,5 @@ export function hurt(e           , c           , t           , item        , dam
   say(e, c, 'damage', `  ${item}: ${t.name} takes ${applied} ${damage[0].type}. ${t.name}: ${t.hp}/${t.maxHp}.`, { detail: { target: t.id, damage: applied } });
   if (applied > 0) checkConcentration(e, t, applied, c);
   if (t.hp <= 0) markDown(e, t, c);
-  answerHurt(e, t, c, taken);
+  answerHurt(e, t, c, taken, { types: damage.map(d => d.type) });
 }
