@@ -12,20 +12,20 @@
 //
 // A pack may also say which classes the campaign can hire, and what is not in
 // the rules data about each (classes.ts).
-import { FLAGS,               } from './features.js?v=mye0g5ha';
-import { diceFor, triggerProblems } from './campaign-content.js?v=mye0g5ha';
-import { givesProblems,            } from './effects.js?v=mye0g5ha';
-import {                                                     } from './magic.js?v=mye0g5ha';
+import { FLAGS,               } from './features.js?v=mye1qhee';
+import { diceFor, triggerProblems } from './campaign-content.js?v=mye1qhee';
+import { givesProblems,            } from './effects.js?v=mye1qhee';
+import {                                                     } from './magic.js?v=mye1qhee';
                                                                          
-import { baseClass } from './content.js?v=mye0g5ha';
-import { reactProblems,                         } from './reacts.js?v=mye0g5ha';
+import { baseClass } from './content.js?v=mye1qhee';
+import { reactProblems,                         } from './reacts.js?v=mye1qhee';
                                           
-import { ALTERS,            } from './alters.js?v=mye0g5ha';
+import { ALTERS,            } from './alters.js?v=mye1qhee';
                                                    
                                                       
                                                              
                                             
-import { FEAT_KEYS, featProblems } from './feats.js?v=mye0g5ha';
+import { FEAT_KEYS, featProblems, withRaised } from './feats.js?v=mye1qhee';
                                                          
 
 /**
@@ -35,8 +35,8 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=mye0g5ha';
  * several added up, ability modifiers as they are: ["dex", "level"].
  */
                                                                                                                                          
-                                                                                                                   
-                                                                                                                                                                   
+                                                                                                                                                     
+                                                                                                                                                                                                           
 
                                                                                        
 
@@ -154,6 +154,14 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=mye0g5ha';
                                                                                                          
   
 
+/** Where somebody comes from: what it raises, what they learned there, and the Origin feat it teaches. */
+                                                                                                                  
+
+/** As the character options keep it. What it owned is sold already: nobody here starts with a calligrapher's tools. */
+export const backgroundRow = (pack      , b                ) => ({
+  key: `${pack.key}:${b.name}`, name: b.name, abilityOptions: b.raises, skills: b.skills, feat: b.feat, toolProficiency: null, equipment: [{ label: 'A', items: [], gold: 50 }], ...(b.card ? { card: b.card } : {}),
+});
+
                        
             
               
@@ -163,6 +171,7 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=mye0g5ha';
                         
                           
                      
+                                 
                                                                          
                        
                                                                                             
@@ -172,17 +181,17 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=mye0g5ha';
  
 
 const AMOUNTS = ['uses', 'plus', 'back', 'times', 'cost', 'die', 'least', 'flat']         ;
-const SHEET = ['ac', 'bareAc', 'bareBase', 'faster', 'saves', 'speed', 'resist', 'unarmed', 'unarmedAs', 'hp', 'bond', 'bondSwings'];
-const TRAIT = ['hushes', 'least', 'boosts', 'fullest', 'mendsOnes', 'turns', 'ward', 'castsAs', 'hearty', 'cooks', 'returns', 'defers', 'ricochets', 'torments', 'rethrows', 'pierces', 'halts', 'gives', 'while', 'needs', 'firstHit', 'getsUp', 'pounces', 'another', 'guards', 'spreads', 'reads', 'primes', 'softens', 'shakes', 'chains', 'kindles', 'alters', 'aura', 'honed', 'sees', 'steadies', 'fells'];
-const CHOICE = ['name', 'card', 'shares', 'unarmed', 'ability', 'first', 'gives', 'with', 'dice', 'push', 'stride', 'slow', 'by', 'martial', 'lands', 'once', 'pool', 'cost', 'sneak'];
-const LANDS = ['dice', 'save', 'dc', 'push', 'condition', 'gives', 'until', 'onSave'];
+const SHEET = ['ac', 'bareAc', 'bareBase', 'faster', 'saves', 'speed', 'resist', 'unarmed', 'unarmedAs', 'hp', 'bond', 'bondSwings', 'fists', 'mediumDex', 'loads', 'blade'];
+const TRAIT = ['reaches', 'stillAim', 'unweaves', 'sways', 'hems', 'bands', 'lowly', 'offers', 'squeezes', 'combos', 'floors', 'preys', 'shoots', 'rises', 'springs', 'strides', 'absorbs', 'wills', 'lobs', 'hushes', 'least', 'boosts', 'fullest', 'mendsOnes', 'turns', 'ward', 'castsAs', 'hearty', 'cooks', 'returns', 'defers', 'ricochets', 'torments', 'rethrows', 'pierces', 'halts', 'gives', 'while', 'needs', 'firstHit', 'getsUp', 'pounces', 'another', 'guards', 'spreads', 'reads', 'primes', 'softens', 'shakes', 'chains', 'kindles', 'alters', 'aura', 'honed', 'sees', 'steadies', 'fells'];
+const CHOICE = ['name', 'card', 'shares', 'unarmed', 'ability', 'first', 'gives', 'with', 'dice', 'push', 'stride', 'slow', 'by', 'martial', 'lands', 'once', 'pool', 'cost', 'sneak', 'shield', 'melee', 'moved', 'bonus'];
+const LANDS = ['sap', 'around', 'calls', 'failed', 'fits', 'wakes', 'dice', 'save', 'dc', 'push', 'condition', 'gives', 'until', 'onSave'];
 const GROWS = ['ac', 'speed', 'acAtLeast'];
 /** The same with a number wherever one would be worked out, for the check of its shape. */
 const settledGives = (g     )      => (g && typeof g === 'object' ? { ...g, ...Object.fromEntries(GROWS.filter(k => g[k] !== undefined && typeof g[k] !== 'number').map(k => [k, 1])),
   ...(g.saveFlat ? { saveFlat: Object.fromEntries(Object.keys(g.saveFlat).map(k => [k, 1])) } : {}), ...(g.strikeFlat && typeof g.strikeFlat.flat !== 'number' ? { strikeFlat: { ...g.strikeFlat, flat: 1 } } : {}) } : g);
 const STRIKES = ['name', 'card', 'count', 'pool', 'cost', 'needs'];
-const NEEDS = ['noHeavyArmour', 'able', 'bare'];
-const KEYS = ['replaces', 'name', 'card', 'class', 'species', 'origin', 'covers', 'subclass', 'level', 'if', 'flags', 'spells', 'when', 'trait', 'choices', 'sheet', 'reacts', 'pools', 'missing', 'asks', 'lists', 'casts', 'discovers', 'savant', 'options', 'always', 'strikes', 'alters', 'forms', 'wilder', 'companion'];
+const NEEDS = ['noHeavyArmour', 'heavyArmour', 'able', 'bare', 'shield', 'bloodied'];
+const KEYS = ['replaces', 'name', 'card', 'class', 'species', 'origin', 'covers', 'subclass', 'level', 'if', 'flags', 'spells', 'when', 'trait', 'choices', 'sheet', 'reacts', 'pools', 'missing', 'asks', 'lists', 'casts', 'discovers', 'savant', 'options', 'always', 'strikes', 'alters', 'forms', 'wilder', 'companion', 'training'];
 const OPTION_KEYS = ['name', 'card', 'level', 'needs', 'always', 'flags', 'spells', 'when', 'trait', 'choices', 'sheet', 'reacts', 'pools', 'missing', 'alters', 'knows', 'training', 'form', 'sooner', 'companion', 'skill', 'grants'];
 const ASKS = ['styles', 'order', 'strikes', 'expertise', 'skills'];
 const CLASS_KEYS = ['class', 'looks', 'cantrip', 'spells', 'scores', 'main', 'kit', 'increases', 'book', 'changes'];
@@ -257,8 +266,9 @@ export function gathered(list               , cls        , level        , mods  
   return { features: features            , does, ...(reacts.length ? { reacts } : {}), ...(traits.length ? { traits } : {}), ...(choices.length ? { choices } : {}), ...(strikes.length ? { strikes } : {}), ...(alters.length ? { alters } : {}), ...(pools.length ? { pools } : {}) };
 }
 
-const sheetAt = ({ faster, unarmed, hp, bondSwings, ...rest }        = {}, level        , cls        )        => ({
+const sheetAt = ({ faster, unarmed, fists, hp, bondSwings, ...rest }        = {}, level        , cls        )        => ({
   ...rest, ...(bondSwings !== undefined ? { bondSwings: amountAt(bondSwings, level, undefined, cls) } : {}), ...(hp !== undefined ? { hp: amountAt(hp, level, undefined, cls) } : {}), ...(faster ? { faster: { ...faster, feet: amountAt(faster.feet, level, undefined, cls) } } : {}),
+  ...(fists ? { fists: { die: amountAt(fists.die, level, undefined, cls), ...(fists.bare === undefined ? {} : { bare: amountAt(fists.bare, level, undefined, cls) }) } } : {}),
   ...(unarmed ? { unarmed: { ...unarmed, die: amountAt(unarmed.die, level, undefined, cls) } } : {}),
 });
 
@@ -302,7 +312,7 @@ export function packProblems(pack     , spellKnown                           )  
     for (const [k, v] of Object.entries(f.flags ?? {})) {
       const kind = Object.hasOwn(FLAGS, k) ? FLAGS[k                  ] : null;
       if (!kind) say(`no rule here is called "${k}"`);
-      else if (kind === 'yes' ? v !== true : !number(v)) say(`"${k}" has to be ${kind === 'yes' ? 'true' : 'a number, "level" or a table by level'}`);
+      else if (kind === 'yes' ? v !== true : !number(v) && !ability(v)) say(`"${k}" has to be ${kind === 'yes' ? 'true' : 'a number, "level", an ability or a table by level'}`);
     }
     if (f.casts !== undefined && !(typeof f.subclass === 'string' && ability(f.casts?.ability) && [2, 3].includes(f.casts?.slots) && typeof f.casts?.list === 'string' && plain(f.casts?.prepared))) say('"casts" is for a subclass, and needs an ability, a list, "slots" of 2 or 3 and how many are "prepared"');
     for (const s of f.spells ?? []) {
@@ -335,7 +345,7 @@ export function packProblems(pack     , spellKnown                           )  
         for (const wrong of givesProblems('trait.aura.gives', t.aura?.gives)) say(wrong.replace(/\.$/, ''));
       }
       if (t.while !== undefined && !names(t.while)) say('"while" lists what has to be on them');
-      if (t.needs !== undefined && !NEEDS.includes(t.needs)) say('"needs" is noHeavyArmour, able or bare');
+      if (t.needs !== undefined && !NEEDS.includes(t.needs)) say(`"needs" is one of ${NEEDS.join(', ')}`);
       if (t.primes !== undefined && !(typeof t.primes?.pool === 'string' && number(t.primes.die) && number(t.primes.flat))) say('"primes" needs a pool, a die and a flat number');
       if (t.softens !== undefined && !Number.isFinite(t.softens?.perLevel)) say('"softens" needs how much perLevel');
       if (t.shakes !== undefined && !names(t.shakes)) say('"shakes" lists conditions');
@@ -343,9 +353,9 @@ export function packProblems(pack     , spellKnown                           )  
       if (t.firstHit !== undefined && !((t.firstHit?.ability === undefined || ability(t.firstHit.ability)) && number(t.firstHit?.count) && number(t.firstHit.die))) say('"firstHit" needs a count and a die, and an ability if it names one');
       if (t.kindles !== undefined && !(typeof t.kindles?.type === 'string' && ability(t.kindles.ability))) say('"kindles" needs a damage type and an ability');
       if (t.alters !== undefined && !Number.isInteger(t.alters)) say('"alters" in a trait is a number');
-      if (t.honed !== undefined && !(typeof t.honed?.school === 'string' && Number.isFinite(t.honed.far)) && !(typeof t.honed?.spell === 'string' && spellKnown(t.honed.spell) && (t.honed.adds === undefined || ability(t.honed.adds)))) say('"honed" names a spell, and an ability if it "adds" one');
+      if (t.honed !== undefined && !((typeof t.honed?.school === 'string' || t.honed?.rolls === true) && Number.isFinite(t.honed.far)) && !(typeof t.honed?.spell === 'string' && spellKnown(t.honed.spell) && (t.honed.adds === undefined || ability(t.honed.adds)))) say('"honed" names a spell, and an ability if it "adds" one');
       if (t.sees !== undefined && !Number.isFinite(t.sees?.dark)) say('"sees" needs how far in the "dark"');
-      if (t.steadies !== undefined && t.steadies !== true && !(typeof t.steadies?.school === 'string' && (t.steadies.never === true || t.steadies.adds === 'spell' || ability(t.steadies.adds)))) say('"steadies" is true, or a school with what it "adds" or "never"');
+      if (t.steadies !== undefined && t.steadies !== true && !((typeof t.steadies?.school === 'string' || t.steadies?.school === undefined) && (t.steadies.never === true || t.steadies.adds === 'spell' || ability(t.steadies.adds)))) say('"steadies" is true, or a school with what it "adds" or "never"');
       if (t.fells !== undefined && !(amount(t.fells?.temp) && Number.isFinite(t.fells.near))) say('"fells" needs "temp" and how "near"');
       if (t.another !== undefined && !Number.isFinite(t.another?.within)) say('"another" needs how far "within"');
       if (t.spreads !== undefined && !(typeof t.spreads?.mark === 'string' && Number.isFinite(t.spreads.feet))) say('"spreads" needs a mark and feet');
@@ -408,15 +418,23 @@ export function packProblems(pack     , spellKnown                           )  
         });
       }
     }
-    const does = f.flags || f.spells || f.when || f.trait || f.choices || f.strikes || f.alters || f.sheet || f.reacts || f.pools || f.asks || f.lists || f.casts || d || f.savant || f.always || f.forms || f.wilder || f.companion || f.origin || o || otherwise;
+    const does = f.flags || f.spells || f.when || f.trait || f.choices || f.strikes || f.alters || f.sheet || f.training || f.reacts || f.pools || f.asks || f.lists || f.casts || d || f.savant || f.always || f.forms || f.wilder || f.companion || f.origin || o || otherwise;
     if (!f.missing && !does) say('it does nothing, and does not say it is missing');
   };
   pack.features.forEach((f     , i        ) => each(f, i));
+  for (const b of Array.isArray(pack.backgrounds) ? pack.backgrounds : []) {
+    const names = (x         , n        )          => Array.isArray(x) && x.length === n && new Set(x).size === n && x.every(y => typeof y === 'string');
+    if (!plain(b) || typeof b.name !== 'string' || !b.name) { out.push('A background has no name.'); continue; }
+    if (!names(b.raises, 3) || !b.raises.every((a        ) => ABILITY_NAMES.includes(a))) out.push(`${b.name}: "raises" names three abilities.`);
+    if (!names(b.skills, 2)) out.push(`${b.name}: "skills" names two skills.`);
+    if (typeof b.feat !== 'string' || !b.feat) out.push(`${b.name}: "feat" names an Origin feat.`);
+    for (const k of Object.keys(b)) if (!['name', 'card', 'raises', 'skills', 'feat'].includes(k)) out.push(`${b.name}: nothing here knows what "${k}" is.`);
+  }
   (Array.isArray(pack.feats) ? pack.feats : []).forEach((f     , i        ) => {
     if (!plain(f)) { out.push(`Feat ${i + 1} is not a feat.`); return; }
     out.push(...featProblems(f, spellKnown).map(p => `${typeof f.name === 'string' && f.name ? f.name : `Feat ${i + 1}`}: ${p}.`));
     // The rest of it is what any feature can be.
-    const body = Object.fromEntries(Object.entries(f).filter(([k]) => !FEAT_KEYS.includes(k)));
+    const body = Object.fromEntries(Object.entries(withRaised(f       )).filter(([k]) => !FEAT_KEYS.includes(k)));
     each({ ...body, name: f.name, class: 'any', level: 1 }, i, true);
   });
   return out;

@@ -1,32 +1,32 @@
 // Timed effects in a fight (D129): casting what effects.json describes, what each does as
 // turns go by, and every way one ends. What it changes while it lasts is ../effects.ts.
-import { applyDamage } from '../attack.js?v=mye0g5ha';
-import * as C from '../conditions.js?v=mye0g5ha';
-import { rollDamage } from '../dice.js?v=mye0g5ha';
-import { charmOf } from '../magic.js?v=mye0g5ha';
-import { effectOf, givesAny, ruleOf, typeOf } from '../effects.js?v=mye0g5ha';
+import { applyDamage } from '../attack.js?v=mye1qhee';
+import * as C from '../conditions.js?v=mye1qhee';
+import { rollDamage } from '../dice.js?v=mye1qhee';
+import { charmOf } from '../magic.js?v=mye1qhee';
+import { effectOf, givesAny, ruleOf, typeOf } from '../effects.js?v=mye1qhee';
                                                                     
-import { bodySees, sightCell, speedOf } from '../grid.js?v=mye0g5ha';
+import { bodySees, sightCell, speedOf } from '../grid.js?v=mye1qhee';
                                        
-import { numbersFor } from '../magic.js?v=mye0g5ha';
-import { areaCells, creaturesIn, rollSave } from '../saves.js?v=mye0g5ha';
-import { markTargets, marksOf, plainDice } from '../alters.js?v=mye0g5ha';
-import { areaOf, castName, damageOf, isSelfCentred, removeBoons, spellData, targetCountFor } from '../spells.js?v=mye0g5ha';
+import { numbersFor } from '../magic.js?v=mye1qhee';
+import { areaCells, creaturesIn, rollSave } from '../saves.js?v=mye1qhee';
+import { markTargets, marksOf, plainDice } from '../alters.js?v=mye1qhee';
+import { areaOf, castName, damageOf, isSelfCentred, removeBoons, spellData, targetCountFor } from '../spells.js?v=mye1qhee';
                                               
                                                                                     
-import { hardPressed } from './spellcasting.js?v=mye0g5ha';
+import { hardPressed } from './spellcasting.js?v=mye1qhee';
                                                          
-import { creatureTargetProblem } from './spellcasting.js?v=mye0g5ha';
-import { beyondHelp, byId, checkConcentration, dropConcentrationEffects, giveTemp, heal, legendaryRescue, living, markDown, say, setDown, shelterFrom } from './shared.js?v=mye0g5ha';
-import { rollD20 } from '../dice.js?v=mye0g5ha';
-import { begun } from './states.js?v=mye0g5ha';
-import { answerHurt, strikeOut } from './strike-back.js?v=mye0g5ha';
-import { readPrey } from './marks.js?v=mye0g5ha';
-import { playActs } from './focus.js?v=mye0g5ha';
-import { healingDone } from './triggers.js?v=mye0g5ha';
-import { armsFor, lending, unbind } from './lasting.js?v=mye0g5ha';
-import { bolt, letFall } from './orders.js?v=mye0g5ha';
-import { turnStamp } from './zone-effects.js?v=mye0g5ha';
+import { creatureTargetProblem } from './spellcasting.js?v=mye1qhee';
+import { beyondHelp, byId, checkConcentration, dropConcentrationEffects, giveTemp, heal, legendaryRescue, living, markDown, say, setDown, shelterFrom } from './shared.js?v=mye1qhee';
+import { rollD20 } from '../dice.js?v=mye1qhee';
+import { begun } from './states.js?v=mye1qhee';
+import { answerHurt, strikeOut } from './strike-back.js?v=mye1qhee';
+import { readPrey } from './marks.js?v=mye1qhee';
+import { playActs } from './focus.js?v=mye1qhee';
+import { healingDone } from './triggers.js?v=mye1qhee';
+import { armsFor, lending, unbind } from './lasting.js?v=mye1qhee';
+import { bolt, letFall } from './orders.js?v=mye1qhee';
+import { turnStamp } from './zone-effects.js?v=mye1qhee';
 
                                               
 const ABILITY                          = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
@@ -247,7 +247,8 @@ function endSpell(e           , t           , spell        , source        )    
 }
 
 function endMagic(e           , c           , t           , s           , fx             , castAt        )       {
-  let list = endable(t, fx);
+  const weaver = s.name === 'Dispel Magic' && c.traits?.some(x => x.unweaves), slot = e.casting?.slot;
+  let list = endable(t, fx), tried = 0, broke = 0;
   // Only the two that choose end more than one thing: Dispel Magic the spells, Remove Curse the curses.
   if (fx.ends .conditions || fx.ends .exhaustion) list = list.slice(0, 1);
   for (const x of list) {
@@ -258,15 +259,18 @@ function endMagic(e           , c           , t           , s           , fx    
     else {
       const level = spellData(x.spell ).level;
       if (fx.ends .spells && level > castAt) {
-        const r = rollD20(e.rng, [{ source: 'Spellcasting', value: numbersFor(c, s.name).toHit - c.proficiencyBonus }], 'normal');
+        const r = rollD20(e.rng, [{ source: 'Spellcasting', value: numbersFor(c, s.name).toHit - (weaver ? 0 : c.proficiencyBonus) }], 'normal');
+        tried++;
         const made = r.total >= 10 + level;
         say(e, c, made ? 'note' : 'miss', `  ${x.label} is level ${level}: ${c.name} ${made ? 'breaks it' : 'cannot break it'} (${r.total} vs DC ${10 + level}).`, { roll: r });
         if (!made) continue;
       }
       endSpell(e, t, x.spell , x.source );
+      broke++;
     }
     say(e, c, 'note', `  ${s.name} ends ${x.label} on ${t.name}.`, { detail: { target: t.id } });
   }
+  if (weaver && slot && tried && !broke && c.slotsUsed?.[slot - 1]) { c.slotsUsed[slot - 1]--; say(e, c, 'note', `  The level ${slot} slot is not spent.`); }
 }
 
 /** An effect ends on somebody: it goes, and whatever follows it begins. */
@@ -389,7 +393,7 @@ export function castEffect(e           , c           , s           , castAt     
       if (!giveTemp(e, t, total, s.name)) say(e, c, 'note', `  ${t.name} has as many temporary hit points already.`, { detail: { target: t.id } });
       if (!gives) continue;
     }
-    const boon       = { spell: s.name, source: c.id, appliesTo: [], ...turns, ...until(e, c, t, fx) };
+    const boon       = { spell: s.name, source: c.id, appliesTo: [], ...turns, ...until(e, c, t, fx), ...(fx.withTemp ? { withTemp: true          } : {}) };
     if (gives) boon.gives = settle(e, c, t, gives, s.name);
     if (fx.again) boon.lends = lending(e, c, s, castAt);
     if (fx.weapon) {

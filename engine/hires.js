@@ -2,12 +2,12 @@
 // written story, and the player's own. A wish says what is settled -- a name, a
 // class, a weapon -- and the rest is drawn from the seed, so whatever is asked
 // for comes out as a legal character. `validate` in build.ts has the last word.
-import { Rng } from './rng.js?v=mye0g5ha';
-import { alwaysPreparedFor, emptyDraft, finalAbilities, spellsFor } from './build.js?v=mye0g5ha';
+import { Rng } from './rng.js?v=mye1qhee';
+import { alwaysPreparedFor, emptyDraft, finalAbilities, spellsFor } from './build.js?v=mye1qhee';
                                                  
-import { asCaster, campaignContent, characterOptions, item } from './content.js?v=mye0g5ha';
-import { classRow, hireClasses, optionsFor } from './classes.js?v=mye0g5ha';
-import { hasProperty } from './proficiency.js?v=mye0g5ha';
+import { asCaster, campaignContent, characterOptions, item } from './content.js?v=mye1qhee';
+import { chosenAlways, classRow, hireClasses, optionsFor } from './classes.js?v=mye1qhee';
+import { hasProperty } from './proficiency.js?v=mye1qhee';
                                                          
                                                   
 
@@ -169,12 +169,13 @@ export function makeHire(seed        , level        , wish       = {})          
 
   const casting = asCaster(info, draft.subclassKey).spellcasting;
   if (casting) {
-    const cantrips = shuffle(rng, spellsFor(draft, 'cantrip').map(s => s.name));
+    // What their people teach them anyway is not one of those they choose.
+    const kin = chosenAlways({ class: cls, subclass: info.subclasses.find((s     ) => s.key === draft.subclassKey)?.name, level, species: opts.species[draft.speciesKey].name, abilities: final, skills: [...granted, ...draft.skillChoices], spellcasting: { ability: casting.ability, cantrips: [], prepared: [] } }       );
+    const free = alwaysPreparedFor(draft), isFree = (n        ) => free.has(n.toLowerCase());
+    const cantrips = shuffle(rng, spellsFor(draft, 'cantrip').map(s => s.name)).filter(n => !isFree(n) && !kin.includes(n));
     // Everybody can fight with something.
     draft.cantrips = [...new Set([...cantrips.filter(n => n === row.cantrip), ...(row.spells ?? []).filter(n => cantrips.includes(n)), ...cantrips])].slice(0, casting.cantripsByLevel?.[level] ?? 0);
-    const free = alwaysPreparedFor(draft);
     const names = [...new Set(spellsFor(draft, 'prepared').map(s => s.name))];
-    const isFree = (n        ) => free.has(n.toLowerCase());
     // A class with a list of its own takes what works, in that order, and the dice fill the rest.
     const first = (row.spells ?? []).filter(n => names.includes(n) && !isFree(n));
     draft.preparedSpells = [

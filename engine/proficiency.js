@@ -2,7 +2,7 @@
 // character chose inside the class. The builder only warns about this, since it
 // has to allow characters whose training the SRD subset cannot see. The campaign
 // refuses, so such a character's `training` has to say where it comes from.
-import { characterOptions, item } from './content.js?v=mye0g5ha';
+import { characterOptions, item } from './content.js?v=mye1qhee';
                                                 
 
                                                                                   
@@ -23,7 +23,8 @@ export function weaponProblems(who         , key        )           {
   const category = w.is_simple ? 'simple' : 'martial';
   const out           = [];
 
-  let trained = (who.training ?? []).includes(category);
+  let trained = (who.training ?? []).includes(category)
+    || Boolean(category === 'martial' && who.training?.includes('martial, one hand') && !['Ammunition', 'Two-Handed', 'Heavy'].some(p => properties(w).includes(p)));
   if (!trained && rules.categories.includes(category)) {
     // "Simple weapons and Martial weapons that have the Finesse or Light property"
     const limit           = category === 'martial' && rules.restriction

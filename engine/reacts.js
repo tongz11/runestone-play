@@ -101,6 +101,10 @@ export const ROLLS = ['attack', 'check', 'damage', 'save']         ;
                 
                                                           
                     
+                                                                                                                                                                                  
+               
+                 
+                 
                                                                                           
                 
                                                                                        
@@ -113,7 +117,7 @@ export const ROLLS = ['attack', 'check', 'damage', 'save']         ;
  
 
 /** What a damage roll was: its types, the biggest part first, and whether it came from afar. */
-                                                              
+                                                                                                                           
 
                        
                  
@@ -121,8 +125,9 @@ export const ROLLS = ['attack', 'check', 'damage', 'save']         ;
                                      
                                              
                
-                                       
+                                                                     
                      
+                  
                                                                                    
                   
                                                     
@@ -168,7 +173,9 @@ export function reactProblems(r     , amount                         )          
   const only = (o                     , keys          , where        )       => {
     for (const k of Object.keys(o)) if (!keys.includes(k)) out.push(`${where} has a "${k}" that means nothing here`);
   };
-  only(r, ['when', 'on', 'does', 'costs', 'while', 'range', 'sight', 'against', 'bloody', 'saves', 'checks', 'types', 'back', 'at', 'arm', 'halts', 'whose', 'shield', 'stays', 'then', 'plus'], '"reacts"');
+  only(r, ['when', 'on', 'does', 'costs', 'while', 'range', 'sight', 'against', 'bloody', 'saves', 'checks', 'types', 'back', 'at', 'arm', 'halts', 'whose', 'shield', 'stays', 'then', 'plus', 'melee', 'holds', 'parries'], '"reacts"');
+  if (r.melee !== undefined && !(r.melee === true && ['hit', 'hurt'].includes(r.when))) out.push('"melee" goes with hit or hurt');
+  if ((r.holds !== undefined || r.parries !== undefined) && !(r.when === 'hit' && r.does?.take)) out.push('"holds" and "parries" go with take, when hit');
   if (r.checks !== undefined && !(r.checks === true && r.when === 'saveFailed')) out.push('"checks" is true, and goes with saveFailed');
   if ((r.types !== undefined || r.back !== undefined) && !(plain(r.does) && r.does.less)) out.push('"types" and "back" go with less');
   if (r.types !== undefined && !(Array.isArray(r.types) && r.types.length)) out.push('"types" lists damage types');
@@ -181,7 +188,7 @@ export function reactProblems(r     , amount                         )          
     out.push('"against" lists conditions, and goes with saveFailed, allySaveFailed or shrugs');
   }
   if (!(WHEN                     ).includes(r.when)) out.push(`"reacts" has to happen when one of ${WHEN.join(', ')}`);
-  if (r.on !== undefined && !((r.when === 'foeSucceeds' || (r.when === 'before' && !r.on?.includes?.('damage') && !r.on?.includes?.('check'))) && Array.isArray(r.on) && r.on.length && r.on.every((x     ) => (ROLLS                     ).includes(x)))) {
+  if (r.on !== undefined && !((r.when === 'foeSucceeds' || (r.when === 'saveFailed' && r.checks) || (r.when === 'before' && !r.on?.includes?.('damage') && !r.on?.includes?.('check'))) && Array.isArray(r.on) && r.on.length && r.on.every((x     ) => (ROLLS                     ).includes(x)))) {
     out.push(`"on" goes with foeSucceeds or before and lists ${ROLLS.join(', ')}; before, only attack and save`);
   }
   const does = plain(r.does) ? r.does : {};

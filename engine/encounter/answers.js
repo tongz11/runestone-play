@@ -3,23 +3,23 @@
 // is hurt or goes down; they are brought to half themselves. reacts.ts is for the dice; this
 // is for what comes once they have been read. What is done is either one attack or a power
 // of the pack's own, so what a power can do, an answer can do.
-import { previewAttack } from '../attack.js?v=mye0g5ha';
-import { armLength } from '../effects.js?v=mye0g5ha';
-import { canStopAt, creatureDistance, idx } from '../grid.js?v=mye0g5ha';
-import { spendCharm } from '../magic.js?v=mye0g5ha';
-import { holds, under } from '../traits.js?v=mye0g5ha';
+import { previewAttack } from '../attack.js?v=mye1qhee';
+import { armLength } from '../effects.js?v=mye1qhee';
+import { canStopAt, creatureDistance, idx } from '../grid.js?v=mye1qhee';
+import { spendCharm } from '../magic.js?v=mye1qhee';
+import { holds, under } from '../traits.js?v=mye1qhee';
                                                 
                                                                    
                                                  
-import { strike } from './attacks.js?v=mye0g5ha';
-import { arrive, instead, landings } from './aside.js?v=mye0g5ha';
-import { bestCantrip } from './cantrips.js?v=mye0g5ha';
-import { purse, reaches, takes, takesTo } from './reacts.js?v=mye0g5ha';
-import { beyondHelp, living, say } from './shared.js?v=mye0g5ha';
-import { playPower } from './spellcasting.js?v=mye0g5ha';
-import { hurt } from './sure.js?v=mye0g5ha';
-import { attackOptions, canReachInMelee, inRange, occupancy } from './targeting.js?v=mye0g5ha';
-import { setOff } from './triggers.js?v=mye0g5ha';
+import { strike } from './attacks.js?v=mye1qhee';
+import { arrive, instead, landings } from './aside.js?v=mye1qhee';
+import { bestCantrip } from './cantrips.js?v=mye1qhee';
+import { purse, reaches, takes, takesTo } from './reacts.js?v=mye1qhee';
+import { beyondHelp, living, say } from './shared.js?v=mye1qhee';
+import { playPower } from './spellcasting.js?v=mye1qhee';
+import { hurt } from './sure.js?v=mye1qhee';
+import { attackOptions, canReachInMelee, inRange, occupancy } from './targeting.js?v=mye1qhee';
+import { setOff } from './triggers.js?v=mye1qhee';
 
                                                           
 
@@ -44,6 +44,8 @@ export function bestBlow(e           , c           , t           , arm          
                        
                                    
                      
+                              
+                  
  
 
 /** Whom range and sight are measured to. */
@@ -61,6 +63,7 @@ function answerWith(e           , c           , r       , it       )          {
   const { strike: blows, power, cantrip, regain, leap, onto } = r.does, whom = about(c, r.when, it);
   if (!(blows || power || cantrip || regain || leap || onto) || !whom || !(r.while ?? []).every(name => under(c, name))) return false;
   if (r.range !== undefined || r.sight ? !reaches(e, c, whom, r) : false) return false;
+  if (r.melee && !it.melee) return false;
   const cost = purse(e, c, r);
   if (!cost) return false;
 

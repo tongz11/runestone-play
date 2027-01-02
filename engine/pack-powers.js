@@ -30,12 +30,16 @@
                                                
                   
               
+                                                                                                                                               
+                 
+                                                                                                    
+                                                                                                              
                                                                                          
                     
                                                                                                                  
                
                                                                                  
-                                             
+                                                                                                                                                                               
                                                                  
                    
                                                
@@ -73,7 +77,7 @@ export function powerSpell(p           )      {
     duration: p.lasts ?? 'instantaneous', card: p.card, description: `${p.card}${/[.!?]$/.test(p.card) ? '' : '.'}`,
     ...(p.targets === 'mod' ? { perMod: true } : {}), ...(p.push ? { push: { feet: p.push.feet, from: p.push.from ?? 'you' } } : {}),
     ...(p.inflicts ? { inflicts: { ...p.inflicts } } : {}), ...(p.only ? { only: p.only } : {}), ...(p.acts ? { acts: [...p.acts] } : {}), ...(p.jumps ? { jumps: p.jumps } : {}),
-    ...(p.swaps ? { swaps: true } : {}), ...(p.swings ? { swings: p.swings } : {}), ...(p.once ? { once: true } : {}), ...(p.strikeOf ? { strikeOf: p.strikeOf } : {}), ...(p.medic ? { medic: true } : {}), ...(p.feeds ? { recharges: p.feeds.pool, perLevel: p.feeds.perLevel } : {}), ...(p.draws ? { draws: [...p.draws] } : {}),
+    ...(p.swaps ? { swaps: true } : {}), ...(p.swings ? { swings: p.swings } : {}), ...(p.offhand ? { offhand: true } : {}), ...(p.check ? { check: p.check } : {}), ...(p.once ? { once: true } : {}), ...(p.strikeOf ? { strikeOf: p.strikeOf } : {}), ...(p.medic ? { medic: true } : {}), ...(p.feeds ? { recharges: p.feeds.pool, ...(p.feeds.perLevel ? { perLevel: p.feeds.perLevel } : {}), ...(p.feeds.least ? { leastSlot: p.feeds.least } : {}) } : {}), ...(p.draws ? { draws: [...p.draws] } : {}),
   };
 }
 
@@ -107,6 +111,7 @@ export function powerProblems(p           )           {
   if (p.half && !(p.save && p.damage)) out.push('"half" is for damage with a save');
   if (p.inflicts && p.attack) out.push('after an attack a condition goes in "effect", with "follows": "hit"');
   if (p.attack && p.area) out.push('an attack has no area');
+  if (p.offhand && p.swings !== 1) out.push('"offhand" goes with "swings": 1');
   if (p.swings && p.cost === 'action') out.push('"swings" are on top of the action');
   if ((p.damage || p.heals) && !p.area && !p.range && !fx?.strike && !p.heals) out.push('it needs a range or an area');
   if (p.area && p.area.shape === 'emanation' && p.range) out.push('an emanation goes out from whoever uses it, and has no range');

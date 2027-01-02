@@ -1,24 +1,24 @@
 // Dice held and reactions that change a roll (D129). Each is offered only when it
 // could change the result: a hero's player is asked (reaction-policy.ts), and an
 // enemy, or a hero left to itself, takes it by a simple rule.
-import { rethrow, rollD20 } from '../dice.js?v=mye0g5ha';
-import * as C from '../conditions.js?v=mye0g5ha';
-import { givesAny } from '../effects.js?v=mye0g5ha';
-import { charmOf, spendCharm } from '../magic.js?v=mye0g5ha';
+import { rethrow, rollD20 } from '../dice.js?v=mye1qhee';
+import * as C from '../conditions.js?v=mye1qhee';
+import { givesAny } from '../effects.js?v=mye1qhee';
+import { charmOf, spendCharm } from '../magic.js?v=mye1qhee';
                                          
                                                                             
-import { creatureDistance, bodySees } from '../grid.js?v=mye0g5ha';
+import { creatureDistance, bodySees } from '../grid.js?v=mye1qhee';
                                        
-import { under } from '../traits.js?v=mye0g5ha';
-import { lowestSlotFor, spendSlot } from '../spells.js?v=mye0g5ha';
+import { holds, under } from '../traits.js?v=mye1qhee';
+import { lowestSlotFor, spendSlot } from '../spells.js?v=mye1qhee';
                                                                    
                                                  
-import { consultReactionPolicy } from './reaction-policy.js?v=mye0g5ha';
-import { smokeBetween } from './targeting.js?v=mye0g5ha';
-import { living, say } from './shared.js?v=mye0g5ha';
-import { swayed, turnAside } from './aside.js?v=mye0g5ha';
-import { playPower } from './spellcasting.js?v=mye0g5ha';
-import { hurt } from './sure.js?v=mye0g5ha';
+import { consultReactionPolicy } from './reaction-policy.js?v=mye1qhee';
+import { smokeBetween } from './targeting.js?v=mye1qhee';
+import { living, say } from './shared.js?v=mye1qhee';
+import { swayed, turnAside } from './aside.js?v=mye1qhee';
+import { playPower } from './spellcasting.js?v=mye1qhee';
+import { hurt } from './sure.js?v=mye1qhee';
 
 const most = (c        )         => (c.count ?? 1) * (c.die ?? 0) + (c.flat ?? 0);
 const usual = (c        )         => Math.ceil((c.count ?? 1) * (c.die ? (c.die + 1) / 2 : 0) + (c.flat ?? 0));
@@ -105,6 +105,8 @@ function onTest(e           , o       , roll            , t      , head        ,
   // Hit themselves, it is whoever hit them that has to be near or in view.
   if (r.when === 'hit' && !reaches(e, c, whoRolls, r)) return roll;
   if (r.saves && !(t.ability && r.saves.includes(t.ability))) return roll;
+  if (r.melee && !t.melee) return roll;
+  if (r.holds && !c.actions.some(a => a.attacks?.some(p => p.kinds?.includes(r.holds )))) return roll;
   let wise = true, what        ;
   if (r.does.turn) {
     const { save } = r.does.turn, dc = r.does.turn.dc === 'spell' ? c.spellSaveDc ?? 10 : r.does.turn.dc, cost = t.target ? purse(e, c, r) : null, chance = cost ? swayed(c, whoRolls, save, dc) : 0;
@@ -140,6 +142,7 @@ function onTest(e           , o       , roll            , t      , head        ,
     note(e, c, `  ${c.name}: ${t.kind === 'attack' && r.when.endsWith('it') ? 'the attack is rolled' : `${o.about === c ? '' : `${o.about.name} `}rolls`} again (${r.name}): ${roll.total} becomes ${out.total}.`, o.about);
   } else {
     const n = (passed ? -1 : 1) * rolled(e, (passed ? take : add) );
+    if (r.parries) c.boons = [...(c.boons ?? []).filter(b => b.spell !== r.name), { spell: r.name, source: c.id, appliesTo: [], gives: { parries: -n }, untilSource: true }];
     out = shifted(roll, r.name, n);
     note(e, c, `  ${c.name} uses ${r.name}: ${n < 0 ? '−' : '+'}${Math.abs(n)}, so ${roll.total} becomes ${out.total}${t.passes(out) === passed ? ', and it is not enough' : ''}.`, o.about);
   }
@@ -198,7 +201,7 @@ function test(e           , who           , roll            , t      )          
 
   roll = heldDie(e, who, roll, t, line(roll));
   if (t.kind === 'save') {
-    if (!t.passes(roll)) run(offers(e, 'saveFailed', who, mine));
+    if (!t.passes(roll)) run(offers(e, 'saveFailed', who, mine).filter(o => (o.react.on ?? ['save']).includes('save')));
     if (!t.passes(roll)) run(offers(e, 'allySaveFailed', who, c => c.side === who.side && !mine(c)));
     return roll;
   }
@@ -213,6 +216,24 @@ function test(e           , who           , roll            , t      )          
   return roll;
 }
 
+/** What comes off by itself, for nothing (`Trait.absorbs`): a die off a spell's harm, or so much off the blows heavy armour turns. */
+function soaked(e           , c           , total        , hit       )         {
+  let off = 0;
+  for (const t of c.traits ?? []) {
+    const it = t.absorbs, key = `absorbs/${t.name}/${c.id}`;
+    if (!it || !holds(c, t) || (it.once && e.turn.fired?.includes(key))) continue;
+    if (it.magic && !(hit ? hit.magic : e.casting && !e.casting.art)) continue;
+    if (it.types && !hit) continue;
+    const open = Math.min(total - off, it.types ? hit .parts?.filter(p => it.types .includes(p.type         )).reduce((n, p) => n + p.amount, 0) ?? 0 : total);
+    if (open <= 0) continue;
+    const n = Math.min(open, (it.die ? e.rng.roll(it.die) : 0) + (it.pb ? c.proficiencyBonus : 0));
+    if (it.once) e.turn.fired = [...(e.turn.fired ?? []), key];
+    off += n;
+    note(e, c, `  ${t.name}: ${n} less damage to ${c.name}.`, c);
+  }
+  return off;
+}
+
 function damage(e           , dealer                                , target           , total        , hit       )         {
   const from = typeof dealer === 'string' ? e.combatants.find(c => c.id === dealer) : dealer;
   if (!present(e, target.id)) return 0;
@@ -221,7 +242,7 @@ function damage(e           , dealer                                , target    
     ...(hit ? offers(e, 'hit', target, c => c.id === target.id) : []),
     ...(hit ? offers(e, 'allyHit', target, c => c.side === target.side && c.id !== target.id) : []),
   ];
-  let off = 0;
+  let off = soaked(e, target, total, hit);
   for (const o of list) {
     const { reactor: c, react: r } = o;
     // `take` on a hit is for the roll that hit; only foeSucceeds, which can be a damage roll itself, takes off damage.

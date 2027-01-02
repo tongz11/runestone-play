@@ -84,6 +84,14 @@ export const PLACES = { head: 1, eyes: 1, neck: 1, cloak: 1, arms: 1, hands: 1, 
      
                                                                      
                       
+                                                                                   
+                                                                                                          
+                                                                                                                     
+                                         
+                                                             
+                     
+                                                    
+                 
                                                                     
                                   
                                                                  
@@ -114,9 +122,9 @@ export const PLACES = { head: 1, eyes: 1, neck: 1, cloak: 1, arms: 1, hands: 1, 
 
 /** A worn thing and what it does, as a character sheet carries it. */
 /** When a trigger goes off. 'fall' is dropping to 0 hit points; 'slam' is pushing somebody into a creature or something solid; 'start' is the wearer's turn beginning. */
-                                                                                                                                                                                                                              
-export const MOMENTS           = ['hit', 'crit', 'kill', 'cast', 'cantrip', 'hurt', 'fall', 'slam', 'start', 'miss', 'used', 'bloodied', 'end', 'fight', 'spellHit', 'spellCrit', 'harm', 'heals', 'foeFails', 'spends'];
-export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'friends', 'ally', 'party', 'marked', 'you']         ;
+                                                                                                                                                                                                                                        
+export const MOMENTS           = ['hit', 'crit', 'kill', 'cast', 'cantrip', 'hurt', 'fall', 'slam', 'start', 'miss', 'used', 'bloodied', 'end', 'fight', 'spellHit', 'spellCrit', 'harm', 'heals', 'foeFails', 'spends', 'leaps'];
+export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'friends', 'ally', 'party', 'marked', 'behind', 'you']         ;
 
 /**
  * Something an item does by itself (D102), once a turn unless it says otherwise.
@@ -177,6 +185,20 @@ export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'friends',
                                             
                                                                                                                                                                                 
                
+                                                                        
+                                        
+                                                                
+                           
+                                                                                             
+                          
+                                                                                        
+                
+                 
+                                                                                                      
+                 
+                
+                                                                                             
+                    
                                                                                            
                 
                                         
@@ -210,7 +232,7 @@ export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'friends',
                                                                                         
                         
                                                                
-                                           
+                                                                              
                             
                   
                                                      
@@ -297,7 +319,8 @@ export const charmReady = (c           , spell        )          => {
 /** The other pool that pays for this now that its own uses are gone, or null. */
 export function insteadOf(c           , charm       )               {
   const by = charm.left !== null && charm.left < (charm.cost ?? 1) ? charm.instead : undefined;
-  return (by && Object.values(c.charms ?? {}).find(x => x.pool === by.pool && (x.left ?? 0) >= by.cost)) ?? null;
+  // By the name of the pool, or of the one thing that has those uses to itself.
+  return (by && (Object.values(c.charms ?? {}).find(x => x.pool === by.pool && (x.left ?? 0) >= by.cost) ?? [c.charms?.[by.pool]].find(x => x && (x.left ?? 0) >= by.cost))) ?? null;
 }
 
 /** Take one use, off everything that shares it. */
@@ -401,7 +424,7 @@ const NAMES                                         = {
   spellHit: t => `Hit with a${t.kin ? ` ${t.kin}` : ''} spell attack`, spellCrit: () => 'Critical hit with a spell', crit: () => 'Critical hit', kill: () => 'Kill', cast: t => `Cast ${t.school ? `a spell of ${t.school}` : 'a spell'} with a slot or an item`, cantrip: () => 'Cast a cantrip',
   hurt: t => (t.melee ? 'Hit in melee' : 'Hit by an attack'), fall: () => 'Drop to 0 hit points',
   slam: () => 'Push somebody into a creature or something solid', start: () => 'Your turn starts', end: () => 'Your turn ends', fight: () => 'The fight begins', bloodied: () => 'Bring an enemy down to half its hit points', miss: () => 'Miss with an attack', used: t => `Use ${t.of}`,
-  harm: t => `Deal ${t.kin ? `${t.kin} ` : ''}damage${t.via === 'spell' ? ' with a spell' : t.via === 'hit' ? ' with a hit' : ''}${t.bound ? ` to somebody ${t.bound[0].toUpperCase()}${t.bound.slice(1)}` : ''}`, heals: () => 'Heal somebody', foeFails: () => 'An enemy fails a save', spends: t => `Spend ${t.of}`,
+  harm: t => `Deal ${t.kin ? `${t.kin} ` : ''}damage${t.via === 'spell' ? ' with a spell' : t.via === 'hit' ? ' with a hit' : ''}${t.bound ? ` to somebody ${t.bound[0].toUpperCase()}${t.bound.slice(1)}` : ''}`, heals: () => 'Heal somebody', foeFails: () => 'An enemy fails a save', spends: t => `Spend ${t.of}`, leaps: t => `Jump and land${t.foes ? ` beside ${t.foes} enemies or more` : ''}`,
 };
 
 /** "Kill: attack once more." Made from the same fields that make it happen. */
@@ -409,15 +432,17 @@ export function describeTrigger(t         )         {
   const w = t.within ?? 5;
   const whom = {
     target: t.on === 'hurt' ? 'the attacker' : t.on === 'slam' ? 'everybody in the crash' : 'the target', next: `the nearest other enemy within ${w} ft`, near: `every other enemy within ${w} ft of them`,
-    around: `every enemy within ${w} ft of you`, friend: `your worst-off friend within ${w} ft`, friends: `every friend within ${w} ft`, ally: `whoever of you is worst off within ${w} ft`, party: `you and every friend within ${w} ft`, marked: `everybody with ${t.mark}`, you: 'you',
+    around: `every enemy within ${w} ft of you`, friend: `your worst-off friend within ${w} ft`, friends: `every friend within ${w} ft`, ally: `whoever of you is worst off within ${w} ft`, party: `you and every friend within ${w} ft`, marked: `everybody with ${t.mark}`, behind: `every enemy within ${w} ft of where you were`, you: 'you',
   }[t.to];
   const bad = [
     t.dice && `${t.dice} ${t.type ?? 'more'}`, t.burns && `set on fire (1d${t.burns.die}, more each time)`, t.condition && (t.condition === 'prone' ? 'knocked Prone' : `${t.condition[0].toUpperCase()}${t.condition.slice(1)} for a turn`),
+    t.leaves && t.to !== 'you' && t.leaves.attacked === 'advantage' && 'attacks against them have Advantage until your next turn', t.leaves && t.to !== 'you' && t.leaves.attacks === 'disadvantage' && 'Disadvantage on their attacks until your next turn',
     t.push && (t.push > 0 ? `pushed ${t.push} ft` : `dragged ${-t.push} ft to you`), t.slow && `${t.slow} ft slower`, t.sap && 'Disadvantage on their next attack',
   ].filter(Boolean)            ;
   const good = [
     t.power, t.edge && 'Advantage on your next attack on them', t.heal && (t.on === 'fall' ? `get up with ${t.heal} hit points` : `${t.to === 'you' ? 'heal' : `${whom} heals`} ${t.heal}`),
     t.temp && `${t.temp} temporary hit points${t.to === 'you' ? '' : ` for ${whom}`}`, t.share && 'some of it heals', t.hitDice && `spend up to ${t.hitDice} Hit Dice`, t.wraps && 'a mist that softens the next hit',
+    t.tempRolled && 'temporary hit points, as many as the weapon\'s dice show', t.leaves && t.to === 'you' && t.leaves.attacked === 'disadvantage' && 'attacks against you have Disadvantage until your next turn',
     t.ac && `+${t.ac} AC${t.to === 'you' ? '' : ` for ${whom}`} until the next turn`, t.step && `move ${t.step} ft more`, t.slip && 'no Opportunity Attacks',
     t.swing && 'attack once more', t.slot && (t.slot === 'lower' ? 'get a lower slot back' : 'keep the slot'), t.regain && `${t.regain.count} ${t.regain.pool} back`, t.inspires && `Heroic Inspiration for ${whom}`, t.refill && 'every other item gets a use back',
   ].filter(Boolean)            ;

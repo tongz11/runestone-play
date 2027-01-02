@@ -4,19 +4,23 @@
 // damage: the target makes a Strength or Dexterity save, whichever it is better
 // at, against 8 + Strength + proficiency, or is pushed 5 feet or knocked Prone.
 // It cannot be done to anybody more than one size bigger.
-import * as C from '../conditions.js?v=mye0g5ha';
-import { rollSave, saveFailChance } from '../saves.js?v=mye0g5ha';
-import { CELL_FEET } from '../grid.js?v=mye0g5ha';
+//
+// Grappling is the third option of the same strike, with the same save (D139). It needs a
+// free hand, and ends when whoever holds on can no longer act or is no longer beside them.
+import * as C from '../conditions.js?v=mye1qhee';
+import { rollSave, saveFailChance } from '../saves.js?v=mye1qhee';
+import { CELL_FEET } from '../grid.js?v=mye1qhee';
                                                       
                                                          
-import { attacksPerAction, nickBonus } from './attacks.js?v=mye0g5ha';
-import { byId, say } from './shared.js?v=mye0g5ha';
-import { SIZE_ORDER } from './shove.js?v=mye0g5ha';
-import { feed } from './states.js?v=mye0g5ha';
-import { canReachInMelee } from './targeting.js?v=mye0g5ha';
-import { thrown } from './triggers.js?v=mye0g5ha';
+import { attacksPerAction, nickBonus } from './attacks.js?v=mye1qhee';
+import { byId, say } from './shared.js?v=mye1qhee';
+import { SIZE_ORDER } from './shove.js?v=mye1qhee';
+import { feed } from './states.js?v=mye1qhee';
+import { canReachInMelee } from './targeting.js?v=mye1qhee';
+import { thrown } from './triggers.js?v=mye1qhee';
 
-                                        
+export const SHOVES = ['push', 'prone', 'grapple']         ;
+                                             
 
 /** Whether there is an attack left this turn to give up for a shove. The Light property's extra swing is not one. */
 export const canGiveUpAttack = (e           )          =>
@@ -48,7 +52,24 @@ export function shoveProblem(e           , c           , t           , how      
   if (SIZE_ORDER.indexOf(t.size) > SIZE_ORDER.indexOf(c.size) + 1) return 'too big';
   if (how === 'prone' && C.has(t, 'prone')) return 'already down';
   if (how === 'prone' && t.defenses.conditionImmunities.includes('prone')) return 'cannot be knocked down';
+  if (how === 'grapple') {
+    if (c.shielded) return 'no free hand';
+    if (C.has(t, 'grappled')) return 'held already';
+    if (t.defenses.conditionImmunities.includes('grappled')) return 'cannot be held';
+  }
   return null;
+}
+
+/** Hands let go of whoever is no longer beside them, or when whoever they belong to can no longer act. */
+export function loosen(e           )       {
+  for (const t of e.combatants) {
+    const grip = t.conditions.find(x => x.name === 'grappled' && x.hand);
+    if (!grip) continue;
+    const by = e.combatants.find(x => x.id === grip.source);
+    if (by && C.canAct(by) && by.position && t.position && t.hp > 0 && canReachInMelee(by, t, CELL_FEET, e.map)) continue;
+    C.remove(t, 'grappled');
+    if (t.hp > 0) say(e, t, 'note', `${t.name} is no longer held.`, { detail: { target: t.id } });
+  }
 }
 
 /** The save it asks for: the target picks, so the one it is likelier to make. */
@@ -70,15 +91,20 @@ export function doShove(e           , c           , intent                      
   const { dc, ability } = shoveOdds(c, t), save = rollSave(e.rng, t, ability, dc, [], true);
   feed(e, c, 'forcedSave');
   const detail = { target: t.id, shove: how }, against = save.automatic ? '' : ` (${save.roll.total} vs DC ${dc})`;
-  if (save.success) { say(e, c, 'miss', `${c.name} shoves ${t.name}, who stands firm${against}.`, { roll: save.roll, detail }); return; }
+  if (save.success) { say(e, c, 'miss', `${c.name} ${how === 'grapple' ? 'grabs at' : 'shoves'} ${t.name}, who stands firm${against}.`, { roll: save.roll, detail }); return; }
   if (t.legendaryResistances) {
     t.legendaryResistances--;
-    say(e, c, 'miss', `${c.name} shoves ${t.name}, who spends a Legendary Resistance and stands firm (${t.legendaryResistances} left).`, { roll: save.roll, detail });
+    say(e, c, 'miss', `${c.name} ${how === 'grapple' ? 'grabs at' : 'shoves'} ${t.name}, who spends a Legendary Resistance and stands firm (${t.legendaryResistances} left).`, { roll: save.roll, detail });
     return;
   }
   if (how === 'prone') {
     C.apply(t, { name: 'prone', until: 'permanent', source: c.id });
     say(e, c, 'attack', `${c.name} knocks ${t.name} down${against}.`, { roll: save.roll, detail });
+    return;
+  }
+  if (how === 'grapple') {
+    C.apply(t, { name: 'grappled', until: 'permanent', source: c.id, saveDc: dc, hand: true });
+    say(e, c, 'attack', `${c.name} takes hold of ${t.name}${against}.`, { roll: save.roll, detail });
     return;
   }
   say(e, c, 'attack', `${c.name} shoves ${t.name} back${against}.`, { roll: save.roll, detail });

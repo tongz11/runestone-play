@@ -7,12 +7,12 @@
 //
 // A background teaches one from level 1. A sheet with no `feats` is from before
 // there were any: it plays as it always did, and the tavern offers it that one.
-import { characterOptions, content } from './content.js?v=mye0g5ha';
-import { hasResolvableEffect, playable, spellData } from './spells.js?v=mye0g5ha';
-import { combatantFromCharacter } from './combatant.js?v=mye0g5ha';
-import { deriveCharacter } from './character.js?v=mye0g5ha';
-import { classFeatures } from './classes.js?v=mye0g5ha';
-import { chosenKinSkills, picksOf, STYLES } from './picks.js?v=mye0g5ha';
+import { characterOptions, content } from './content.js?v=mye1qhee';
+import { hasResolvableEffect, playable, spellData } from './spells.js?v=mye1qhee';
+import { combatantFromCharacter } from './combatant.js?v=mye1qhee';
+import { deriveCharacter } from './character.js?v=mye1qhee';
+import { classFeatures } from './classes.js?v=mye1qhee';
+import { chosenKinSkills, picksOf, STYLES } from './picks.js?v=mye1qhee';
                                         
                                                    
                                                         
@@ -33,10 +33,15 @@ export const FEAT_KINDS = ['Origin', 'General', 'Fighting Style']         ;
                 
                                     
                   
+                                                                                                
+                      
+                   
+                                                                                                              
+                
                                                                                                                                       
                                                                                     
  
-export const FEAT_KEYS = ['kind', 'needs', 'again', 'raises', 'style', 'learns', 'teaches', 'card'];
+export const FEAT_KEYS = ['kind', 'needs', 'again', 'raises', 'style', 'learns', 'teaches', 'training', 'masters', 'proves', 'card'];
 
 /** A feat somebody took, and what they chose with it. */
                             
@@ -63,12 +68,19 @@ export const featCalled = (name        )                       => allFeats().fin
 /** The ability a feat's spells are cast with: the best of the three it may be, or a spellcaster's own. */
 const mindOf = (d              )          => [...MINDS].sort((a, b) => d.abilities[b] - d.abilities[a])[0];
 
+/** Where a feat says "raised" it means the ability it raised for whoever took it. */
+export const withRaised =                                           (f   , ability          )    => {
+  const said = JSON.stringify(f);
+  return said.includes('"raised"') ? JSON.parse(said.replaceAll('"raised"', JSON.stringify(ability ?? f.raises?.of?.[0] ?? 'raised'))) : f;
+};
+
 /** What somebody's feats give, as features like those of their class. One this build does not have gives nothing. */
 export function featFeatures(d              )                {
   return (d.feats ?? []).flatMap(t => {
-    const f = featCalled(t.feat);
-    if (!f || f.missing) return [];
-    const { kind: _k, needs: _n, again: _a, raises: _r, style: _s, learns: _l, teaches, card: _c, ...body } = f;
+    const known = featCalled(t.feat);
+    if (!known || known.missing) return [];
+    const f = withRaised(known, t.ability);
+    const { kind: _k, needs: _n, again: _a, raises: _r, style: _s, learns: _l, training: _t, masters: _m, proves: _p, teaches, card: _c, ...body } = f;
     const out              = { ...body, class: d.class, level: 1, of: f.name };
     if (teaches && t.spell) {
       const cantrips = t.cantrips ?? [];
@@ -81,6 +93,9 @@ export function featFeatures(d              )                {
 }
 const taken = (d              )             => (d.feats ?? []).flatMap(t => featCalled(t.feat) ?? []);
 export const featStyles = (d              )          => [...new Set(taken(d).flatMap(f => f.style ?? []))];
+export const featTraining = (d                             )           => (d.feats ?? []).flatMap(t => featCalled(t.feat)?.training ?? []);
+export const featMasteries = (d                             )         => (d.feats ?? []).reduce((n, t) => n + (featCalled(t.feat)?.masters ?? 0), 0);
+export const featSaves = (d                             )            => (d.feats ?? []).flatMap(t => (t.ability && featCalled(t.feat)?.proves ? [t.ability] : []));
 export const featSkills = (d              )           => (d.feats ?? []).flatMap(t => (featCalled(t.feat) ? t.skills ?? [] : []));
 
 // ---------------------------------------------------------------- taking one
@@ -112,6 +127,11 @@ function teachable(d              , f          , list        , level       )    
 
 const SCORES                          = { str: 'Strength', dex: 'Dexterity', con: 'Constitution', int: 'Intelligence', wis: 'Wisdom', cha: 'Charisma' };
 
+const raisable = (d              , f          )            => {
+  const known = f.proves ? [...d.saveProficiencies, ...featSaves(d)] : [];
+  return f.raises .of.filter(a => d.abilities[a] + f.raises .by <= HIGHEST && !known.includes(a));
+};
+
 /** Why somebody cannot take a feat, or null. */
 function closedTo(d              , f          )                {
   const { level = 1, scores, style } = f.needs ?? {}, able = Object.entries(scores ?? {})                       ;
@@ -121,7 +141,7 @@ function closedTo(d              , f          )                {
   if ((style || f.kind === 'Fighting Style') && !classFeatures(d).some(x => x.asks?.styles !== undefined)) return 'needs the Fighting Style feature';
   if (f.style && [...(d.picks?.styles ?? []), ...featStyles(d)].includes(f.style)) return 'they fight that way already';
   if (!f.again && d.feats?.some(t => t.feat === f.name)) return 'taken already';
-  if (f.raises && f.raises.of.every(a => d.abilities[a] + f.raises .by > HIGHEST)) return `no ability goes above ${HIGHEST}`;
+  if (f.raises && !raisable(d, f).length) return f.proves ? 'every save it could teach is known' : `no ability goes above ${HIGHEST}`;
   return null;
 }
 
@@ -129,7 +149,7 @@ function closedTo(d              , f          )                {
 export function offerOf(d              , f          )            {
   const closed = closedTo(d, f), out            = { name: f.name, kind: f.kind, card: f.card };
   if (closed) return { ...out, closed };
-  if (f.raises) Object.assign(out, { raises: f.raises.by, abilities: f.raises.of.filter(a => d.abilities[a] + f.raises .by <= HIGHEST) });
+  if (f.raises) Object.assign(out, { raises: f.raises.by, abilities: raisable(d, f) });
   if (f.learns) {
     const has = new Set([...((d                            ).sheet?.skills ?? d.skills), ...picksOf(d).skills, ...featSkills(d), ...chosenKinSkills(d)]);
     const from = characterOptions().skills.filter((s     ) => !has.has(s.key)).map((s     ) => ({ key: s.key, name: s.name }));
@@ -154,11 +174,13 @@ const USEFUL = ['athletics', 'perception', 'acrobatics', 'stealth', 'insight', '
 export function usualChoice(d              , o           , list         )            {
   const l = o.lists?.find(x => x.name === list) ?? o.lists?.find(x => x.name === d.class) ?? o.lists?.[0];
   const keys = o.skills?.from.map(s => s.key) ?? [], best = o.abilities && [...o.abilities].sort((a, b) => d.abilities[b] - d.abilities[a])[0];
+  const mine = new Set([...d.spellcasting?.cantrips ?? [], ...d.spellcasting?.prepared ?? []]), knows = (n        )          => mine.has(n);
   return {
     feat: o.name,
     ...(best ? { ability: best } : {}),
     ...(o.skills ? { skills: [...USEFUL.filter(k => keys.includes(k)), ...keys.filter(k => !USEFUL.includes(k))].slice(0, o.skills.count) } : {}),
-    ...(l ? { list: l.name, cantrips: l.cantrips.slice(0, l.count), spell: l.spells[0] } : {}),
+    // Something they do not know already, as long as there is any.
+    ...(l ? { list: l.name, cantrips: [...l.cantrips].sort((a, b) => Number(knows(a)) - Number(knows(b))).slice(0, l.count), spell: l.spells.find(n => !knows(n)) ?? l.spells[0] } : {}),
   };
 }
 
@@ -234,6 +256,9 @@ export function featProblems(f     , spellKnown                           )     
   if (f.raises !== undefined && !(plain(f.raises) && names(f.raises.of) && f.raises.of.every((a        ) => Object.hasOwn(SCORES, a)) && whole(f.raises.by, 2))) out.push('"raises" needs abilities "of" which one goes up, "by" 1 or 2');
   if (f.style !== undefined && !Object.hasOwn(STYLES, String(f.style))) out.push(`"style" is one of ${Object.keys(STYLES).join(', ')}`);
   if (f.learns !== undefined && !whole(f.learns, 18)) out.push('"learns" is a number of skills');
+  if (f.training !== undefined && !names(f.training)) out.push('"training" lists sorts of armour and weapons');
+  if (f.masters !== undefined && !whole(f.masters, 3)) out.push('"masters" is a number of weapons');
+  if (f.proves !== undefined && !(f.proves === true && f.raises)) out.push('"proves" is true, and goes with "raises"');
   const t = f.teaches;
   if (t !== undefined && !(plain(t) && names(t.lists) && whole(t.cantrips, 4) && Object.values(t.usual ?? {}).every(l => names(l) && (l            ).every(spellKnown)))) out.push('"teaches" needs class "lists" and a number of "cantrips"');
   return out;

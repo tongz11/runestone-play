@@ -5,16 +5,16 @@
 // The rest keep their text and are surfaced as unimplemented (D9) rather than
 // silently doing nothing.
                                     
-import { parseDice } from './dice.js?v=mye0g5ha';
-import { spell as lookupSpell, content, spellHere } from './content.js?v=mye0g5ha';
-import { bestType, damageLessOf, diceFor, effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, typeOf } from './effects.js?v=mye0g5ha';
+import { parseDice } from './dice.js?v=mye1qhee';
+import { spell as lookupSpell, content, spellHere } from './content.js?v=mye1qhee';
+import { bestType, damageLessOf, diceFor, effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, typeOf } from './effects.js?v=mye1qhee';
                                                                                                                  
                                                    
-import { charmOf, charmReady, insteadOf, numbersFor } from './magic.js?v=mye0g5ha';
-import { holds } from './traits.js?v=mye0g5ha';
-import { obscuresFromText } from './zones.js?v=mye0g5ha';
-import { lentTo, notYet } from './again.js?v=mye0g5ha';
-import { kinOf, marksOf, slotTrades } from './alters.js?v=mye0g5ha';
+import { charmOf, charmReady, insteadOf, numbersFor } from './magic.js?v=mye1qhee';
+import { holds } from './traits.js?v=mye1qhee';
+import { obscuresFromText } from './zones.js?v=mye1qhee';
+import { lentTo, notYet } from './again.js?v=mye1qhee';
+import { kinOf, marksOf, slotTrades } from './alters.js?v=mye1qhee';
                                            
 
                             
@@ -112,6 +112,8 @@ import { kinOf, marksOf, slotTrades } from './alters.js?v=mye0g5ha';
                                                                                                                        
                
                                                                                 
+                                                  
+                     
                     
                                                                                              
                 
@@ -122,6 +124,9 @@ import { kinOf, marksOf, slotTrades } from './alters.js?v=mye0g5ha';
               
                                                
                   
+                         
+                 
+                                                                        
                                                                                                                 
                
                 
@@ -196,6 +201,7 @@ export function tooWild(c           , s           )                {
 export function rangeFor(s           , c           )                {
   if (s.altered) return s.range;
   const range = (ruleOf(s.name)?.rangeAt ?? []).reduce((range, [level, to]) => ((c.level ?? 1) >= level ? to : range), s.range);
+  if (range !== null && s.art && charmOf(c, s.name)?.usedUp) return Math.max(range, ...(c.traits ?? []).map(t => (t.lobs && range > 5 ? t.lobs : 0)));
   return range === null ? null : range + honedFor(s, c).farther;
 }
 
@@ -203,7 +209,7 @@ export function rangeFor(s           , c           )                {
 export function honedFor(s           , c           )                                                  {
   const out = { adds: 0, push: 0, farther: 0 };
   if (s.art || s.of || !c.traits || charmOf(c, s.name)?.only) return out;
-  for (const t of c.traits) if (t.honed?.school === s.school && (s.range ?? 0) >= 10 && holds(c, t)) out.farther += t.honed.far ?? 0;
+  for (const t of c.traits) if ((t.honed?.rolls ? s.attackRoll : t.honed?.school === s.school) && (s.range ?? 0) >= 10 && holds(c, t)) out.farther += t.honed .far ?? 0;
   for (const t of c.traits) if (t.honed?.spell === s.name && holds(c, t)) {
     if (t.honed.adds) out.adds += Math.max(0, c.mods[t.honed.adds]);
     out.push = Math.max(out.push, t.honed.push ?? 0);
@@ -252,6 +258,7 @@ export function costFor(c           , s           , turn        )               
   const cost = spellCost(s), charm = charmOf(c, s.name);
   if (givenTo(c, s)) return 'action';
   if (charm?.quick && charmReady(c, s.name)) return charm.quick;
+  if (s.name === 'Dispel Magic' && !turn?.bonusUsed && c.traits?.some(t => t.unweaves && holds(c, t))) return 'bonus';
   // Fleet Step: right after another Bonus Action it takes none.
   if (turn?.fleet && c.traits?.some(t => t.chains === s.name)) return 'free';
   return cost === 'action' && c.features?.fast && charm?.only && !charm.feature && !turn?.bonusUsed ? 'bonus' : cost;
@@ -267,6 +274,7 @@ export function rechargeProblem(c           , s           )                {
   const pool = Object.values(c.charms ?? {}).find(x => x.pool === s.recharges);
   if (s.empty && pool?.left) return `${pool.left} of ${s.recharges} left`;
   if (!pool || pool.left === null || pool.left >= pool.uses ) return `no use of ${s.recharges} is spent`;
+  if (s.leastSlot && !slotsRemaining(c).some((n, i) => n > 0 && i + 1 >= s.leastSlot )) return `no slot of level ${s.leastSlot} or higher`;
   return lowestSlotFor(c, 1) === null ? 'no spell slot left' : null;
 }
 

@@ -5,21 +5,21 @@
 //
 // `choicesFor` is the other half: what stands now, and what else it could be, for
 // a screen to draw. The screen sends back what it was shown, with one thing changed.
-import { Rng } from './rng.js?v=mye0g5ha';
-import { asCaster, campaignContent, casterOf, characterOptions, content, spell } from './content.js?v=mye0g5ha';
-import { alwaysPreparedFor, errorsOf, finalAbilities, POINT_BUY, pointBuySpent, spellsFor, toCharacterDef, validate } from './build.js?v=mye0g5ha';
+import { Rng } from './rng.js?v=mye1qhee';
+import { asCaster, campaignContent, casterOf, characterOptions, content, spell } from './content.js?v=mye1qhee';
+import { alwaysPreparedFor, errorsOf, finalAbilities, POINT_BUY, pointBuySpent, spellsFor, toCharacterDef, validate } from './build.js?v=mye1qhee';
                                                  
-import { deriveCharacter } from './character.js?v=mye0g5ha';
+import { deriveCharacter } from './character.js?v=mye1qhee';
                                                    
-import { alwaysOf, chosenKnows, chosenTraining, classRow, hireClasses, optionsFor } from './classes.js?v=mye0g5ha';
-import { combatantFromCharacter } from './combatant.js?v=mye0g5ha';
-import { kinFeats, originOf, takeFeat, usualChoice } from './feats.js?v=mye0g5ha';
+import { alwaysOf, chosenKnows, chosenTraining, classRow, hireClasses, optionsFor, taught } from './classes.js?v=mye1qhee';
+import { combatantFromCharacter } from './combatant.js?v=mye1qhee';
+import { featTraining, kinFeats, originOf, takeFeat, usualChoice } from './feats.js?v=mye1qhee';
                                                        
-import { gearFor, looksFor, lookOf, makeHire, worth } from './hires.js?v=mye0g5ha';
+import { gearFor, looksFor, lookOf, makeHire, worth } from './hires.js?v=mye1qhee';
                                                   
-import { choose, pickSlots } from './picks.js?v=mye0g5ha';
+import { choose, pickSlots } from './picks.js?v=mye1qhee';
                                                   
-import { hasResolvableEffect, playable, spellData } from './spells.js?v=mye0g5ha';
+import { hasResolvableEffect, playable, spellData } from './spells.js?v=mye1qhee';
                                                          
                                                   
                                                     
@@ -149,7 +149,7 @@ export function make(c          , asked        )       {
                                                                                             
                                                                                                    
                                                                                         
-                                                                                                      
+                                                                                                                    
                                                                                                           
                                                                                   
                          
@@ -181,6 +181,12 @@ function kinOf(s     )                             {
   };
 }
 
+/** What a background's feat does, or that there is none of that name here. */
+const taughtBy = (feat               )         => {
+  const f = (content().packs ?? []).flatMap(p => p.feats ?? []).find(x => x.name === String(feat).replace(/ \(.+\)$/, ''));
+  return !f || f.missing ? 'This feat is not part of the game' : f.card ?? '';
+};
+
 export function choicesFor(made                             )          {
   const { draft, sheet } = made, opts = characterOptions(), cls = casterOf(sheet.class, sheet.subclass), bg = opts.backgrounds[draft.backgroundKey ];
   const called = (key        )         => opts.skills.find((s     ) => s.key === key)?.name ?? key;
@@ -200,12 +206,12 @@ export function choicesFor(made                             )          {
     },
     subclasses: cls.subclasses.map((s     ) => ({ name: s.name, features: featuresIn(sheet.class, s.name) })),
     species: Object.values     (opts.species).filter(s => !s.isSubspecies).map(kinOf),
-    backgrounds: Object.values     (opts.backgrounds).map(b => ({ name: b.name, feat: b.feat ?? '', does: (content().packs ?? []).flatMap(p => p.feats ?? []).find(f => f.name === String(b.feat).replace(/ \(.+\)$/, ''))?.card ?? '', skills: b.skills.map(called), abilities: b.abilityOptions })),
+    backgrounds: Object.values     (opts.backgrounds).map(b => ({ name: b.name, card: b.card ?? '', feat: b.feat ?? '', does: taughtBy(b.feat), skills: b.skills.map(called), abilities: b.abilityOptions })),
     scores: { final: finalAbilities(draft), primary: cls.primaryAbility, budget: POINT_BUY.budget, spent: pointBuySpent(draft.baseAbilities), bonusTo: bg.abilityOptions },
     skills: { count: cls.skills.choose, from: cls.skills.from.filter((k        ) => !bg.skills.includes(k)).map((key        ) => ({ key, name: called(key) })), had: bg.skills.map(called) },
     feat: originOf(untaught),
     second: other ? kinFeats({ ...sheet, feats: sheet.feats .filter(t => t !== other) }) : [],
-    gear: gearFor(sheet.class, sheet.training),
+    gear: gearFor(sheet.class, [...sheet.training ?? [], ...featTraining(sheet), ...taught(sheet)]),
     picks: slots,
     spells: cls.spellcasting ? {
       cantrips: draft.cantrips.length, prepared: cls.spellcasting.preparedByLevel[draft.level],

@@ -2,16 +2,16 @@
 // Owns picking the targets (single, multiple, or an aimed area) and resolving
 // the save against them; `legendaryRescue` and `checkConcentration` are
 // shared.ts's job, called here the same way spellcasting.ts calls them.
-import { dropWard } from '../attack.js?v=mye0g5ha';
-import { damageLessOf, typeOf } from '../effects.js?v=mye0g5ha';
-import { areaCells, creaturesIn, resolveSaveEffect } from '../saves.js?v=mye0g5ha';
+import { dropWard } from '../attack.js?v=mye1qhee';
+import { damageLessOf, typeOf } from '../effects.js?v=mye1qhee';
+import { areaCells, creaturesIn, resolveSaveEffect } from '../saves.js?v=mye1qhee';
                                               
-import { bodySees, creatureDistance, sightCell } from '../grid.js?v=mye0g5ha';
+import { bodySees, creatureDistance, sightCell } from '../grid.js?v=mye1qhee';
                                        
                                                                      
-import { byId, checkConcentration, legendaryRescue, living, markDown, say, shelterFrom } from './shared.js?v=mye0g5ha';
-import { batterObjects } from './blasts.js?v=mye0g5ha';
-import { answerHurt } from './strike-back.js?v=mye0g5ha';
+import { byId, checkConcentration, legendaryRescue, living, markDown, say, shelterFrom } from './shared.js?v=mye1qhee';
+import { batterObjects } from './blasts.js?v=mye1qhee';
+import { answerHurt } from './strike-back.js?v=mye1qhee';
                                                          
 
 /**

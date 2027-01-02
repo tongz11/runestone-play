@@ -2,19 +2,19 @@
 // (Flurry of Blows, Stunning Strike, Step of the Wind, Patient Defense; D129). As in
 // stances.ts nothing is named: it reads what the creature has, and weighs it with the
 // engine's own previews (D12).
-import { attackOptions, attacksPerAction, inRange, living, occupancy } from '../engine/encounter.js?v=mye0g5ha';
+import { attackOptions, attacksPerAction, inRange, living, occupancy } from '../engine/encounter.js?v=mye1qhee';
                                                                 
-import { previewAttack } from '../engine/attack.js?v=mye0g5ha';
-import * as C from '../engine/conditions.js?v=mye0g5ha';
-import { canStopAt, creatureDistance, xy } from '../engine/grid.js?v=mye0g5ha';
-import { defensesOf, effectOf, givesAny, typeOf } from '../engine/effects.js?v=mye0g5ha';
-import { armsFor } from '../engine/encounter/lasting.js?v=mye0g5ha';
-import { creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=mye0g5ha';
+import { previewAttack } from '../engine/attack.js?v=mye1qhee';
+import * as C from '../engine/conditions.js?v=mye1qhee';
+import { canStopAt, creatureDistance, xy } from '../engine/grid.js?v=mye1qhee';
+import { defensesOf, effectOf, givesAny, typeOf } from '../engine/effects.js?v=mye1qhee';
+import { armsFor } from '../engine/encounter/lasting.js?v=mye1qhee';
+import { creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=mye1qhee';
                                                  
-import { charmOf, charmReady } from '../engine/magic.js?v=mye0g5ha';
-import { landingChance, poolOf, strikesLeft, strikesNow } from '../engine/encounter/strikes.js?v=mye0g5ha';
-import { beyondHelp, profileFor } from '../engine/encounter/shared.js?v=mye0g5ha';
-import { castable, slotsRemaining, spellData } from '../engine/spells.js?v=mye0g5ha';
+import { charmOf, charmReady } from '../engine/magic.js?v=mye1qhee';
+import { landingChance, poolOf, strikesLeft, strikesNow } from '../engine/encounter/strikes.js?v=mye1qhee';
+import { beyondHelp, profileFor } from '../engine/encounter/shared.js?v=mye1qhee';
+import { castable, slotsRemaining, spellData } from '../engine/spells.js?v=mye1qhee';
                                                         
                                                            
 

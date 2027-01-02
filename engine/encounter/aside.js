@@ -1,21 +1,21 @@
 // What a Reaction or a blow does to where people stand and to whom it goes on to (D137):
 // gone in a step from whoever hurt them, or there beside whoever was just hurt; an attack
 // turned onto somebody else; one that missed thrown at another; harm sent back, or put off.
-import { effectiveAc } from '../attack.js?v=mye0g5ha';
-import { givesAny } from '../effects.js?v=mye0g5ha';
-import { canStopAt, costMap, creatureDistance, bodySees, idx, pathTo } from '../grid.js?v=mye0g5ha';
+import { effectiveAc } from '../attack.js?v=mye1qhee';
+import { givesAny } from '../effects.js?v=mye1qhee';
+import { canStopAt, costMap, creatureDistance, bodySees, idx, pathTo } from '../grid.js?v=mye1qhee';
                                        
-import { holds } from '../traits.js?v=mye0g5ha';
-import { rollSave, saveFailChance } from '../saves.js?v=mye0g5ha';
+import { holds } from '../traits.js?v=mye1qhee';
+import { rollSave, saveFailChance } from '../saves.js?v=mye1qhee';
                                                                                
                                                  
-import { strike } from './attacks.js?v=mye0g5ha';
-import { crossTo, letSlip } from './movement.js?v=mye0g5ha';
-import { takes } from './reacts.js?v=mye0g5ha';
-import { living, say, tellAgain } from './shared.js?v=mye0g5ha';
-import { hurt } from './sure.js?v=mye0g5ha';
-import { inRange, occupancy } from './targeting.js?v=mye0g5ha';
-import { zonesEntered } from './zone-effects.js?v=mye0g5ha';
+import { strike } from './attacks.js?v=mye1qhee';
+import { crossTo, letSlip } from './movement.js?v=mye1qhee';
+import { takes } from './reacts.js?v=mye1qhee';
+import { living, say, tellAgain } from './shared.js?v=mye1qhee';
+import { hurt } from './sure.js?v=mye1qhee';
+import { inRange, occupancy } from './targeting.js?v=mye1qhee';
+import { zonesEntered } from './zone-effects.js?v=mye1qhee';
 
 /** How far off their nearest enemy is from there. */
 function room(e           , c           , at       )         {

@@ -7,23 +7,30 @@
 // One table of effects for all of them. An item is a line in items.json, and
 // `describeTrigger` in magic.ts reads the same fields to say what it does.
 // What a trigger kills or hits sets off no other trigger.
-import * as C from '../conditions.js?v=mye0g5ha';
-import { givesAny, typeOf } from '../effects.js?v=mye0g5ha';
-import { parseDice, rollDamage } from '../dice.js?v=mye0g5ha';
-import { CELL_FEET, creatureDistance } from '../grid.js?v=mye0g5ha';
-import { awake, spendCharm } from '../magic.js?v=mye0g5ha';
-import { under } from '../traits.js?v=mye0g5ha';
+import * as C from '../conditions.js?v=mye1qhee';
+import { givesAny, typeOf } from '../effects.js?v=mye1qhee';
+import { parseDice, rollDamage } from '../dice.js?v=mye1qhee';
+import { CELL_FEET, creatureDistance } from '../grid.js?v=mye1qhee';
+import { awake, spendCharm } from '../magic.js?v=mye1qhee';
+import { under } from '../traits.js?v=mye1qhee';
                                           
                                                                 
-import { takes } from './reacts.js?v=mye0g5ha';
+import { takes } from './reacts.js?v=mye1qhee';
                                                  
-import { fallFrom, giveTemp, heal, beyondHelp, living, markDown, say, vexKey } from './shared.js?v=mye0g5ha';
-import { shove, tooBig } from './shove.js?v=mye0g5ha';
-import { playPower } from './spellcasting.js?v=mye0g5ha';
-import { hurt, takesHold } from './sure.js?v=mye0g5ha';
-import { zonesEntered } from './zone-effects.js?v=mye0g5ha';
+import { give } from './effects.js?v=mye1qhee';
+import { fallFrom, giveTemp, heal, beyondHelp, living, markDown, say, vexKey } from './shared.js?v=mye1qhee';
+import { shove, tooBig } from './shove.js?v=mye1qhee';
+import { playPower } from './spellcasting.js?v=mye1qhee';
+import { hurt, takesHold } from './sure.js?v=mye1qhee';
+import { zonesEntered } from './zone-effects.js?v=mye1qhee';
 
                             
+                                                                                        
+                      
+                   
+                                                                                         
+                      
+                   
                                                    
                     
                                                    
@@ -62,6 +69,9 @@ export function setOff(e           , c           , on        , how            = 
     if (t.on !== on || (t.weapon && t.weapon !== how.weapon) || !awake(c, t)) continue;
     if (t.melee !== undefined && t.melee !== how.melee) continue;
     if (t.above && !how.above) continue;
+    if (t.mastery && how.mastery !== 'Push') continue;
+    if ((t.second && !how.second) || (t.offTurn && e.turn.id === c.id)) continue;
+    if (t.foes && living(e).filter(x => x.side !== c.side && x.position && creatureDistance(c, x, e.map) <= CELL_FEET).length < t.foes) continue;
     if (t.hampered && !how.hampered) continue;
     if (t.moved && (e.turn.id !== c.id || (e.turn.moved ?? 0) < t.moved)) continue;
     if (t.slot && !how.slot) continue;
@@ -83,12 +93,14 @@ export function setOff(e           , c           , on        , how            = 
     if (t.frail && c.hp * 2 > c.maxHp) continue;
     const key = `${c.id}/${i}`;
     if (!t.every && e.turn.fired?.includes(key)) continue;
-    const who = reached(e, c, t, how.other, how.into, on);
+    const all = t.to === 'behind' ? left(e, c, t, how.from) : reached(e, c, t, how.other, how.into, on);
+    const who = t.most === undefined ? all : all.sort((a, b) => a.hp / a.maxHp - b.hp / b.maxHp).slice(0, typeof t.most === 'number' ? t.most : Math.max(1, c.mods[t.most]));
     if (!who.length || !agreed(e, c, t, who[0], on, how)) continue;
     e.turn.fired = [...(e.turn.fired ?? []), key];
     if (t.chance && e.rng.roll(t.chance) !== t.chance) continue;
     if (t.left) t.left--;
     if (t.pool) spendCharm(c, poolNamed(c, t.pool) , 1);
+    if (t.ends) c.boons = (c.boons ?? []).filter(b => ![t.ends ].flat().includes(b.spell));
     if (t.clears && how.other?.boons) how.other.boons = how.other.boons.filter(b => !(b.spell === t.bears && b.source === c.id));
     for (const x of who) act(e, c, x, t, how);
   }
@@ -133,6 +145,10 @@ export function saveFailed(e           , t           , by                       
   for (const c of living(e)) if (c.side !== t.side && c.triggers?.some(x => x.on === 'foeFails' && (!x.mine || c === by))) setOff(e, c, 'foeFails', { other: t, used: name });
 }
 
+/** Every enemy near where they stood a moment ago. */
+const left = (e           , c           , t      , from               )              => (from
+  ? living(e).filter(x => x.side !== c.side && x.position && creatureDistance({ ...c, position: from }, x, e.map) <= (t.within ?? CELL_FEET)) : []);
+
 /** Whoever it works on. Nobody at all, and it is not used up. */
 function reached(e           , c           , t      , other            , into            , on         )              {
   const near = (from           , x           )          => creatureDistance(from, x, e.map) <= (t.within ?? CELL_FEET);
@@ -172,6 +188,8 @@ function act(e           , c           , x           , t      , how           ) 
     if (back) note(`${x.name} regains ${back} hit points.`, { healed: back });
   }
   if (t.temp || t.perSlot?.temp) giveTemp(e, x, (t.temp ? rollDamage(e.rng, parseDice(t.temp)).total : 0) + (t.perSlot?.temp ?? 0) * slot, t.item);
+  if (t.tempRolled && how.weaponDice) giveTemp(e, c, how.weaponDice, t.item);
+  if (t.leaves && x.hp > 0) give(e, x, { spell: t.item, source: c.id, appliesTo: [], gives: structuredClone(t.leaves), untilSource: true });
   if (t.wraps && how.die) {
     const wrap = e.rng.roll(how.die);
     x.boons = [...(x.boons ?? []).filter(b => b.spell !== t.item), { spell: t.item, source: c.id, appliesTo: [], wrap }];
@@ -195,7 +213,7 @@ function act(e           , c           , x           , t      , how           ) 
   }
   if (t.regain) {
     const all = Object.values(c.charms ?? {}), it = all.find(x => x.pool === t.regain .pool) ?? c.charms?.[t.regain.pool];
-    const back = it && it.left !== null ? Math.min(t.regain.count + (t.perSlot?.back ?? 0) * slot, it.uses  - it.left) : 0;
+    const back = it && it.left !== null ? Math.min(t.regain.count + (t.regain.die ? e.rng.roll(t.regain.die) : 0) + (t.perSlot?.back ?? 0) * slot, it.uses  - it.left) : 0;
     if (back > 0) { spendCharm(c, it , -back); note(`${back} ${t.regain.pool} back.`); }
   }
   if (t.inspires && !x.inspired) { x.inspired = true; note(`${x.name} has Heroic Inspiration.`); }
@@ -255,11 +273,11 @@ function sweptAway(e           , c           , t           , was       )       {
  * driven into something (D116). `weapon` is what did it, for a weapon whose
  * own trigger that is.
  */
-export function thrown(e           , c           , from       , t           , feet        , weapon         )                                  {
+export function thrown(e           , c           , from       , t           , feet        , weapon         , mastery         )                                  {
   const was = { ...t.position  }, { moved, fell, into, swept } = shove(e, from, t, feet);
   if (swept) sweptAway(e, c, t, was);
   else if (fell) fallFrom(e, t, fell);
   else if (moved) zonesEntered(e, t, was);
-  if (into && t.hp > 0) setOff(e, c, 'slam', { other: t, into: into === 'solid' ? undefined : into, weapon });
+  if (into && t.hp > 0) setOff(e, c, 'slam', { other: t, into: into === 'solid' ? undefined : into, weapon, mastery });
   return { moved, fell };
 }

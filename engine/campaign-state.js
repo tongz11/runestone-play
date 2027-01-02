@@ -9,29 +9,29 @@
 // The campaign owns the characters and a run borrows them. `active.run` stays as
 // it was when the fight began until `finishFight` brings the results home, so
 // the fight can be saved, reloaded or thrown away without the campaign noticing.
-import { isHero } from './encounter/called.js?v=mye0g5ha';
-import { Rng } from './rng.js?v=mye0g5ha';
-import { featuresFor } from './packs.js?v=mye0g5ha';
-import { baseClass, campaignContent, casterOf, catalogued, content, characterOptions, mission, packsHere, spellHere, usePacks, ware } from './content.js?v=mye0g5ha';
+import { isHero } from './encounter/called.js?v=mye1qhee';
+import { Rng } from './rng.js?v=mye1qhee';
+import { featuresFor } from './packs.js?v=mye1qhee';
+import { baseClass, campaignContent, casterOf, catalogued, content, characterOptions, mission, packsHere, spellHere, usePacks, ware } from './content.js?v=mye1qhee';
                                                                  
-import { abilityMod, deriveCharacter } from './character.js?v=mye0g5ha';
-import { MAX_LEVEL } from './build.js?v=mye0g5ha';
-import { newBook, PAGES_A_LEVEL, spellbookFor, unwritten } from './spellbook.js?v=mye0g5ha';
+import { abilityMod, deriveCharacter } from './character.js?v=mye1qhee';
+import { MAX_LEVEL } from './build.js?v=mye1qhee';
+import { newBook, PAGES_A_LEVEL, spellbookFor, unwritten } from './spellbook.js?v=mye1qhee';
                                                      
-import { classRow, hireClasses, savantOf } from './classes.js?v=mye0g5ha';
-import { featuresOf } from './features.js?v=mye0g5ha';
-import { knowsMore } from './newcomers.js?v=mye0g5ha';
-import { featCalled, withOrigin } from './feats.js?v=mye0g5ha';
+import { classRow, hireClasses, savantOf, taught } from './classes.js?v=mye1qhee';
+import { featuresOf } from './features.js?v=mye1qhee';
+import { knowsMore } from './newcomers.js?v=mye1qhee';
+import { featCalled, featTraining, withOrigin } from './feats.js?v=mye1qhee';
 import {
   beginEncounter, deserializeRun, finishEncounter, partyAlive, serializeRun, shortRest, startRun,
-} from './campaign.js?v=mye0g5ha';
+} from './campaign.js?v=mye1qhee';
                                          
                                                            
-import { deserializeEncounter, serializeEncounter } from './encounter.js?v=mye0g5ha';
+import { deserializeEncounter, serializeEncounter } from './encounter.js?v=mye1qhee';
                                                 
-import { armorProblems, hasProperty, weaponProblems } from './proficiency.js?v=mye0g5ha';
-import { ATTUNED, BELT, PLACES, riderOf } from './magic.js?v=mye0g5ha';
-import { RARITIES, usedUp } from './campaign-content.js?v=mye0g5ha';
+import { armorProblems, hasProperty, weaponProblems } from './proficiency.js?v=mye1qhee';
+import { ATTUNED, BELT, PLACES, riderOf } from './magic.js?v=mye1qhee';
+import { RARITIES, usedUp } from './campaign-content.js?v=mye1qhee';
                                                         
 
 /**
@@ -356,7 +356,7 @@ export const withMember = (c          , key        , change                     
 
 /** Why somebody cannot use a weapon, armour or shield, counting what else they wear. */
 const unfit = (def           , abilities               , w      )           =>
-  (!w.base ? [] : (w.kind === 'weapon' ? weaponProblems : armorProblems)({ ...def, abilities, ...(w.kind === 'weapon' && bondsWith(def, w.base) ? { training: [...def.training ?? [], 'martial'] } : {}) }, w.base));
+  (!w.base ? [] : (w.kind === 'weapon' ? weaponProblems : armorProblems)({ ...def, abilities, training: [...def.training ?? [], ...featTraining(def), ...taught(def), ...(w.kind === 'weapon' && bondsWith(def, w.base) ? ['martial'] : [])] }, w.base));
 
 /** A pact makes them trained with the weapon it is made with, any melee weapon there is (Pact of the Blade). */
 const bondsWith = (def           , base        )          => !hasProperty(base, 'Ammunition')

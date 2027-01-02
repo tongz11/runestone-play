@@ -5,15 +5,15 @@
 // `attackOptions` asks here before the choice is made, so that the odds shown, the
 // computer's sums and the roll are one answer.
                                           
-import { bestType } from '../effects.js?v=mye0g5ha';
-import { holds, under } from '../traits.js?v=mye0g5ha';
+import { bestType } from '../effects.js?v=mye1qhee';
+import { holds, under } from '../traits.js?v=mye1qhee';
                                                  
                                                                   
                                                  
-import { give } from './effects.js?v=mye0g5ha';
-import { say, stride } from './shared.js?v=mye0g5ha';
-import { landingProblem } from './strikes.js?v=mye0g5ha';
-import { thrown } from './triggers.js?v=mye0g5ha';
+import { give } from './effects.js?v=mye1qhee';
+import { say, stride } from './shared.js?v=mye1qhee';
+import { landingProblem } from './strikes.js?v=mye1qhee';
+import { thrown } from './triggers.js?v=mye1qhee';
 
 const blowKey = (c           , x              )         => `${x.of}/${c.id}`;
 

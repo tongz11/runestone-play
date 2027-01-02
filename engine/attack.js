@@ -4,13 +4,13 @@
 // the UI shows "68% to hit" from it, so the maths lives here once and nowhere
 // else. It is pure -- it consumes no randomness and mutates nothing.
                                     
-import { averageDice, averageDie, bestOfTwo, foreseen, luckOdds, lucky, rethrow, rollD20, rollDamage, resolveMode } from './dice.js?v=mye0g5ha';
-import { atTable } from './reacts.js?v=mye0g5ha';
-import { spendCharm } from './magic.js?v=mye0g5ha';
-import { holds } from './traits.js?v=mye0g5ha';
-import * as C from './conditions.js?v=mye0g5ha';
-import { acWith, armed, bestType, damageLessOf, defensesTo, hitDice, imageChance, imagesBetween, meanSigned, rollSigned, strikeFlat } from './effects.js?v=mye0g5ha';
-import { rollSave, saveFailChance } from './saves.js?v=mye0g5ha';
+import { averageDice, averageDie, bestOfTwo, foreseen, luckOdds, lucky, rethrow, rollD20, rollDamage, resolveMode } from './dice.js?v=mye1qhee';
+import { atTable } from './reacts.js?v=mye1qhee';
+import { spendCharm } from './magic.js?v=mye1qhee';
+import { holds } from './traits.js?v=mye1qhee';
+import * as C from './conditions.js?v=mye1qhee';
+import { acWith, armed, bestType, damageLessOf, defensesTo, hitDice, imageChance, imagesBetween, meanSigned, rollSigned, strikeFlat } from './effects.js?v=mye1qhee';
+import { rollSave, saveFailChance } from './saves.js?v=mye1qhee';
                    
                                                                       
                                                        
@@ -35,6 +35,8 @@ export const COVER_AC                        = {
                                                                                       
                                             
                                                                                                 
+                
+                                                                                                     
                 
                                                                                                   
                         
@@ -70,12 +72,15 @@ export const COVER_AC                        = {
                  
 
 /** Great Weapon Fighting: a 1 or 2 on a two-handed weapon's own dice counts as 3. */
-const leastOf = (c           , p               )         => (p.twoHanded && c.features?.great ? 3 : 1);
+const floorsOf = (c           , p               ) => (c.traits ?? []).flatMap(t => (t.floors && !p.magic && t.floors.arms.some(k => p.kinds?.includes(k)) && holds(c, t) ? [t.floors] : []));
+const leastOf = (c           , p               )         => Math.max(p.twoHanded && c.features?.great ? 3 : 1, ...(c.traits ? floorsOf(c, p).map(f => f.least ?? 1) : []));
+/** Whether a 1 on the weapon's own dice is thrown again, once. */
+const noOnes = (c           , p               )          => Boolean(c.traits && floorsOf(c, p).some(f => f.again));
 /** The mean of a die none of whose faces counts for less than `least`. */
 const meanOf = (die        , least        )         => averageDie(die) + (least * (least - 1)) / 2 / die;
 /** What a hit is made of: the weapon's own dice, then everything on top. */
 export const partsOf = (c           , p               , o               )               => {
-  const shift = strikeFlat(c, p) - (o.less ?? 0);
+  const shift = strikeFlat(c, p, Boolean(o.adjacent)) + (o.more ?? 0) - (o.less ?? 0);
   return [...p.damage.map((d, i) => (i || !shift ? d : { ...d, bonus: d.bonus + shift })), ...p.extra, ...hitDice(c, p), ...(o.extra ?? []).filter(x => !x.twice)];
 };
 const twice = (o               , i        )          => i === 0 && Boolean(o.extra?.some(x => x.twice));
@@ -171,7 +176,8 @@ export function previewAttack(
   packets.forEach((d, i) => {
     const mult = damageMultiplier(d.type, defenses), odd = d.rerolls || d.bursts;
     const again = twice(opts, i), own = i < profile.damage.length ? least : 1;
-    const dice = again ? bestOfTwo(d.count, d.die, own) : odd ? averageDice({ ...d, bonus: 0 }) : d.count * meanOf(d.die, own);
+    const ones = own < 2 && i < profile.damage.length && noOnes(attacker, profile) ? d.count * (d.die - 1) / 2 / d.die : 0;
+    const dice = ones + (again ? bestOfTwo(d.count, d.die, own) : odd ? averageDice({ ...d, bonus: 0 }) : d.count * meanOf(d.die, own));
     averageOnHit += (dice + d.bonus) * mult;
     averageOnCrit += ((again ? bestOfTwo(2 * d.count, d.die, own) : odd ? averageDice({ ...d, count: 2 * d.count, bonus: 0 }) : 2 * dice) + d.bonus) * mult;
   });
@@ -275,6 +281,7 @@ export function applyDamage(target           , packets                , from    
   }
   target.hp = Math.max(0, target.hp - applied);
   if (applied > 0 && target.conditions.some(x => x.wakes)) target.conditions = target.conditions.filter(x => !x.wakes);
+  if (target.temporaryHp <= 0 && target.boons?.some(b => b.withTemp)) target.boons = target.boons.filter(b => !b.withTemp);
   if (applied > 0 && target.boons?.some(b => b.wakes)) target.boons = target.boons.filter(b => !b.wakes);
   // Any harm breaks a turning (D128).
   if (applied > 0) target.conditions = target.conditions.filter(x => x.spell !== 'Turn Undead');
@@ -335,7 +342,7 @@ export function resolveAttack(
 
   // Whoever holds a die or a reaction for this roll has their say first (D129).
   if (cover !== 'total' && atTable()) {
-    attackRoll = atTable() .test(attacker, attackRoll, { kind: 'attack', passes: lands, need: targetAc, target });
+    attackRoll = atTable() .test(attacker, attackRoll, { kind: 'attack', passes: lands, need: targetAc, target, melee: profile.attackType === 'melee' || (profile.attackType !== 'ranged' && Boolean(opts.adjacent)) });
     hit = lands(attackRoll);
   }
 
@@ -373,6 +380,10 @@ export function resolveAttack(
       const least = i < profile.damage.length ? leastOf(attacker, profile) : 1;
       let r = rollDamage(rng, d, [], critical, least);
       if (twice(opts, i)) { const other = rollDamage(rng, d, [], critical, least); if (other.total > r.total) r = other; }
+      if (least < 2 && i < profile.damage.length && r.rolls.includes(1) && noOnes(attacker, profile)) {
+        const rolls = r.rolls.map(n => (n === 1 ? rng.roll(d.die) : n)), sum = (xs          )         => xs.reduce((a, b) => a + b, 0);
+        r = { ...r, rolls, kept: rolls, total: r.total - sum(r.rolls) + sum(rolls) };
+      }
       const low = i === 0 && opts.rethrows && r.rolls.length ? Math.min(...r.rolls) : 0;
       if (low && low * 2 <= d.die) {
         opts.rethrows ();
@@ -388,7 +399,7 @@ export function resolveAttack(
 
   // Taken off before it is halved.
   if (hit) shave(damage, atTable()?.damage(attacker, target, damage.reduce((n, d) => n + d.amount, 0),
-    { types: [...damage].sort((a, b) => b.amount - a.amount).map(d => d.type), ranged: profile.attackType === 'ranged' || !opts.adjacent && profile.attackType !== 'melee' }) ?? 0);
+    { types: [...damage].sort((a, b) => b.amount - a.amount).map(d => d.type), ranged: profile.attackType === 'ranged' || !opts.adjacent && profile.attackType !== 'melee', magic: Boolean(profile.magic), parts: damage.map(d => ({ ...d })) }) ?? 0);
 
   if (hit && opts.halve?.(damage.reduce((n, d) => n + d.amount, 0))) for (const d of damage) d.amount = Math.floor(d.amount / 2);
 

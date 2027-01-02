@@ -3,17 +3,17 @@
 //
 // It is an ordinary boon with `turns` left on it: 2 as it begins, one for the turn under
 // way and one for the next, and 2 again whenever it is fed on its holder's own turn.
-import * as C from '../conditions.js?v=mye0g5ha';
-import { ruleOf } from '../effects.js?v=mye0g5ha';
+import * as C from '../conditions.js?v=mye1qhee';
+import { ruleOf } from '../effects.js?v=mye1qhee';
                                                
-import { speedOf } from '../grid.js?v=mye0g5ha';
-import { rollSave } from '../saves.js?v=mye0g5ha';
-import { breakConcentration } from '../spells.js?v=mye0g5ha';
-import { holds } from '../traits.js?v=mye0g5ha';
+import { speedOf } from '../grid.js?v=mye1qhee';
+import { rollSave } from '../saves.js?v=mye1qhee';
+import { breakConcentration } from '../spells.js?v=mye1qhee';
+import { holds } from '../traits.js?v=mye1qhee';
                                                    
                                                  
-import { endBoon } from './effects.js?v=mye0g5ha';
-import { dropConcentrationEffects, say } from './shared.js?v=mye0g5ha';
+import { endBoon } from './effects.js?v=mye1qhee';
+import { dropConcentrationEffects, say } from './shared.js?v=mye1qhee';
 
 const LASTS = 2;
 const states = (c           )                                    =>

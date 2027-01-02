@@ -7,35 +7,36 @@
 // spells, saves, zones, grid) and on `Encounter` / `Intent` / `LogEntry` /
 // `TurnState` as *types* from encounter.ts -- never as values -- so nothing
 // here can form a runtime import cycle with the modules that use it.
-import { breakConcentration, concentrationDc, removeBoons } from '../spells.js?v=mye0g5ha';
-import { rollSave } from '../saves.js?v=mye0g5ha';
+import { breakConcentration, concentrationDc, removeBoons } from '../spells.js?v=mye1qhee';
+import { rollSave } from '../saves.js?v=mye1qhee';
                                                     
-import { dropZonesFor } from '../zones.js?v=mye0g5ha';
+import { dropZonesFor } from '../zones.js?v=mye1qhee';
                                         
-import * as C from '../conditions.js?v=mye0g5ha';
-import { roll, rollDamage } from '../dice.js?v=mye0g5ha';
-import { applyDamage, COVER_AC } from '../attack.js?v=mye0g5ha';
+import * as C from '../conditions.js?v=mye1qhee';
+import { holds } from '../traits.js?v=mye1qhee';
+import { roll, rollDamage } from '../dice.js?v=mye1qhee';
+import { applyDamage, COVER_AC } from '../attack.js?v=mye1qhee';
                                           
-import { bodyCover, canStand, movementClass, occupancyOf, sightCell, speedOf } from '../grid.js?v=mye0g5ha';
-import { crosses, dropWalls } from './walls.js?v=mye0g5ha';
-import { TERRAIN } from '../grid.js?v=mye0g5ha';
+import { bodyCover, canStand, movementClass, occupancyOf, sightCell, speedOf } from '../grid.js?v=mye1qhee';
+import { crosses, dropWalls } from './walls.js?v=mye1qhee';
+import { TERRAIN } from '../grid.js?v=mye1qhee';
                                                               
                                                                                   
                                                       
                                                                               
-import { giveAway, quietKey } from './hiding.js?v=mye0g5ha';
-import { endStates, standsUp } from './states.js?v=mye0g5ha';
-import { asChosen } from './tricks.js?v=mye0g5ha';
-import { flySpeed, givesAny, healDice, steadyAt10 } from '../effects.js?v=mye0g5ha';
-import { dismiss, vanish } from './called.js?v=mye0g5ha';
-import { awake } from '../magic.js?v=mye0g5ha';
-import { afterAttack, dropEffects } from './effects.js?v=mye0g5ha';
-import { wasHit } from './strike-back.js?v=mye0g5ha';
-import { shareHarm } from './lasting.js?v=mye0g5ha';
-import { goHome } from './orders.js?v=mye0g5ha';
-import { loosen } from './marks.js?v=mye0g5ha';
-import { feast } from './gifts.js?v=mye0g5ha';
-import { softened } from './focus.js?v=mye0g5ha';
+import { giveAway, quietKey } from './hiding.js?v=mye1qhee';
+import { endStates, standsUp } from './states.js?v=mye1qhee';
+import { asChosen } from './tricks.js?v=mye1qhee';
+import { flySpeed, givesAny, healDice, steadyAt10 } from '../effects.js?v=mye1qhee';
+import { dismiss, vanish } from './called.js?v=mye1qhee';
+import { awake } from '../magic.js?v=mye1qhee';
+import { afterAttack, dropEffects } from './effects.js?v=mye1qhee';
+import { wasHit } from './strike-back.js?v=mye1qhee';
+import { shareHarm } from './lasting.js?v=mye1qhee';
+import { goHome } from './orders.js?v=mye1qhee';
+import { loosen } from './marks.js?v=mye1qhee';
+import { feast } from './gifts.js?v=mye1qhee';
+import { softened } from './focus.js?v=mye1qhee';
 
 /**
  * What cover adds to a Dexterity save against something that comes from `at`
@@ -82,7 +83,7 @@ export function* spiral(m           , centre       )                   {
 export function freshTurn(c           , slowedBy = 0, zones         = [], map            )            {
   for (const b of c.boons ?? []) if (b.leap) b.leap = { ...b.leap, used: false };
   // Stunned, held, turned: no action, no bonus action, nothing picked up (D128). Whether they can walk is their Speed's business.
-  const helpless = C.incapacitated(c);
+  const helpless = C.incapacitated(c) || givesAny(c, 'inert');
   return {
     id: c.id,
     // Slow's penalty bites here rather than in `speedOf`, because this is the
@@ -243,7 +244,7 @@ export function checkConcentration(e           , c           , damage        , b
   // Every harm comes past here, so whoever shares it is hurt here too.
   shareHarm(e, c, damage);
   if (!c.concentration) return;
-  const held = c.concentration, steady = c.traits?.filter(t => t.steadies && (t.steadies === true || t.steadies.school === held.school)) ?? [];
+  const held = c.concentration, steady = c.traits?.filter(t => t.steadies && (t.steadies === true || (!t.steadies.school || t.steadies.school === held.school)) && holds(c, t)) ?? [];
   if (held.firm || steady.some(t => t.steadies !== true && t.steadies .never)) return;
   const more = steady.flatMap(t => (t.steadies !== true && t.steadies .adds ? [{ source: t.name, value: Math.max(0, t.steadies .adds === 'spell' ? (c.spellSaveDc ?? 8 + c.proficiencyBonus) - 8 - c.proficiencyBonus : c.mods[t.steadies .adds]) }] : []));
   const dc = concentrationDc(damage);

@@ -9,54 +9,54 @@
 import {
   active, attackOptions, attacksPerAction, byId, canAffordUse, canReachInMelee, checkObjectAttack,
   escapableConditions, inRange, living, objectProfile, objectivesView, occupancy, reachOf,
-} from '../engine/encounter.js?v=mye0g5ha';
+} from '../engine/encounter.js?v=mye1qhee';
                                                                 
-import { effectOf, flySpeed, givesAny, ruleOf, typeOf } from '../engine/effects.js?v=mye0g5ha';
+import { effectOf, flySpeed, givesAny, ruleOf, typeOf } from '../engine/effects.js?v=mye1qhee';
                                                         
-import { effectiveAc, previewAttack } from '../engine/attack.js?v=mye0g5ha';
-import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from '../engine/saves.js?v=mye0g5ha';
+import { effectiveAc, previewAttack } from '../engine/attack.js?v=mye1qhee';
+import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from '../engine/saves.js?v=mye1qhee';
 import {
   ABILITY_KEY, areaOf, boonFor, castable, damageOf, healingFor, isSelfCentred, obscures, pushOf, saveEffectFor, costFor, rechargeProblem, slotsRemaining, beamsOf, honedFor, spellData, spellProfile, targetCountFor, TURNED, typedFor,
-} from '../engine/spells.js?v=mye0g5ha';
+} from '../engine/spells.js?v=mye1qhee';
 import {
   CELL_FEET, HIGH_GROUND_LEVELS, bodyCover, canStopAt, costMap, creatureDistance, distance, flowField,
   bodySees, idx, climbs, groundDistance, groundLevel, movementClass, occupiedCells, sightCell, speedOf, xy,
-} from '../engine/grid.js?v=mye0g5ha';
+} from '../engine/grid.js?v=mye1qhee';
                                                  
-import { jumperOf } from '../engine/grid.js?v=mye0g5ha';
+import { jumperOf } from '../engine/grid.js?v=mye1qhee';
                                               
-import { spentLoading } from '../engine/encounter/attacks.js?v=mye0g5ha';
-import { burning } from '../engine/encounter/escape.js?v=mye0g5ha';
-import { heldUp, inBlast } from '../engine/encounter/blasts.js?v=mye0g5ha';
-import { smokeBetween } from '../engine/encounter/targeting.js?v=mye0g5ha';
+import { spentLoading } from '../engine/encounter/attacks.js?v=mye1qhee';
+import { burning } from '../engine/encounter/escape.js?v=mye1qhee';
+import { heldUp, inBlast } from '../engine/encounter/blasts.js?v=mye1qhee';
+import { smokeBetween } from '../engine/encounter/targeting.js?v=mye1qhee';
                                                              
-import { asPosts, goesRound } from '../engine/encounter/walls.js?v=mye0g5ha';
-import { breach, canBear, drawWall, heatAt, inTheWay } from './walls.js?v=mye0g5ha';
-import { beyondHelp, objectAsCombatant, shelterFrom } from '../engine/encounter/shared.js?v=mye0g5ha';
-import { canCome, swings, teleportProblem } from '../engine/encounter/movement.js?v=mye0g5ha';
-import { foreseen, tooBig } from '../engine/encounter/shove.js?v=mye0g5ha';
-import { canGiveUpAttack, shoveOdds, shoveProblem } from '../engine/encounter/unarmed.js?v=mye0g5ha';
-import { takes } from '../engine/encounter/sure.js?v=mye0g5ha';
-import { inOmen } from '../engine/encounter/omens.js?v=mye0g5ha';
-import { hideProblem } from '../engine/encounter/hiding.js?v=mye0g5ha';
-import { areaRangeProblem, creatureTargetProblem, healedInArea, preserveLife, unsculpted } from '../engine/encounter/spellcasting.js?v=mye0g5ha';
+import { asPosts, goesRound } from '../engine/encounter/walls.js?v=mye1qhee';
+import { breach, canBear, drawWall, heatAt, inTheWay } from './walls.js?v=mye1qhee';
+import { beyondHelp, objectAsCombatant, shelterFrom } from '../engine/encounter/shared.js?v=mye1qhee';
+import { canCome, swings, teleportProblem } from '../engine/encounter/movement.js?v=mye1qhee';
+import { foreseen, tooBig } from '../engine/encounter/shove.js?v=mye1qhee';
+import { canGiveUpAttack, shoveOdds, shoveProblem } from '../engine/encounter/unarmed.js?v=mye1qhee';
+import { takes } from '../engine/encounter/sure.js?v=mye1qhee';
+import { inOmen } from '../engine/encounter/omens.js?v=mye1qhee';
+import { hideProblem } from '../engine/encounter/hiding.js?v=mye1qhee';
+import { areaRangeProblem, creatureTargetProblem, healedInArea, preserveLife, unsculpted } from '../engine/encounter/spellcasting.js?v=mye1qhee';
                                                      
-import * as C from '../engine/conditions.js?v=mye0g5ha';
-import { charmReady, numbersFor } from '../engine/magic.js?v=mye0g5ha';
+import * as C from '../engine/conditions.js?v=mye1qhee';
+import { charmReady, numbersFor } from '../engine/magic.js?v=mye1qhee';
                                                                           
-import { followsUp } from '../engine/encounter/strike-back.js?v=mye0g5ha';
-import { asksAttackRoll } from '../engine/spell-summary.js?v=mye0g5ha';
-import { versions } from './alters.js?v=mye0g5ha';
-import { markTargets, slotTrades } from '../engine/alters.js?v=mye0g5ha';
-import { averageDice } from '../engine/dice.js?v=mye0g5ha';
-import { withChoices, worthBeginning, worthBracing, worthKeeping, worthMarking, worthShaping } from './stances.js?v=mye0g5ha';
-import { blessTheBlade, bodily, rideTheBlow, tendTo } from './strikes.js?v=mye0g5ha';
-import { auraCompany } from '../engine/auras.js?v=mye0g5ha';
-import { ORDER, waiting } from '../engine/encounter/called.js?v=mye0g5ha';
-import { callPlan, holdWorth, isLasting, lastingPlan, laterWorth, orderPlan, ordersAbout } from './lasting.js?v=mye0g5ha';
-import { lulled, mustDo } from '../engine/encounter/orders.js?v=mye0g5ha';
-import { lentTo, notYet } from '../engine/again.js?v=mye0g5ha';
-import { armsFor, attackerOf, swingAt } from '../engine/encounter/lasting.js?v=mye0g5ha';
+import { followsUp } from '../engine/encounter/strike-back.js?v=mye1qhee';
+import { asksAttackRoll } from '../engine/spell-summary.js?v=mye1qhee';
+import { versions } from './alters.js?v=mye1qhee';
+import { markTargets, slotTrades } from '../engine/alters.js?v=mye1qhee';
+import { averageDice } from '../engine/dice.js?v=mye1qhee';
+import { withChoices, worthBeginning, worthBracing, worthKeeping, worthMarking, worthShaping } from './stances.js?v=mye1qhee';
+import { blessTheBlade, bodily, rideTheBlow, tendTo } from './strikes.js?v=mye1qhee';
+import { auraCompany } from '../engine/auras.js?v=mye1qhee';
+import { ORDER, waiting } from '../engine/encounter/called.js?v=mye1qhee';
+import { callPlan, holdWorth, isLasting, lastingPlan, laterWorth, orderPlan, ordersAbout } from './lasting.js?v=mye1qhee';
+import { lulled, mustDo } from '../engine/encounter/orders.js?v=mye1qhee';
+import { lentTo, notYet } from '../engine/again.js?v=mye1qhee';
+import { armsFor, attackerOf, swingAt } from '../engine/encounter/lasting.js?v=mye1qhee';
 
                           
                  

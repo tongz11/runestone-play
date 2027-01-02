@@ -4,70 +4,71 @@
 // preview, apply. D11 requires the AI to drive the fight through exactly these
 // calls, so anything a player can do must be expressible as an Intent and
 // anything the AI needs to know must be readable from here.
-import { Rng } from './rng.js?v=mye0g5ha';
-import { rethrow, rollD20 } from './dice.js?v=mye0g5ha';
-import { previewAttack } from './attack.js?v=mye0g5ha';
-import * as C from './conditions.js?v=mye0g5ha';
-import { givesAny } from './effects.js?v=mye0g5ha';
-import { spreadAuras } from './auras.js?v=mye0g5ha';
-import { resetZoneIds } from './zones.js?v=mye0g5ha';
+import { Rng } from './rng.js?v=mye1qhee';
+import { rethrow, rollD20 } from './dice.js?v=mye1qhee';
+import { previewAttack } from './attack.js?v=mye1qhee';
+import * as C from './conditions.js?v=mye1qhee';
+import { givesAny } from './effects.js?v=mye1qhee';
+import { spreadAuras } from './auras.js?v=mye1qhee';
+import { resetZoneIds } from './zones.js?v=mye1qhee';
                                        
 import {
   canStopAt, footprintFits, loadMap, movementClass, occupancyOf, speedOf,
-} from './grid.js?v=mye0g5ha';
+} from './grid.js?v=mye1qhee';
                                            
                                                                
-import { loadObjects, loadScenario } from './scenario.js?v=mye0g5ha';
+import { loadObjects, loadScenario } from './scenario.js?v=mye1qhee';
                                                                                                                
 import {
   active, byId, checkConcentration, checkFalls, dodgers, dropConcentrationEffects,
   expireMasteryRiders, freshMasteryFlags, freshTurn, hasVex, isSapped, legendaryRescue, living,
   markDown, profileFor, say, slowPenalty, spendMasteryRiders, spiral, vexKey,
-} from './encounter/shared.js?v=mye0g5ha';
+} from './encounter/shared.js?v=mye1qhee';
                                                           
 import {
   attackOptions, canReachInMelee, coverFor, getLegalActions, inRange, movementField, occupancy,
   reachableCells, reachOf,
-} from './encounter/targeting.js?v=mye0g5ha';
+} from './encounter/targeting.js?v=mye1qhee';
                                                                            
 import {
   placeZone, refreshEmanations, refreshZoneBoons, turnStamp, zonesEntered, zonesOnTurn,
-} from './encounter/zone-effects.js?v=mye0g5ha';
-import { checkBonds } from './encounter/lasting.js?v=mye0g5ha';
-import { heal } from './encounter/shared.js?v=mye0g5ha';
-import { doCast } from './encounter/spellcasting.js?v=mye0g5ha';
-import { doDouse, doEscape, escapableConditions } from './encounter/escape.js?v=mye0g5ha';
+} from './encounter/zone-effects.js?v=mye1qhee';
+import { checkBonds } from './encounter/lasting.js?v=mye1qhee';
+import { heal } from './encounter/shared.js?v=mye1qhee';
+import { doCast } from './encounter/spellcasting.js?v=mye1qhee';
+import { doDouse, doEscape, escapableConditions } from './encounter/escape.js?v=mye1qhee';
                                                                 
-import { doMove, opportunityThreats, swings } from './encounter/movement.js?v=mye0g5ha';
-import { attacksPerAction, doAttack } from './encounter/attacks.js?v=mye0g5ha';
-import { doShove } from './encounter/unarmed.js?v=mye0g5ha';
-import { doSaveAction } from './encounter/save-actions.js?v=mye0g5ha';
-import { doDrop, doPickup, doUse } from './encounter/objects.js?v=mye0g5ha';
+import { doMove, opportunityThreats, swings } from './encounter/movement.js?v=mye1qhee';
+import { attacksPerAction, doAttack } from './encounter/attacks.js?v=mye1qhee';
+import { hemmed, riseCost, strideOn } from './encounter/company.js?v=mye1qhee';
+import { doShove, loosen } from './encounter/unarmed.js?v=mye1qhee';
+import { doSaveAction } from './encounter/save-actions.js?v=mye1qhee';
+import { doDrop, doPickup, doUse } from './encounter/objects.js?v=mye1qhee';
 import {
   evaluateScenarioEnd, initObjectiveProgress, objectivesView,
-} from './encounter/objectives.js?v=mye0g5ha';
-import { beginWork, hiddenZones, workZones } from './encounter/objectives.js?v=mye0g5ha';
-import { callDue, callEarly, wavesView } from './encounter/waves.js?v=mye0g5ha';
-import { mayTrade, trade } from './encounter/trade.js?v=mye0g5ha';
+} from './encounter/objectives.js?v=mye1qhee';
+import { beginWork, hiddenZones, workZones } from './encounter/objectives.js?v=mye1qhee';
+import { callDue, callEarly, wavesView } from './encounter/waves.js?v=mye1qhee';
+import { mayTrade, trade } from './encounter/trade.js?v=mye1qhee';
                                                      
-import { inOmen, omensView } from './encounter/omens.js?v=mye0g5ha';
+import { inOmen, omensView } from './encounter/omens.js?v=mye1qhee';
                                                  
                                                                                                     
-import { endTurn } from './encounter/turns.js?v=mye0g5ha';
-import { seated } from './reacts.js?v=mye0g5ha';
-import { foretell, purse, tableFor } from './encounter/reacts.js?v=mye0g5ha';
-import { lateAnswers } from './encounter/answers.js?v=mye0g5ha';
-import { atLeast } from './magic.js?v=mye0g5ha';
-import { doHide, hideProblem } from './encounter/hiding.js?v=mye0g5ha';
-import { endStates } from './encounter/states.js?v=mye0g5ha';
-import { endShapes } from './encounter/shapes.js?v=mye0g5ha';
-import { chain, primeUp } from './encounter/focus.js?v=mye0g5ha';
-import { openUp } from './encounter/gifts.js?v=mye0g5ha';
-import { bringCompanions } from './encounter/called.js?v=mye0g5ha';
-import { setOff } from './encounter/triggers.js?v=mye0g5ha';
-import { goHome, mustDo, settleSides } from './encounter/orders.js?v=mye0g5ha';
-import { breakConcentration } from './spells.js?v=mye0g5ha';
-import { letGoOfNobody } from './encounter/effects.js?v=mye0g5ha';
+import { endTurn } from './encounter/turns.js?v=mye1qhee';
+import { seated } from './reacts.js?v=mye1qhee';
+import { foretell, purse, tableFor } from './encounter/reacts.js?v=mye1qhee';
+import { lateAnswers } from './encounter/answers.js?v=mye1qhee';
+import { atLeast } from './magic.js?v=mye1qhee';
+import { doHide, hideProblem } from './encounter/hiding.js?v=mye1qhee';
+import { endStates } from './encounter/states.js?v=mye1qhee';
+import { endShapes } from './encounter/shapes.js?v=mye1qhee';
+import { chain, primeUp } from './encounter/focus.js?v=mye1qhee';
+import { openUp } from './encounter/gifts.js?v=mye1qhee';
+import { bringCompanions } from './encounter/called.js?v=mye1qhee';
+import { setOff } from './encounter/triggers.js?v=mye1qhee';
+import { goHome, mustDo, settleSides } from './encounter/orders.js?v=mye1qhee';
+import { breakConcentration } from './spells.js?v=mye1qhee';
+import { letGoOfNobody } from './encounter/effects.js?v=mye1qhee';
                                                                      
 
                     
@@ -151,6 +152,11 @@ import { letGoOfNobody } from './encounter/effects.js?v=mye0g5ha';
                    
                                                                                                                     
                        
+                                                                                                                              
+                   
+                 
+                                                                                                   
+                 
                                                                      
               
                                                                                    
@@ -449,7 +455,7 @@ function carryOut(e           , intent        )             {
     case 'shove': doShove(e, c, intent); break;
     case 'dash': {
       if (!payForStep(e, c, intent.bonus, 'dash')) break;
-      const gain = speedOf(c, e.zones, e.map);
+      const gain = speedOf(c, e.zones, e.map) + strideOn(e, c, 'dash');
       e.turn.movementRemaining += gain;
       say(e, c, 'dash', `${c.name} Dashes (+${gain} ft).`);
       break;
@@ -457,13 +463,15 @@ function carryOut(e           , intent        )             {
     case 'aim':
       if (!c.features?.aims || e.turn.bonusUsed || e.turn.moved) { say(e, c, 'note', `${c.name} cannot take aim now.`); break; }
       e.turn.bonusUsed = true;
-      e.turn.movementRemaining = 0;
+      if (!c.traits?.some(t => t.stillAim)) e.turn.movementRemaining = 0;
       e.turn.aimed = true;
       say(e, c, 'note', `${c.name} takes steady aim.`);
       break;
     case 'disengage':
+      if (hemmed(e, c)) { say(e, c, 'note', `${c.name} cannot Disengage: ${hemmed(e, c)}.`); break; }
       if (!payForStep(e, c, intent.bonus, 'disengage')) break;
       e.turn.disengaged = true;
+      strideOn(e, c, 'disengage');
       say(e, c, 'disengage', `${c.name} Disengages.`);
       break;
     case 'hide': {
@@ -488,7 +496,7 @@ function carryOut(e           , intent        )             {
     case 'stand':
       // Standing up costs half your speed (§7.2).
       if (C.has(c, 'prone')) {
-        const cost = Math.floor(speedOf(c, e.zones, e.map) / 2);
+        const cost = riseCost(e, c);
         if (e.turn.movementRemaining < cost) {
           say(e, c, 'note', `${c.name} has too little movement left to stand.`);
         } else {
@@ -529,6 +537,7 @@ function carryOut(e           , intent        )             {
   refreshEmanations(e);
   refreshZoneBoons(e);
   checkFalls(e);
+  loosen(e);
   for (const x of e.combatants) endStates(e, x);
   checkBonds(e);
   beginWork(e, c);
@@ -564,22 +573,22 @@ export { endTurn };
 export { doEscape, escapableConditions };
                                    
 // D80: scenario loading, objects/items, and objective evaluation/view.
-export { loadScenario } from './scenario.js?v=mye0g5ha';
+export { loadScenario } from './scenario.js?v=mye1qhee';
              
                                                                                                                
                        
 export {
   canAffordUse, checkObjectAttack, inOperatingReach, objectProfile, operableObjects,
-} from './encounter/objects.js?v=mye0g5ha';
+} from './encounter/objects.js?v=mye1qhee';
 export { hiddenZones, inOmen, objectivesView, omensView, wavesView, workZones };
                                                                                                     
 // D75: the reaction policy hook's own types, and the deep-copy helper a host
 // uses to find out -- on a throwaway copy, never the real encounter -- whether
 // a step would ask anything before applying it for real.
                                                                                                                     
-export { ReactionPause } from './encounter/reaction-policy.js?v=mye0g5ha';
-export { cloneEncounter, deserializeEncounter, serializeEncounter } from './encounter/clone.js?v=mye0g5ha';
-export { openingRoutes, shelterOf } from './encounter/stations.js?v=mye0g5ha';
+export { ReactionPause } from './encounter/reaction-policy.js?v=mye1qhee';
+export { cloneEncounter, deserializeEncounter, serializeEncounter } from './encounter/clone.js?v=mye1qhee';
+export { openingRoutes, shelterOf } from './encounter/stations.js?v=mye1qhee';
                                                        
 
 function checkEnd(e           )       {

@@ -2,32 +2,34 @@
 // (`doAttack`), multiattack's count, and everything a mastery property does
 // once a hit (or, for Graze, a miss) has resolved -- Cleave's second swing,
 // Sap/Vex/Slow/Topple/Push, and the shove they share.
-import { applyDamage, effectiveAc, resolveAttack, rolledHarm } from '../attack.js?v=mye0g5ha';
-import * as C from '../conditions.js?v=mye0g5ha';
-import { armed, armLength, givesAny } from '../effects.js?v=mye0g5ha';
-import { rollSave } from '../saves.js?v=mye0g5ha';
-import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=mye0g5ha';
+import { applyDamage, effectiveAc, resolveAttack, rolledHarm } from '../attack.js?v=mye1qhee';
+import * as C from '../conditions.js?v=mye1qhee';
+import { armed, armLength, givesAny } from '../effects.js?v=mye1qhee';
+import { rollSave } from '../saves.js?v=mye1qhee';
+import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=mye1qhee';
                                                                           
-import { attackOptions, canReachInMelee, inRange, sneakKey } from './targeting.js?v=mye0g5ha';
-import { keepQuiet, playTricks } from './tricks.js?v=mye0g5ha';
+import { attackOptions, canReachInMelee, inRange, offhand, sneakKey } from './targeting.js?v=mye1qhee';
+import { wasLanded } from './company.js?v=mye1qhee';
+import { otherHand } from '../again.js?v=mye1qhee';
+import { keepQuiet, playTricks } from './tricks.js?v=mye1qhee';
 import {
   byId, checkConcentration, fallFrom, heal, legendaryRescue, living, markDown, objectAsCombatant, profileFor, say, spendMasteryRiders, spent, stride, tellAgain, vexKey,
-} from './shared.js?v=mye0g5ha';
-import { attackObject } from './objects.js?v=mye0g5ha';
-import { thingOptions } from './things.js?v=mye0g5ha';
-import { tooBig } from './shove.js?v=mye0g5ha';
-import { setOff, thrown } from './triggers.js?v=mye0g5ha';
-import { takesHold } from './sure.js?v=mye0g5ha';
-import { blowSpent, landingsOf, playBlow, takeUp } from './stances.js?v=mye0g5ha';
-import { payStrike, playLandings } from './strikes.js?v=mye0g5ha';
-import { drinkDeep } from './gifts.js?v=mye0g5ha';
-import { rolledAttack } from './states.js?v=mye0g5ha';
-import { shareHarm } from './lasting.js?v=mye0g5ha';
-import { foesAnswer } from './answers.js?v=mye0g5ha';
-import { ricochet } from './aside.js?v=mye0g5ha';
-import { warDie } from './reacts.js?v=mye0g5ha';
-import { answerHurt, answerMiss, followsUp, followUpSpent, sayFollowUp, wentFor } from './strike-back.js?v=mye0g5ha';
-import { shieldReaction } from './spellcasting.js?v=mye0g5ha';
+} from './shared.js?v=mye1qhee';
+import { attackObject } from './objects.js?v=mye1qhee';
+import { thingOptions } from './things.js?v=mye1qhee';
+import { tooBig } from './shove.js?v=mye1qhee';
+import { setOff, thrown } from './triggers.js?v=mye1qhee';
+import { takesHold } from './sure.js?v=mye1qhee';
+import { blowSpent, landingsOf, playBlow, takeUp } from './stances.js?v=mye1qhee';
+import { payStrike, playLandings } from './strikes.js?v=mye1qhee';
+import { drinkDeep } from './gifts.js?v=mye1qhee';
+import { rolledAttack } from './states.js?v=mye1qhee';
+import { shareHarm } from './lasting.js?v=mye1qhee';
+import { foesAnswer } from './answers.js?v=mye1qhee';
+import { ricochet } from './aside.js?v=mye1qhee';
+import { warDie } from './reacts.js?v=mye1qhee';
+import { answerHurt, answerMiss, followsUp, followUpSpent, sayFollowUp, wentFor } from './strike-back.js?v=mye1qhee';
+import { shieldReaction } from './spellcasting.js?v=mye1qhee';
                                                          
 
 /**
@@ -144,7 +146,7 @@ function applyMasteryOnHit(
           { detail: { target: target.id, mastery: m } });
         break;
       }
-      const { moved, fell } = thrown(e, c, c.position , target, 10);
+      const { moved, fell } = thrown(e, c, c.position , target, 10, undefined, 'Push');
       if (moved > 0) {
         say(e, c, 'note', `  Push: ${target.name} is driven back ${moved} feet${fell ? ' and over the edge' : ''}.`,
           { detail: { target: target.id, mastery: m } });
@@ -209,7 +211,10 @@ export function uncannyDodge(e           , target           , total        )    
 export const spentLoading = (e           , c           , p               )                =>
   (e.turn.id !== c.id || e.turn.attacksRemaining <= 0 ? null
     : p.loading && e.turn.loosed ? 'needs a whole action to load again'
-      : e.turn.bound && !p.swings ? 'the rest are for the weapon you are bonded to' : null);
+      : e.turn.bound && !p.swings ? 'the rest are for the weapon you are bonded to'
+        : offhand(e, c) && !otherHand(c, p, e.turn.offhand ) ? 'this one is for another melee weapon, in one hand' : null);
+
+
 
 export function doAttack(e           , c           , intent                                     )       {
   // D80: an object is a legal attack target too (destructible like a
@@ -280,9 +285,14 @@ export function doAttack(e           , c           , intent                     
     e.turn.lightSwing = !hasted && !givesAny(c, 'oneAttack') && nickBonus(e, c);
     e.turn.attacksRemaining = hasted ? 1 : attacksPerAction(c, profile) + (e.turn.lightSwing ? 1 : 0);
   }
+  e.turn.last = e.turn.attacksRemaining === 1;
+  const second = offhand(e, c);
+  if (!second && profile.kinds?.includes('light')) e.turn.light = profile.name ?? undefined;
   e.turn.attacksRemaining--;
   if (profile.loading) e.turn.loosed = true;
   strike(e, c, target, profile, profile.name ?? intent.actionName);
+  delete e.turn.last;
+  if (second) delete e.turn.offhand;
 }
 
 /** One attack, from the choice made with it to everything that comes of it. Also one made with a Reaction (strike-back.ts). */
@@ -343,14 +353,16 @@ export function strike(e           , c           , target           , profile   
   const lands = landings.filter(x => !x.sneak || sneaking);
   if (lands.length) playLandings(e, c, target, lands);
 
+  const seconds = Boolean(profile.kinds?.includes('light')) && e.turn.id === c.id && Boolean(e.turn.last) && Boolean(e.turn.lightSwing || e.turn.offhand);
   const melee = profile.attackType !== 'ranged' && canReachInMelee(c, target, armLength(c, profile), e.map);
-  const how = { other: target, weapon: profile.name, kinds: profile.kinds, melee, above: high, hampered, sneak: sneaking };
+  if (melee) wasLanded(e, c, target);
+  const how = { other: target, weapon: profile.name, kinds: profile.kinds, melee, above: high, hampered, second: seconds, sneak: sneaking, weaponDice: r.damageRolls[0]?.rolls.reduce((a, b) => a + b, 0) };
   setOff(e, c, 'hit', { ...how, types: profile.damage.map(d => d.type) });
   if (r.critical) setOff(e, c, 'crit', how);
   if (target.hp <= 0) setOff(e, c, 'kill', how);
   else setOff(e, target, 'hurt', { other: c, melee });
   warDie(e, c, target, r.critical);
-  answerHurt(e, target, c, r.taken ?? 0, rolledHarm(r));
+  answerHurt(e, target, c, r.taken ?? 0, { ...rolledHarm(r), melee });
   if (target.side !== c.side) foesAnswer(e, 'foeStrikes', c, `${c.name} hits ${target.name}`, target);
   return true;
 }

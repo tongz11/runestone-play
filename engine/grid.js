@@ -8,11 +8,11 @@
 // flyers clear boulders but not walls.
 // D100: the ground may have levels, 5 ft each. A map without them is flat, and
 // every function here then answers exactly as it did before levels existed.
-import { rawMap } from './content.js?v=mye0g5ha';
+import { rawMap } from './content.js?v=mye1qhee';
                                                      
                                                    
-import { effectiveSpeed } from './conditions.js?v=mye0g5ha';
-import { flySpeed, givesAny, jumpTimes, speedWith } from './effects.js?v=mye0g5ha';
+import { effectiveSpeed } from './conditions.js?v=mye1qhee';
+import { flySpeed, givesAny, jumpFeet, jumpTimes, speedWith } from './effects.js?v=mye1qhee';
 // Type-only: Zone is plain data (D33) and this stays erased at compile time,
 // so it draws no runtime edge back into zones.ts or the encounter/* modules
 // that build one -- grid.ts still imports nothing engine-shaped (D24).
@@ -238,13 +238,13 @@ export const climbs = (c           )          => (c.speed.climb ?? 0) > 0 || giv
  * standing. A 10 ft gap therefore takes Strength 10 and a run. Only creatures of one square jump; a bigger one
  * would need its whole body placed at both ends, and no map has asked for it.
  */
-                                                      
+                                                                                                                                               
 export function jumperOf(c           )                {
   if (movementClass(c) !== 'ground' || c.footprint !== 1) return null;
   // A Thief's Second-Story Work jumps with Dexterity (D128).
   const legs = Math.max(c.abilities?.str ?? 0, c.features?.climbs ? c.abilities.dex : 0) * jumpTimes(c);
-  const run = Math.floor(legs / CELL_FEET), stand = Math.floor(legs / 2 / CELL_FEET);
-  return run > 0 ? { run, stand } : null;
+  const more = jumpFeet(c), run = Math.floor((legs + more) / CELL_FEET), stand = Math.floor((legs / 2 + more) / CELL_FEET);
+  return run > 0 ? { run, stand, ...(c.traits?.some(t => t.springs) ? { up: 1          } : {}) } : null;
 }
 
                                                                                                 
@@ -451,8 +451,8 @@ function zoneCostAt(zones        , cell        , moverId        , cls           
 function footprintCost(
   m           , x        , y        , footprint        , cls               ,
   zones         = [], moverId = '',
-  /** Freedom of Movement: whatever can be crossed at all costs one. */
-  free = false,
+  /** Freedom of Movement: whatever can be crossed at all costs one. `land`: but for water. */
+  free                   = false,
   /** Walks on water. */
   wades = false,
 )         {
@@ -462,7 +462,7 @@ function footprintCost(
       if (!inBounds(m, x + dx, y + dy)) return Infinity;
       const i = idx(m, x + dx, y + dy);
       const ground = wades && terrainAt(m, i).height === 'water' ? 1 : enterCost(m, i, cls);
-      worst = Math.max(worst, free && Number.isFinite(ground) ? 1 : ground, free ? 1 : zoneCostAt(zones, i, moverId, cls));
+      worst = Math.max(worst, free && Number.isFinite(ground) && !(free === 'land' && terrainAt(m, i).height === 'water') ? 1 : ground, free ? 1 : zoneCostAt(zones, i, moverId, cls));
     }
   }
   return worst;
@@ -600,6 +600,7 @@ export function costMap(
   const dist = new Float64Array(n).fill(Infinity);
   const cls = movementClass(mover);
   const climber = climbs(mover), wades = givesAny(mover, 'wades');
+  const sure = givesAny(mover, 'freeMove') ? true : givesAny(mover, 'surefoot') ? 'land' : false;
   const start = idx(m, origin.x, origin.y);
 
   cost[start] = 0;
@@ -638,17 +639,18 @@ export function costMap(
         for (const l of leaps.from.get(cur) ?? []) if (l.gap <= jumper .stand) jump(cur, l, 0, 0);
         // Two squares in a straight line and off: the run-up is part of the one step, so the way back is known.
         for (const [dx, dy] of NEIGHBOURS) {
-          if (!inBounds(m, x + dx * 2, y + dy * 2)) continue;
-          const edge = leaps.from.get(idx(m, x + dx * 2, y + dy * 2))?.find(l => l.dx === dx && l.dy === dy);
+          const up = jumper .up ?? 2;
+          if (!inBounds(m, x + dx * up, y + dy * up)) continue;
+          const edge = leaps.from.get(idx(m, x + dx * up, y + dy * up))?.find(l => l.dx === dx && l.dy === dy);
           if (!edge || edge.gap <= jumper .stand || edge.gap > jumper .run) continue;
           let before = 0;
-          for (let k = 1; k <= 2 && Number.isFinite(before); k++) {
+          for (let k = 1; k <= up && Number.isFinite(before); k++) {
             const at = { x: x + dx * k, y: y + dy * k };
             before += footprintFits(m, at.x, at.y, 1, cls, occ, mover.id, mover.side)
-              ? (footprintCost(m, at.x, at.y, 1, cls, zones, mover.id, givesAny(mover, 'freeMove'), wades) + climbCost(m, { x: at.x - dx, y: at.y - dy }, at, 1, cls, climber)) * CELL_FEET
+              ? (footprintCost(m, at.x, at.y, 1, cls, zones, mover.id, sure, wades) + climbCost(m, { x: at.x - dx, y: at.y - dy }, at, 1, cls, climber)) * CELL_FEET
               : Infinity;
           }
-          jump(cur, edge, before, 2);
+          jump(cur, edge, before, up);
         }
       }
 
@@ -678,7 +680,7 @@ export function costMap(
         // D22: the anchor may only move where the whole footprint fits.
         if (!footprintFits(m, nx, ny, mover.footprint, cls, occ, mover.id, mover.side)) continue;
 
-        const step = footprintCost(m, nx, ny, mover.footprint, cls, zones, mover.id, givesAny(mover, 'freeMove'), wades)
+        const step = footprintCost(m, nx, ny, mover.footprint, cls, zones, mover.id, sure, wades)
           + climbCost(m, { x, y }, { x: nx, y: ny }, mover.footprint, cls, climber);
         if (!Number.isFinite(step)) continue;
 
@@ -769,7 +771,7 @@ export function flowField(
         let at = l.from, step = l.gap + 1;
         if (l.gap > jumper .stand) {   // back along the run-up
           const off = xy(m, l.from);
-          for (let k = 1; k <= 2 && Number.isFinite(step); k++) {
+          for (let k = 1; k <= (jumper .up ?? 2) && Number.isFinite(step); k++) {
             const a = { x: off.x - l.dx * k, y: off.y - l.dy * k }, b = { x: a.x + l.dx, y: a.y + l.dy };
             if (!inBounds(m, a.x, a.y) || !Number.isFinite(enterCost(m, idx(m, a.x, a.y), cls))) { step = Infinity; break; }
             step += enterCost(m, idx(m, b.x, b.y), cls) + climbCost(m, a, b, 1, cls, climber);

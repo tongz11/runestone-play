@@ -5,16 +5,17 @@
 // `apply` puts its answer in the place of anything else, so nobody gets out of it. Every
 // step is an ordinary intent, so a creature that has to flee pays for its movement and
 // draws opportunity attacks like anybody else.
-import * as C from '../conditions.js?v=mye0g5ha';
-import { givesAny } from '../effects.js?v=mye0g5ha';
+import * as C from '../conditions.js?v=mye1qhee';
+import { givesAny } from '../effects.js?v=mye1qhee';
                                            
-import { canStopAt, costMap, idx, pathTo, speedOf, xy } from '../grid.js?v=mye0g5ha';
-import { TURNED } from '../spells.js?v=mye0g5ha';
+import { canStopAt, costMap, idx, pathTo, speedOf, xy } from '../grid.js?v=mye1qhee';
+import { TURNED } from '../spells.js?v=mye1qhee';
                                                           
+import { riseCost } from './company.js?v=mye1qhee';
                                                          
-import { crossTo } from './movement.js?v=mye0g5ha';
-import { byId, living, say } from './shared.js?v=mye0g5ha';
-import { inRange, occupancy } from './targeting.js?v=mye0g5ha';
+import { crossTo } from './movement.js?v=mye1qhee';
+import { byId, living, say } from './shared.js?v=mye1qhee';
+import { inRange, occupancy } from './targeting.js?v=mye1qhee';
 
 /** What each of them is called in the log and on screen. */
 const SAYS                        = {
@@ -54,7 +55,7 @@ function furthest(e           , c           , from       , budget        )      
 /** Up, then the Dash, then as far as the feet carry. */
 function run(e           , c           , from       )         {
   const speed = speedOf(c, e.zones, e.map), left = e.turn.movementRemaining;
-  if (C.has(c, 'prone') && speed > 0 && left >= Math.floor(speed / 2)) return { type: 'stand' };
+  if (C.has(c, 'prone') && speed > 0 && left >= riseCost(e, c)) return { type: 'stand' };
   const far = (p              )         => (p ? Math.hypot(p.x - from.x, p.y - from.y) : 0);
   const to = furthest(e, c, from, left);
   if (!e.turn.actionUsed && speed > 0 && far(furthest(e, c, from, left + speed)) > far(to)) return { type: 'dash' };

@@ -1,17 +1,17 @@
 // Things that go off when they break: powder barrels (D101). One place decides who is caught, so that a barrel
 // broken by a sword, by a fireball or by the barrel beside it does the same thing.
-import { bodySees, canStopAt, groundDistance, groundLevel, idx, letDown, occupancyOf, occupiedCells, terrainAt } from '../grid.js?v=mye0g5ha';
+import { bodySees, canStopAt, groundDistance, groundLevel, idx, letDown, occupancyOf, occupiedCells, terrainAt } from '../grid.js?v=mye1qhee';
                                                   
-import { resolveSaveEffect } from '../saves.js?v=mye0g5ha';
+import { resolveSaveEffect } from '../saves.js?v=mye1qhee';
                                              
                                                       
-import { newZoneId, NO_TRIGGER } from '../zones.js?v=mye0g5ha';
-import { rollDamage } from '../dice.js?v=mye0g5ha';
+import { newZoneId, NO_TRIGGER } from '../zones.js?v=mye1qhee';
+import { rollDamage } from '../dice.js?v=mye1qhee';
                                               
-import { byId, checkConcentration, fallFrom, legendaryRescue, living, markDown, objectAsCombatant, say, shelterFrom } from './shared.js?v=mye0g5ha';
+import { byId, checkConcentration, fallFrom, legendaryRescue, living, markDown, objectAsCombatant, say, shelterFrom } from './shared.js?v=mye1qhee';
                                                  
-import { breakPanel, panelOf, walled } from './walls.js?v=mye0g5ha';
-import { damageMultiplier } from '../attack.js?v=mye0g5ha';
+import { breakPanel, panelOf, walled } from './walls.js?v=mye1qhee';
+import { damageMultiplier } from '../attack.js?v=mye1qhee';
 
 /** Whether something standing at `at` is inside `obj`'s blast. A wall in between shelters it, and so does being up on a ledge when it is something falling. */
 export function inBlast(m           , obj                 , at                                           , objects                    = [])          {

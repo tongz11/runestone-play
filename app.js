@@ -6795,6 +6795,7 @@ const flurryLeft = v => (strikesOn(v) ? Math.max(0, ...(v.strikes ?? []).map(x =
 const SHOVES = [
   { name: 'Shove', does: 'Back 5 ft', tw: { shove: 'push' } },
   { name: 'Knock down', does: 'Falls prone', tw: { shove: 'prone' } },
+  { name: 'Grapple', does: 'Held fast', tw: { shove: 'grapple' } },
 ];
 
 const sameWay = (a, b) => a.spell === b.spell && a.shove === b.shove && a.objectId === b.objectId && a.actionName === b.actionName && a.profileIndex === b.profileIndex && a.by === b.by;
@@ -7619,6 +7620,7 @@ function readThing(what) {
     state.read = way.does ? {
       title: way.name, sub: 'In place of one attack', facts: ['Reach 5 ft', 'STR or DEX save', 'Up to one size bigger than you'],
       text: way.tw.shove === 'push' ? 'Pushes them 5 feet away from you: off a ledge, into the water, out of cover. No damage of its own.'
+        : way.tw.shove === 'grapple' ? 'Takes hold of them with a free hand, so not with a shield. They cannot move, and attack anybody but you at Disadvantage. It ends when they break free, or you are no longer beside them.'
         : 'Knocks them Prone: attacks from beside them have Advantage, shots from afar Disadvantage, and standing up costs them half their move.',
     } : {
       title: w.name, sub: `+${w.toHit} to hit · ${w.damage}`,

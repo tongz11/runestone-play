@@ -1,26 +1,26 @@
 // Who is in the campaign (D98): founding the party, hiring, choosing who goes,
 // and what a new level asks of each of them. Same shape as campaign-state.ts: a
 // campaign in, a new one or the reasons out.
-import { Rng } from './rng.js?v=mye0g5ha';
-import { campaignContent } from './content.js?v=mye0g5ha';
+import { Rng } from './rng.js?v=mye1qhee';
+import { campaignContent } from './content.js?v=mye1qhee';
                                                    
                                           
-import { toCharacterDef } from './build.js?v=mye0g5ha';
+import { toCharacterDef } from './build.js?v=mye1qhee';
                                                  
-import { lookOf, makeHire } from './hires.js?v=mye0g5ha';
-import { answer, make, overAllowance } from './making.js?v=mye0g5ha';
+import { lookOf, makeHire } from './hires.js?v=mye1qhee';
+import { answer, make, overAllowance } from './making.js?v=mye1qhee';
                                           
-import { strangersAre } from './newcomers.js?v=mye0g5ha';
+import { strangersAre } from './newcomers.js?v=mye1qhee';
                                             
                                                   
-import { prepare, spellbookFor } from './spellbook.js?v=mye0g5ha';
-import { featuresOf } from './features.js?v=mye0g5ha';
+import { prepare, spellbookFor } from './spellbook.js?v=mye1qhee';
+import { featuresOf } from './features.js?v=mye1qhee';
                                            
-import { kinFeats, originOf, takeFeat, withOrigin } from './feats.js?v=mye0g5ha';
+import { kinFeats, originOf, takeFeat, withOrigin } from './feats.js?v=mye1qhee';
                                             
 import {
   AWAY, choicesAt, emptyCampaign, enlist, fieldMember, member, no, sellPrice, withMember, yes,
-} from './campaign-state.js?v=mye0g5ha';
+} from './campaign-state.js?v=mye1qhee';
                                                                          
 
 export const PARTY_SIZE = 4;

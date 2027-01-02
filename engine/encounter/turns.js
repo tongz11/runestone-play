@@ -2,30 +2,32 @@
 // death saves, end-of-turn condition ticks, and advancing to the next living
 // (or dying) combatant in initiative order, wrapping the round and clearing
 // what only lives for one.
-import { lucky, rollD20 } from '../dice.js?v=mye0g5ha';
-import * as C from '../conditions.js?v=mye0g5ha';
-import { atTable } from '../reacts.js?v=mye0g5ha';
-import { foesAnswer } from './answers.js?v=mye0g5ha';
-import { comesDue } from './aside.js?v=mye0g5ha';
-import { rollSave } from '../saves.js?v=mye0g5ha';
-import { tickZones } from '../zones.js?v=mye0g5ha';
-import { TURNED, removeBoons } from '../spells.js?v=mye0g5ha';
-import { givesAny, onEverySave } from '../effects.js?v=mye0g5ha';
-import { effectsOnTurn, lapseFor, sourceTick } from './effects.js?v=mye0g5ha';
+import { lucky, rollD20 } from '../dice.js?v=mye1qhee';
+import * as C from '../conditions.js?v=mye1qhee';
+import { atTable } from '../reacts.js?v=mye1qhee';
+import { foesAnswer } from './answers.js?v=mye1qhee';
+import { comesDue } from './aside.js?v=mye1qhee';
+import { rollSave } from '../saves.js?v=mye1qhee';
+import { tickZones } from '../zones.js?v=mye1qhee';
+import { TURNED, removeBoons } from '../spells.js?v=mye1qhee';
+import { givesAny, onEverySave } from '../effects.js?v=mye1qhee';
+import { effectsOnTurn, lapseFor, sourceTick } from './effects.js?v=mye1qhee';
                                              
 import {
   active, byId, dodgers, expireMasteryRiders, freshTurn, heal, say, slowPenalty, stride, tellAgain,
-} from './shared.js?v=mye0g5ha';
-import { lookAbout, settleQuiet } from './hiding.js?v=mye0g5ha';
-import { ripen } from './marks.js?v=mye0g5ha';
-import { shakeOff } from './focus.js?v=mye0g5ha';
-import { takeOrders } from './orders.js?v=mye0g5ha';
-import { guardsBite, zonesOnTurn } from './zone-effects.js?v=mye0g5ha';
-import { setOff } from './triggers.js?v=mye0g5ha';
-import { holdBack } from './called.js?v=mye0g5ha';
-import { fulfilOmens, plantOmen } from './omens.js?v=mye0g5ha';
-import { updateHoldOnRoundEnd, updateReachOnTurnEnd, workOnRoundEnd } from './objectives.js?v=mye0g5ha';
-import { wavesOnRound } from './waves.js?v=mye0g5ha';
+} from './shared.js?v=mye1qhee';
+import { lookAbout, settleQuiet } from './hiding.js?v=mye1qhee';
+import { ripen } from './marks.js?v=mye1qhee';
+import { shakeOff } from './focus.js?v=mye1qhee';
+import { takeOrders } from './orders.js?v=mye1qhee';
+import { guardsBite, zonesOnTurn } from './zone-effects.js?v=mye1qhee';
+import { setOff } from './triggers.js?v=mye1qhee';
+import { pushOn, squeeze } from './company.js?v=mye1qhee';
+import { hurt } from './sure.js?v=mye1qhee';
+import { holdBack } from './called.js?v=mye1qhee';
+import { fulfilOmens, plantOmen } from './omens.js?v=mye1qhee';
+import { updateHoldOnRoundEnd, updateReachOnTurnEnd, workOnRoundEnd } from './objectives.js?v=mye1qhee';
+import { wavesOnRound } from './waves.js?v=mye1qhee';
                                                  
 
 /** §7.3: three successes stabilise, three failures kill. */
@@ -85,6 +87,7 @@ function startTurn(e           , c           )       {
   if (c.roused) { delete c.roused; if (C.canAct(c)) stride(e, c, 'was urged on'); }
   holdBack(e, c);
   takeOrders(e, c);
+  squeeze(e, c, (t, die, name) => hurt(e, c, t, name, [{ count: 1, die, bonus: 0, type: 'bludgeoning' }]));
   if (C.canAct(c)) setOff(e, c, 'start');
   if (c.hp > 0) foesAnswer(e, 'foeStarts', c, `${c.name} starts its turn`);
 }
@@ -136,6 +139,8 @@ export function endTurn(e           )       {
   }
   settleQuiet(e, finishing);
   if (finishing.hp > 0) endOfTurnEffects(e, finishing);
+  delete finishing.willed;
+  delete finishing.acting;
   if (finishing.hp > 0) comesDue(e, finishing);
   if (finishing.hp > 0) foesAnswer(e, 'foeEnds', finishing, `${finishing.name} ends its turn`);
   sourceTick(e, finishing);
@@ -183,6 +188,8 @@ export function endTurn(e           )       {
       turnedLoose(e, next);
       const slowed = slowPenalty(e, next);
       expireMasteryRiders(e, next);
+      pushOn(e, next);
+      if (next.traits?.some(t => t.reaches)) next.acting = true;
       e.turn = freshTurn(next, slowed, e.zones, e.map);
       if (next.hp > 0) say(e, next, 'turn', `Round ${e.round} — ${next.name}'s turn.`);
       startTurn(e, next);

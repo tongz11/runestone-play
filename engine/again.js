@@ -8,7 +8,7 @@
                                                            
                                         
                                              
-                                            
+                                                           
 
 const TIME = { action: 'action', bonus: 'bonus-action', free: 'free' }         ;
 
@@ -48,8 +48,16 @@ export const lentTo = (c           )           => (c.boons ?? []).flatMap(b => (
 export const lentCharm = (s           , numbers                               , lent                            )        =>
   ({ item: s.name, left: null, uses: null, self: false, only: true, feature: true, ...numbers, lent });
 
+/** Whether this is a second melee weapon beside the light one they attacked with, not one for two hands. */
+export const otherHand = (c           , p               , first        )          => !p.unarmed && !p.magic && p.attackType !== 'ranged' && Boolean(p.damage.length) && !p.kinds?.includes('two-handed')
+  && (p.name !== first || c.actions.flatMap(a => a.attacks ?? []).filter(x => x.name === first).length > 1);
+
 /** Moving something along with yourself costs nothing: once a turn, and only after you have moved. */
-export function notYet(s           , turn                                                                                                   , c            )                {
+export function notYet(s           , turn                                                                                                                   , c            )                {
+  if (s.offhand && c && turn) {
+    if (!turn.light) return 'after attacking with a light weapon';
+    if (!c.actions.some(a => a.attacks?.some(p => otherHand(c, p, turn.light )))) return 'no other melee weapon for one hand';
+  }
   if (s.strikeOf && turn && !(turn.flurry?.by === s.strikeOf && turn.flurry.left > 0)) {
     // The first of them pays for them all.
     const x = c?.strikes?.find(y => y.name === s.strikeOf), pool = x?.pool && Object.values(c .charms ?? {}).find(y => y.pool === x.pool);

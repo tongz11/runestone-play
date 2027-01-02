@@ -4,15 +4,15 @@
 // breath, a Fireball, a Hold Person -- is the same shape: pick an area, find who
 // is in it, roll a save each, apply damage and conditions by outcome.
                                     
-import { averageDice, foreseen, luckOdds, lucky, rethrow, rollD20, rollDamage } from './dice.js?v=mye0g5ha';
-import { atTable } from './reacts.js?v=mye0g5ha';
-import { applyDamage, damageMultiplier, weaken } from './attack.js?v=mye0g5ha';
-import { boonDice } from './spells.js?v=mye0g5ha';
-import { defensesOf, meanSigned, rollSigned } from './effects.js?v=mye0g5ha';
-import * as C from './conditions.js?v=mye0g5ha';
+import { averageDice, foreseen, luckOdds, lucky, rethrow, rollD20, rollDamage } from './dice.js?v=mye1qhee';
+import { atTable } from './reacts.js?v=mye1qhee';
+import { applyDamage, damageMultiplier, weaken } from './attack.js?v=mye1qhee';
+import { boonDice } from './spells.js?v=mye1qhee';
+import { defensesOf, meanSigned, rollSigned } from './effects.js?v=mye1qhee';
+import * as C from './conditions.js?v=mye1qhee';
 import {
   CELL_FEET, hasLineOfSight, idx, inBounds, occupiedCells, sightCell, xy,
-} from './grid.js?v=mye0g5ha';
+} from './grid.js?v=mye1qhee';
                                            
              
                                                                                            
@@ -248,6 +248,8 @@ export function creaturesIn(
                     
                                                             
                        
+                                                                        
+                    
                                        
                
                     
@@ -273,8 +275,8 @@ export function resolveSaveEffect(
   const out                     = [];
 
   for (const t of targets) {
-    const spared = effect.spared?.includes(t.id);
-    const save             = effect.sure || spared
+    const spared = effect.spared?.includes(t.id), lost = effect.lostOn?.includes(t.id);
+    const save             = effect.sure || spared || lost
       ? { combatant: t.id, roll: { notation: 'sure', rolls: [], kept: [], modifiers: [], total: 0, mode: 'normal' }, dc: 0, success: Boolean(spared), automatic: true, ...(spared ? { spared: true          } : {}), reasons: [] }
       : rollSave(rng, t, effect.ability, effect.dc, effect.ability === 'dex' && shelter(t) ? [{ source: 'Cover', value: shelter(t) }] : [], false, effect.conditions?.map(x => x.name), effect.eased, effect.hindered === t.id || Boolean(effect.harderFor?.includes(t.id)));
     const packets                 = [];

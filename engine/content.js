@@ -5,12 +5,12 @@
 // lets the same engine run under Node, in a browser, and in D18's Web Worker:
 // only the two small adapters -- load-node.ts and load-web.ts -- know how bytes
 // arrive.
-import { checkCampaignContent } from './campaign-content.js?v=mye0g5ha';
-import { packProblems,           } from './packs.js?v=mye0g5ha';
-import { effectProblems,                  } from './effects.js?v=mye0g5ha';
-import { withLater } from './again.js?v=mye0g5ha';
-import { packSpell, powerEffect, powerSpell } from './pack-powers.js?v=mye0g5ha';
-import { withForms } from './forms.js?v=mye0g5ha';
+import { checkCampaignContent } from './campaign-content.js?v=mye1qhee';
+import { backgroundRow, packProblems,           } from './packs.js?v=mye1qhee';
+import { effectProblems,                  } from './effects.js?v=mye1qhee';
+import { withLater } from './again.js?v=mye1qhee';
+import { packSpell, powerEffect, powerSpell } from './pack-powers.js?v=mye1qhee';
+import { withForms } from './forms.js?v=mye1qhee';
                                                                                     
                                                
                                                                                    
@@ -206,7 +206,14 @@ export function usePacks(keys                   )       {
   c.packs = on.some(p => p.features.some(f => f.wilder?.cr)) ? withForms(on, c.monsters) : on;
   // The very same rows its powers are looked up by.
   c.spells = [...plainSpells, ...on.flatMap(p => (p.spells ?? []).map(s => c.bySpellName.get(s.name.toLowerCase())))];
-  if (plainOptions) c.characterOptions = { ...plainOptions, classes: Object.fromEntries(Object.entries     (plainOptions.classes).map(([k, cls]) => [k, withSubclasses(cls, on)])) };
+  if (plainOptions) c.characterOptions = { ...plainOptions, classes: Object.fromEntries(Object.entries     (plainOptions.classes).map(([k, cls]) => [k, withSubclasses(cls, on)])), ...(plainOptions.backgrounds ? { backgrounds: withBackgrounds(plainOptions.backgrounds, on) } : {}) };
+}
+
+/** The backgrounds of the packs in use after those of the rules. A name that is taken stays whose it was. */
+function withBackgrounds(rules                     , packs        )                      {
+  const out = { ...rules }, names = new Set(Object.values(rules).map(b => b.name));
+  for (const p of packs) for (const b of p.backgrounds ?? []) if (!names.has(b.name) && names.add(b.name)) out[`${p.key}:${b.name}`] = backgroundRow(p, b);
+  return out;
 }
 
 /** A class with the subclasses of the packs in use after its own. */

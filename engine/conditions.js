@@ -5,8 +5,9 @@
 // economy, movement and critical hits. So every rule lives here as a query the
 // rest of the engine asks, rather than being scattered through the call sites.
                                                                                    
-import { attackBends, checkBends, givesAny, holdsOff, saveBends, unseenBy } from './effects.js?v=mye0g5ha';
-import { inHalo } from './auras.js?v=mye0g5ha';
+import { attackBends, checkBends, givesAny, holdsOff, saveBends, unseenBy } from './effects.js?v=mye1qhee';
+import { inHalo } from './auras.js?v=mye1qhee';
+import { holds } from './traits.js?v=mye1qhee';
 
                                   
                       
@@ -37,6 +38,8 @@ import { inHalo } from './auras.js?v=mye0g5ha';
                                                                                       
                           
                
+                                                                                                                  
+              
  
 
 // Conditions that carry others with them (2024). Applied transitively.
@@ -89,7 +92,10 @@ export const d20Penalty = (c           )         => -2 * exhaustionLevel(c);
 export const exhaustionModifier = (c           )                                      =>
   (exhaustionLevel(c) ? [{ source: 'Exhaustion', value: d20Penalty(c) }] : []);
 
-export const incapacitated = (c           )          => has(c, 'incapacitated');
+export const incapacitated = (c           )          => has(c, 'incapacitated') && !c.willed;
+
+/** Somebody who fights as well lying down (`Trait.lowly`). */
+const lowly = (c           )          => Boolean(c.traits?.some(t => t.lowly && holds(c, t)));
 
 /** Whether the creature can take actions, bonus actions or reactions at all. */
 export const canAct = (c           )          => c.hp > 0 && !incapacitated(c);
@@ -133,10 +139,16 @@ export function attackBias(attacker           , target           , distanceFeet 
   // The attacker's own state.
   if (has(attacker, 'blinded')) { b.disadvantage = true; note('attacker is Blinded'); }
   if (has(attacker, 'poisoned')) { b.disadvantage = true; note('attacker is Poisoned'); }
-  if (has(attacker, 'prone')) { b.disadvantage = true; note('attacker is Prone'); }
+  if (has(attacker, 'prone') && !lowly(attacker)) { b.disadvantage = true; note('attacker is Prone'); }
   if (has(attacker, 'restrained')) { b.disadvantage = true; note('attacker is Restrained'); }
   if (has(attacker, 'frightened')) { b.disadvantage = true; note('attacker is Frightened'); }
   if (has(attacker, 'invisible') && !found(attacker, target)) { b.advantage = true; note('attacker is Invisible'); }
+
+  // 2024: whoever is held has Disadvantage against anybody but the one holding them.
+  const grip = find(attacker, 'grappled');
+  if (grip?.source && grip.source !== target.id) { b.disadvantage = true; note('attacker is Grappled by somebody else'); }
+  const prey = attacker.traits?.find(t => t.preys && has(target, t.preys) && holds(attacker, t));
+  if (prey) { b.advantage = true; note(`${prey.name}: target is ${titleOf(prey.preys )}`); }
 
   const goad = find(attacker, 'goaded');
   if (goad && goad.source !== target.id) { b.disadvantage = true; note('attacker is Goaded by somebody else'); }
@@ -152,7 +164,7 @@ export function attackBias(attacker           , target           , distanceFeet 
 
   // Prone is a special case: easier in melee, harder at range.
   if (has(target, 'prone')) {
-    if (distanceFeet <= 5) { b.advantage = true; note('target is Prone and adjacent'); }
+    if (distanceFeet <= 5) { if (!lowly(target)) { b.advantage = true; note('target is Prone and adjacent'); } }
     else { b.disadvantage = true; note('target is Prone and distant'); }
   }
 

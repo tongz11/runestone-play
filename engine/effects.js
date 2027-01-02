@@ -5,10 +5,10 @@
 // where that rule already lives, so a preview, the AI and the real roll read one answer.
 // Pure: no dice are rolled here but by `rollSigned`, and nothing here needs a fight.
                                                       
-import { holds } from './traits.js?v=mye0g5ha';
-import { content } from './content.js?v=mye0g5ha';
-import { meets, standing, under } from './traits.js?v=mye0g5ha';
-import { aurasOn, inHalo } from './auras.js?v=mye0g5ha';
+import { holds } from './traits.js?v=mye1qhee';
+import { content } from './content.js?v=mye1qhee';
+import { meets, standing, under } from './traits.js?v=mye1qhee';
+import { aurasOn, inHalo } from './auras.js?v=mye1qhee';
                                         
                                     
                                                                                                                
@@ -97,6 +97,12 @@ import { aurasOn, inHalo } from './auras.js?v=mye0g5ha';
                
                                          
                      
+                                           
+                    
+                                                                                    
+                   
+                                                                            
+               
                                                   
                     
                    
@@ -109,7 +115,11 @@ import { aurasOn, inHalo } from './auras.js?v=mye0g5ha';
                                                                                                  
                                           
                                                                                                            
-                                                                        
+                                                                                                                                                                                
+                                                                                 
+                   
+                                                                    
+                  
                     
                                                                         
                                                     
@@ -253,6 +263,8 @@ export const WALLS = ['fire', 'thorns', 'wind', 'blades', 'stone', 'ice', 'force
                                                   
                                                                 
                 
+                                                              
+                  
                                                                             
                            
                                                                  
@@ -393,14 +405,14 @@ const GIVES = [
   'attackDie', 'saveDie', 'checkDie', 'saves', 'saveFlat', 'saveAll', 'savesAgainst', 'checks', 'checksBest', 'deathSaves', 'hits',
   'weaponLess', 'damageLess', 'resist', 'resistOne', 'less', 'lessOne', 'immune', 'eachTurn', 'hurtsBack', 'warded', 'noReactions', 'oneThing',
   'oneAttack', 'extraAction', 'fumbles', 'deathWard', 'seesInvisible', 'freeMove', 'climb', 'fly', 'trueEyes', 'maxHealing', 'noHealing',
-  'noOpportunity', 'immuneDamage', 'silenced', 'noCasting', 'casting', 'strikeFlat', 'initiative', 'checksAs', 'marked', 'onLeaving', 'wades', 'jumpTimes', 'images', 'arms', 'shared',
-  'order', 'oneOf', 'savesCaster', 'steadyTen',
+  'noOpportunity', 'immuneDamage', 'silenced', 'noCasting', 'casting', 'strikeFlat', 'initiative', 'checksAs', 'marked', 'onLeaving', 'wades', 'jumpTimes', 'jumpFeet', 'wields', 'inert', 'images', 'arms', 'shared',
+  'order', 'oneOf', 'savesCaster', 'steadyTen', 'parries', 'surefoot',
 ];
 const SWAYS = ['attacks', 'attacked', 'attacksCaster', 'attackedCaster', 'attacksStr', 'checksBest', 'deathSaves', 'initiative', 'onLeaving'];
 const ENTRY = [
   'inspires', 'rouses', 'to', 'card', 'gives', 'foe', 'targets', 'only', 'saveEnds', 'harm', 'condition', 'worsens', 'wakes', 'passes', 'onSave',
   'then', 'lifts', 'strike', 'unarmoured', 'worth', 'held', 'war', 'purges', 'follows', 'lasts', 'spentBy', 'later', 'miss', 'chooses', 'bursts', 'leaps',
-  'burst', 'sameDice', 'zone', 'strikeMore', 'saveNow', 'bigAdvantage', 'escapes', 'restores', 'stabilises', 'rangeAt', 'ends', 'curse', 'state', 'moves', 'temp',
+  'burst', 'sameDice', 'zone', 'strikeMore', 'saveNow', 'bigAdvantage', 'escapes', 'restores', 'stabilises', 'rangeAt', 'ends', 'curse', 'state', 'moves', 'temp', 'withTemp',
   'reads', 'again', 'laterUse', 'striker', 'drains', 'orElse', 'onceSafe', 'repeats', 'metal', 'acts', 'other', 'weapon', 'swings', 'answers',
   'words', 'drops', 'bolts', 'eased', 'unseen', 'tends', 'beams', 'bonded', 'topples', 'teleports', 'calls', 'hides', 'wall', 'unmakes',
 ];
@@ -473,7 +485,9 @@ export const givesAny = (c        , key             )          => bundles(c).som
 /** How far they fly on a turn, by nature or by magic; 0 for somebody who does not. */
 export const flySpeed = (c           )         => (c.boons ?? []).reduce((n, b) => Math.max(n, b.gives?.fly ?? 0), c.speed.fly ?? 0);
 /** How far a melee attack of theirs reaches, in feet. */
-export const armLength = (c        , p                     )         => (p?.reach ?? 5) + sum(c, 'reach');
+export const armLength = (c        , p                                       )         => (p?.reach ?? 5) + sum(c, 'reach')
+  + ((c             ).acting ? ((c             ).traits ?? []).reduce((n, t) => n + (t.reaches?.arms.some(k => p?.kinds?.includes(k)) ? t.reaches.feet : 0), 0) : 0);
+export const jumpFeet = (c        )         => sum(c, 'jumpFeet');
 export const healDice = (c        )           => bundles(c, g => Boolean(g.healDie)).map(([g]) => g.healDie );
 const sum = (c        , key                          )         => bundles(c).reduce((n, [g]) => n + (g[key] ?? 0), 0);
 
@@ -517,9 +531,14 @@ const withStrength = (p                           )          =>
   Boolean(p && !p.magic && (p.ability ? p.ability === 'str' : p.attackType !== 'ranged' && !p.sneaky));
 
 /** A number on the damage of every attack made with an ability: Rage's. */
-export const strikeFlat = (c           , p               )         =>
+/** Somebody with a light weapon in each hand, as far as what they carry tells. */
+const twoLight = (c           , p               )          => Boolean(p.kinds?.includes('light')) && p.attackType !== 'ranged'
+  && c.actions.flatMap(a => a.attacks ?? []).filter(x => x.kinds?.includes('light') && x.attackType !== 'ranged').length > 1;
+
+export const strikeFlat = (c           , p               , beside = true)         =>
   (p.magic || !p.damage.length ? 0 : bundles(c, g => Boolean(g.strikeFlat)).reduce((n, [g]) => {
-    const { ability, flat, arm } = g.strikeFlat ;
+    const { ability, flat, arm, only } = g.strikeFlat ;
+    if (only === 'alone' ? twoLight(c, p) : only === 'thrown' && (beside || p.attackType !== 'melee_or_ranged')) return n;
     return n + (typeof flat === 'number' && (!arm || p.kinds?.includes(arm)) && (!ability || (ability === 'str' ? withStrength(p) : p.ability === ability)) ? flat : 0);
   }, 0));
 
@@ -606,7 +625,9 @@ export function hitDice(c           , p               )                         
 
 /** Their attack as a spell on the weapon has it: a bonus, or the caster's ability and another die (`Gives.arms`). */
 export function armed(c           , p               )                {
-  if (p.magic || p.unarmed || !p.damage.length || !c.boons) return p;
+  if (p.magic || p.unarmed || !p.damage.length) return p;
+  for (const [g] of bundles(c, x => Boolean(x.wields))) if (c.mods[g.wields ] > (p.abilityMod ?? 0)) p = withCasting(c, p, c.mods[g.wields ]);
+  if (!c.boons) return p;
   for (const [g] of bundles(c, x => Boolean(x.arms))) {
     const a = g.arms ;
     if (a.weapon !== p.name) continue;

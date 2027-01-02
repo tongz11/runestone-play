@@ -5,9 +5,9 @@
 // The numbers of the form are really put on the creature, and its own are kept beside them,
 // so that whatever reads an AC, an attack, a size or a speed sees the form without asking.
 // All of it is plain data and lives through a copy of the fight and a save.
-import { characterOptions, monster } from './content.js?v=mye0g5ha';
-import { combatantFromMonster } from './combatant.js?v=mye0g5ha';
-import { ABILITIES } from './types.js?v=mye0g5ha';
+import { characterOptions, monster } from './content.js?v=mye1qhee';
+import { combatantFromMonster } from './combatant.js?v=mye1qhee';
+import { ABILITIES } from './types.js?v=mye1qhee';
                                                      
                                                    
 
@@ -83,7 +83,7 @@ export function takeOn(c           , name        )       {
   const mods = mind(b.mods, own.mods), pb = c.proficiencyBonus ?? 2;
   const trained            = Object.values     (characterOptions().classes).find(x => x.name === c.identity?.class)?.saveProficiencies ?? [];
   // They keep what they are proficient in, and the beast's printed bonus counts where it is higher.
-  const saves = Object.fromEntries(ABILITIES.map(a => [a, Math.max(mods[a] + (trained.includes(a) ? pb : 0), b.saves[a] ?? -9)]))                  ;
+  const saves = Object.fromEntries(ABILITIES.map(a => [a, Math.max(mods[a] + (trained.includes(a) || c.saves[a] - c.mods[a] >= pb ? pb : 0), b.saves[a] ?? -9)]))                  ;
   const skills                         = { ...own.skills };
   for (const [k, printed] of Object.entries(b.skills)) {
     // A character's own skills are kept without the ability (`abilityCheckBonus`).

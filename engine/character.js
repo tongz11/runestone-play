@@ -4,16 +4,16 @@
 //
 // This is the seed of the eventual character builder; for the slice it only has
 // to serve four hand-authored presets.
-import { baseClass, casterOf, content, item, rules, slotsAt } from './content.js?v=mye0g5ha';
-import { chooseMasteries, masteryOf } from './mastery.js?v=mye0g5ha';
-import { parseDice } from './dice.js?v=mye0g5ha';
-import { ABILITIES } from './types.js?v=mye0g5ha';
+import { baseClass, casterOf, content, item, rules, slotsAt } from './content.js?v=mye1qhee';
+import { chooseMasteries, masteryOf } from './mastery.js?v=mye1qhee';
+import { parseDice } from './dice.js?v=mye1qhee';
+import { ABILITIES } from './types.js?v=mye1qhee';
                                                                                            
                                               
-import { featuresOf } from './features.js?v=mye0g5ha';
-import { kinSkills, picksOf } from './picks.js?v=mye0g5ha';
+import { featuresOf } from './features.js?v=mye1qhee';
+import { kinSkills, picksOf } from './picks.js?v=mye1qhee';
                                         
-import { featSkills } from './feats.js?v=mye0g5ha';
+import { featSaves, featSkills } from './feats.js?v=mye1qhee';
                                             
 
                                
@@ -110,7 +110,7 @@ function hitPoints(level        , die        , conMod        )         {
 /** A thing's name with its magic bonus, the way the rules print it: "Longsword +1". */
 const plus = (name        , bonus         )         => (bonus ? `${name} +${bonus}` : name);
 
-function armorClass(def              , dexMod        )                                 {
+function armorClass(def              , dexMod        , mediumDex = 0)                                 {
   const shield = def.shield ? item('srd-2024_shield').ac_base + (def.shieldBonus ?? 0) : 0;
   const withShield = def.shield ? ` + ${plus('shield', def.shieldBonus)}` : '';
   if (!def.armor) {
@@ -118,7 +118,7 @@ function armorClass(def              , dexMod        )                          
   }
   const armor = item(def.armor);
   const dex = armor.ac_add_dexmod
-    ? (armor.ac_cap_dexmod === null ? dexMod : Math.min(dexMod, armor.ac_cap_dexmod))
+    ? (armor.ac_cap_dexmod === null ? dexMod : Math.min(dexMod, armor.category === 'medium' ? Math.max(mediumDex, armor.ac_cap_dexmod) : armor.ac_cap_dexmod))
     : 0;
   const style = picksOf(def).styles.includes('defense') ? 1 : 0;
   return {
@@ -167,7 +167,7 @@ function weaponProfile(
     ...(choice.rider ? { rider: choice.rider } : {}),
     ...(choice.sweeps ? { sweeps: true } : {}),
     // A polearm is a Quarterstaff, a Spear, or whatever is both Heavy and has Reach.
-    kinds: [...props.map(p => p.toLowerCase()), ...(/^(Quarterstaff|Spear)$/.test(w.name) || (props.includes('Heavy') && props.includes('Reach')) ? ['polearm'] : []), String(w.damage_type.key), ...(attackType !== 'ranged' && !props.includes('Two-Handed') && !(choice.versatile && versatile) ? ['one-handed'] : [])],
+    kinds: [...props.map(p => p.toLowerCase()), ...(/^(Quarterstaff|Spear)$/.test(w.name) || (props.includes('Heavy') && props.includes('Reach')) ? ['polearm'] : []), ...(/crossbow/i.test(w.name) ? ['crossbow'] : []), String(w.damage_type.key), ...(attackType !== 'ranged' && !props.includes('Two-Handed') && !(choice.versatile && versatile) ? ['one-handed'] : [])],
     abilityMod: mod,
     ability: choice.ability,
     // A weapon's mastery is printed on every weapon; it only *applies* to a
@@ -213,8 +213,34 @@ function handsOf(def              , mods               , pb        , arts       
     name: 'Unarmed Strike', attackType: 'melee', toHit: mod + pb, reach: 5, range: null, longRange: null,
     // Without the training's leave it is 1 and Strength, as anybody's.
     damage: [free ? { count: 1, die: arts.die, bonus: mod, type: 'bludgeoning' } : { count: 0, die: 1, bonus: Math.max(0, 1 + mod), type: 'bludgeoning' }],
-    extra: [], abilityMod: mod, ability, mastery: null, unarmed: true, martial: true, ...(types.length ? { types } : {}),
+    extra: [], abilityMod: mod, ability, mastery: null, unarmed: true, martial: true, kinds: ['unarmed', 'bludgeoning'], ...(types.length ? { types } : {}),
   }];
+}
+
+/** A weapon made out of nothing (`Power.blade`), light in the hand and easily thrown. */
+const bladeOf = (b                             , mods               , pb        )                => {
+  const ability          = mods.dex >= mods.str ? 'dex' : 'str', mod = mods[ability];
+  return {
+    name: b.name, attackType: b.range ? 'melee_or_ranged' : 'melee', toHit: mod + pb, reach: 5, range: b.range ?? null, longRange: b.far ?? b.range ?? null, kinds: ['finesse', 'one-handed', ...(b.range ? ['thrown'] : []), b.type],
+    damage: [{ count: 1, die: b.die, bonus: mod, type: b.type }], extra: [], abilityMod: mod, ability, mastery: b.mastery ?? null, sneaky: true,
+  }                 ;
+};
+
+/** An Unarmed Strike with a better die than anybody's (`Power.fists`): one of their own, or the die of the one they have. */
+function fistsOf(def              , mods               , pb        , powers         , attacks                 )       {
+  const all = powers.flatMap(p => p.fists ?? []);
+  if (!all.length) return;
+  const empty = !def.shield && !def.weapons.some(w => !((item(w.key).properties ?? [])         ).some(p => p.property?.name === 'Ammunition'));
+  const die = Math.max(...all.map(f => (empty ? f.bare ?? f.die : f.die))), own = attacks.find(p => p.unarmed);
+  if (own) {
+    const d = own.damage[0];
+    if (!d.count || d.die < die) own.damage[0] = { ...d, count: 1, die, bonus: Math.max(own.abilityMod ?? 0, mods.str) };
+    return;
+  }
+  attacks.push({
+    name: 'Unarmed Strike', attackType: 'melee', toHit: mods.str + pb, reach: 5, range: null, longRange: null, kinds: ['unarmed', 'bludgeoning'],
+    damage: [{ count: 1, die, bonus: mods.str, type: 'bludgeoning' }], extra: [], abilityMod: mods.str, ability: 'str', mastery: null, unarmed: true,
+  });
 }
 
 /**
@@ -250,7 +276,7 @@ export function deriveCharacter(def              )                   {
   if (!pb) throw new Error(`no proficiency bonus for level ${def.level}`);
 
   const die = Number(String(classRow.hitDice).replace(/\D/g, ''));
-  const { ac: plainAc, source } = armorClass(def, mods.dex);
+  const { ac: plainAc, source } = armorClass(def, mods.dex, Math.max(0, ...powers.map(p => p.mediumDex ?? 0)));
   const acFrom = bearing.map(({ item: name, power }) => ({ name, n: (power.ac ?? 0) + (!def.armor && !def.shield ? power.bareAc ?? 0 : 0) })).filter(x => x.n);
   // Without armour an ability may count beside Dexterity: the best of them, never two.
   const bare = bearing.flatMap(({ item: name, power: { bareBase: b } }) => (b && !def.armor && (!def.shield || b.shield) && mods[b.add] > 0 ? [{ name, n: mods[b.add] }] : []))
@@ -260,13 +286,21 @@ export function deriveCharacter(def              )                   {
   const light = (without                                         )          => (without === 'bare' && def.shield ? false : !def.armor) || (without === 'heavy' && item(def.armor).category !== 'heavy');
   const mastered = new Set(chooseMasteries(def));
 
+  const proven = [...new Set([...def.saveProficiencies, ...featSaves(def)])];
   const saves = Object.fromEntries(
-    ABILITIES.map(a => [a, mods[a] + (def.saveProficiencies.includes(a) ? pb : 0) + sum(p => p.saves)]),
+    ABILITIES.map(a => [a, mods[a] + (proven.includes(a) ? pb : 0) + sum(p => p.saves)]),
   )                 ;
 
-  const armed = (w              )                => weaponProfile(w, mods, pb, mastered, sum(p => p.bowDamage), picksOf(def).styles.includes('archery'));
+  const quick = powers.flatMap(p => p.loads ?? []);
+  const armed = (w              )                => {
+    const p = weaponProfile(w, mods, pb, mastered, sum(p => p.bowDamage), picksOf(def).styles.includes('archery'));
+    if (p.loading && quick.some(k => p.kinds?.includes(k))) delete p.loading;
+    return p;
+  };
   const arts = powers.find(p => p.unarmed)?.unarmed, bond = powers.find(p => p.bond)?.bond;
   const attacks = arts ? handsOf(def, mods, pb, arts, powers.flatMap(p => p.unarmedAs ?? []), armed) : def.weapons.map(armed);
+  fistsOf(def, mods, pb, powers, attacks);
+  for (const p of powers) if (p.blade) attacks.push(bladeOf(p.blade, mods, pb));
 
   const casting = def.spellcasting;
 
@@ -274,6 +308,7 @@ export function deriveCharacter(def              )                   {
     ...def,
     abilities,
     skills,
+    saveProficiencies: proven,
     sheet: def,
     attacksPerAction: def.attacksPerAction ?? attacksFor(classRow, def.level),
     mods,

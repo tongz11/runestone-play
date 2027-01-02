@@ -7,19 +7,19 @@
 // plain, small and bounded, and the engine can read it like a pack of ours.
 //
 // docs/PACK-FILE.md is the same list for whoever writes a file.
-import { characterOptions, content, packsHere, shelve, unshelve } from './content.js?v=mye0g5ha';
-import { deriveCharacter,                   } from './character.js?v=mye0g5ha';
-import { combatantFromCharacter } from './combatant.js?v=mye0g5ha';
-import { FLAGS } from './features.js?v=mye0g5ha';
-import { FEAT_KINDS } from './feats.js?v=mye0g5ha';
-import { MOMENTS, REACHES } from './magic.js?v=mye0g5ha';
-import { ORDERS } from './effects.js?v=mye0g5ha';
-import { packSpell, powerProblems, powerSpell,                                } from './pack-powers.js?v=mye0g5ha';
-import { packProblems,                             } from './packs.js?v=mye0g5ha';
-import { STYLES } from './picks.js?v=mye0g5ha';
-import { sumOfDice } from './campaign-content.js?v=mye0g5ha';
-import { LEANS, ROLLS, WHEN, WHOSE } from './reacts.js?v=mye0g5ha';
-import { hasResolvableEffect, playable, spellData } from './spells.js?v=mye0g5ha';
+import { characterOptions, content, packsHere, shelve, unshelve } from './content.js?v=mye1qhee';
+import { deriveCharacter,                   } from './character.js?v=mye1qhee';
+import { combatantFromCharacter } from './combatant.js?v=mye1qhee';
+import { FLAGS } from './features.js?v=mye1qhee';
+import { FEAT_KINDS, withRaised } from './feats.js?v=mye1qhee';
+import { MOMENTS, REACHES } from './magic.js?v=mye1qhee';
+import { ORDERS } from './effects.js?v=mye1qhee';
+import { packSpell, powerProblems, powerSpell,                                } from './pack-powers.js?v=mye1qhee';
+import { packProblems,                                                  } from './packs.js?v=mye1qhee';
+import { STYLES } from './picks.js?v=mye1qhee';
+import { sumOfDice } from './campaign-content.js?v=mye1qhee';
+import { LEANS, ROLLS, WHEN, WHOSE } from './reacts.js?v=mye1qhee';
+import { hasResolvableEffect, playable, spellData } from './spells.js?v=mye1qhee';
 
 /** The longest file that is read, in letters. */
 export const LONGEST = 600_000;
@@ -53,7 +53,7 @@ const byWord = (words                   , each       )        => shape(Object.fr
 
 const ABILITIES = ['str', 'dex', 'con', 'int', 'wis', 'cha'];
 const DAMAGE = ['acid', 'bludgeoning', 'cold', 'fire', 'force', 'lightning', 'necrotic', 'piercing', 'poison', 'psychic', 'radiant', 'slashing', 'thunder'];
-const CONDITIONS = ['blinded', 'charmed', 'deafened', 'frightened', 'grappled', 'incapacitated', 'paralyzed', 'poisoned', 'prone', 'restrained', 'stunned', 'unconscious'];
+const CONDITIONS = ['blinded', 'charmed', 'deafened', 'frightened', 'grappled', 'incapacitated', 'paralyzed', 'poisoned', 'prone', 'restrained', 'stunned', 'unconscious', 'goaded'];
 const SKILLS = ['acrobatics', 'animal-handling', 'arcana', 'athletics', 'deception', 'history', 'insight', 'intimidation', 'investigation', 'medicine', 'nature', 'perception', 'performance', 'persuasion', 'religion', 'sleight-of-hand', 'stealth', 'survival'];
 const SCHOOLS = ['Abjuration', 'Conjuration', 'Divination', 'Enchantment', 'Evocation', 'Illusion', 'Necromancy', 'Transmutation'];
 const ability = oneOf(ABILITIES), damage = oneOf(DAMAGE), sway = oneOf(['advantage', 'disadvantage']), feet = whole(0, 300);
@@ -106,19 +106,19 @@ const castable = (n        )          => {
 };
 
 const extra = shape({ count, die, type: damage, melee: yes }, ['count', 'die']);
-const arm = oneOf(['heavy', 'light', 'finesse', 'thrown', 'reach', 'two-handed', 'one-handed', 'versatile', 'loading', 'slashing', 'piercing', 'bludgeoning', 'polearm', 'ammunition']);
+const arm = oneOf(['heavy', 'light', 'finesse', 'thrown', 'reach', 'two-handed', 'one-handed', 'versatile', 'loading', 'slashing', 'piercing', 'bludgeoning', 'polearm', 'ammunition', 'crossbow', 'unarmed']);
 /** What can be true of somebody. Only what the engine asks of a feature, and not just of a spell. */
 const gives = shape({
   ac: amount(-10, 10), acAtLeast: whole(10, 25), speed: amount(-60, 60), reach: whole(5, 30), healDie: die, speedTimes: needs('0.5, 2 or 3', v => [0.5, 2, 3].includes(v)),
   attacks: sway, attacksStr: sway, attacked: sway, against: many(text(30)), onLeaving: sway, initiative: sway, deathSaves: sway,
   saves: byWord(ABILITIES, sway), saveFlat: byWord(ABILITIES, amount(-10, 10)), saveAll: whole(-10, 10), savesAgainst: many(oneOf(CONDITIONS)), checks: byWord(ABILITIES, sway),
-  checksAs: shape({ ability, skills: many(oneOf(SKILLS)) }, ['ability', 'skills']), hits: extra, strikeFlat: shape({ ability, arm, flat: amount(-10, 20) }, ['flat']),
+  checksAs: shape({ ability, skills: many(oneOf(SKILLS)) }, ['ability', 'skills']), hits: extra, strikeFlat: shape({ ability, arm, flat: amount(-10, 20), only: oneOf(['alone', 'thrown']) }, ['flat']), surefoot: yes, attackedCaster: sway, jumpFeet: whole(5, 30), wields: ability, inert: yes,
   weaponLess: die, damageLess: die, resist: many(damage), immuneDamage: many(damage), immune: many(oneOf(CONDITIONS)),
   freeMove: yes, climb: yes, wades: yes, jumpTimes: whole(2, 5), seesInvisible: yes, savesCaster: oneOf(['disadvantage']), steadyTen: shape({ checks: many(ability), concentration: yes }), noOpportunity: yes, noReactions: yes, noHealing: yes, maxHealing: yes,
 });
 /** The same round somebody, where the number on every save may be an ability's. */
 const auraGives        = (v, at, out) => { const { saveAll, ...rest } = plain(v) ? v : { x: 1 }       ; if (saveAll !== undefined) amount(-10, 10)(saveAll, 'saveAll', out); gives(rest, at, out); };
-const holding = oneOf(['noHeavyArmour', 'able', 'bare']);
+const holding = oneOf(['noHeavyArmour', 'heavyArmour', 'able', 'bare', 'shield', 'bloodied']);
 
 /** How many, by class level: { "3": 2, "10": 3 }. */
 const levels = (most        )        => needs(`a count, ${most} at most, for each level it changes at`, v => plain(v) && Object.keys(v).length > 0 && Object.entries(v).every(([l, n]) => Number(l) >= 1 && Number(l) <= 20 && Number.isInteger(n) && (n          ) >= 0 && (n          ) <= most));
@@ -136,7 +136,7 @@ function oneReact(v     , at        , out                      )       {
   shape({
     when: oneOf(WHEN), on: many(oneOf(ROLLS)), does: shape({ add: change, take: change, less: shape({ die: aDie, flat: amount(0, 50), half: yes, count: amount(1, 10), perSlot: whole(1, 10) }), cantrip: yes, none: yes, leap: shape({ feet: amount(5, 120), to: oneOf(['away', 'foe']), walk: yes }, ['feet']), turn: shape({ save: oneOf(['wis', 'int', 'cha']), dc: (x, a, o) => { if (x !== 'spell') amount(5, 30)(x, a, o); } }, ['save', 'dc']), onto: amount(5, 60), regain: shape({ pool: name, count }, ['pool', 'count']), again: needs('true or "advantage"', x => x === true || x === 'advantage'), strike: yes, power: powerToSetOff, lean: oneOf(LEANS) }),
     costs: shape({ reaction: yes, pool: name, cost: amount(1, 20), uses: amount(1, 20), back: amount(0, 20), slot: amount(1, 9) }), range: feet, sight: yes, while: many(name), against: many(oneOf(CONDITIONS)), bloody: yes, saves: many(ability), checks: yes, types: many(damage),
-    at: oneOf(['foe', 'you', 'friend', 'other']), arm: many(arm), halts: yes, whose: oneOf(WHOSE), shield: yes, stays: yes, then: powerToSetOff, plus: amount(0, 20),
+    at: oneOf(['foe', 'you', 'friend', 'other']), arm: many(arm), halts: yes, whose: oneOf(WHOSE), shield: yes, stays: yes, then: powerToSetOff, plus: amount(0, 20), melee: yes, holds: arm, parries: yes,
   }, ['when', 'does'])(v, at, out);
   // One that costs nothing would answer every roll there is.
   if (plain(v) && !(plain(v.costs) && Object.keys(v.costs).length)) out.wrong.push('"reacts" needs "costs": a reaction, uses, a pool or a slot');
@@ -167,25 +167,29 @@ const BLOCKS                        = {
   when: many(both(shape({
     bears: name, sneak: yes,
     of: (v, at, out) => { if (!theirReacts.has(v) && !theirPools.has(v)) spellName(v, at, out); }, school: oneOf(SCHOOLS), swing: yes, inspires: yes,
-    slot: needs('true or "lower"', v => v === true || v === 'lower'), regain: shape({ pool: name, count: whole(0, 20) }, ['pool', 'count']), while: many(name), bloody: yes, arm, power: powerToSetOff, every: yes,
+    slot: needs('true or "lower"', v => v === true || v === 'lower'), regain: shape({ pool: name, count: whole(0, 20), die }, ['pool', 'count']), while: many(name), bloody: yes, arm, power: powerToSetOff, every: yes,
     via: oneOf(['spell', 'hit', 'either']), leveled: yes, list: (v, at, out) => oneOf(classes())(v, at, out), mine: yes, bound: oneOf(CONDITIONS), wounded: yes, frail: yes, drains: yes, never: many((v, at, out) => oneOf(CREATURES)(v, at, out)), asks: yes, pool: name, hitDice: whole(1, 5),
     perSlot: shape({ heal: whole(1, 10), temp: whole(1, 10), step: whole(5, 30), back: whole(1, 5) }), temp: sum, share: needs('a part, from 0.1 to 1', v => typeof v === 'number' && v >= 0.1 && v <= 1), burns: shape({ die, type: damage }, ['die', 'type']), wraps: yes, mark: name, clears: yes,
     kin: damage, chance: whole(2, 100), on: oneOf(MOMENTS), to: oneOf(REACHES), melee: needs('true or false', v => typeof v === 'boolean'), moved: feet, above: yes, hampered: yes, uses: whole(1, 20), within: feet, dice: sum, type: damage,
-    condition: oneOf(CONDITIONS), push: whole(5, 60), slow: whole(5, 60), sap: yes, edge: yes, heal: sum, ac: whole(1, 10), step: whole(5, 60), slip: yes,
+    condition: oneOf(CONDITIONS), push: whole(5, 60), slow: whole(5, 60), sap: yes, edge: yes, heal: sum, ac: whole(1, 10), step: whole(5, 60), slip: yes, leaves: gives, ends: (v, at, out) => (Array.isArray(v) ? many(name) : name)(v, at, out), most: (v, at, out) => (typeof v === 'string' ? ability : whole(1, 10))(v, at, out), second: yes, offTurn: yes, mastery: yes, foes: whole(1, 8), tempRolled: yes,
   }, ['on', 'to']), (v, at, out) => {
     // An attack for every hit would never end, and a slot for every spell never run out.
     if (plain(v) && v.every) for (const k of ['swing', 'slot', ...(v.perSlot ? [] : ['regain'])]) if (k in v) out.odd.push(`"every" with "${k}"`);
   }), 10),
   pools: many(shape({ name, uses: amount(0, 100), back: amount(0, 100) }, ['name', 'uses']), 5),
   trait: shape({
-    gives, aura: shape({ feet: whole(5, 60), gives: auraGives }, ['feet', 'gives']), while: many(name), needs: holding,
+    reaches: shape({ arms: many(arm), feet: whole(5, 30) }, ['arms', 'feet']), stillAim: yes, unweaves: yes, sways: shape({ spell: spellName, to: oneOf(CONDITIONS) }, ['spell', 'to']), hems: name,
+    bands: yes, lowly: yes, offers: yes, squeezes: die, combos: yes, floors: shape({ arms: many(arm), least: whole(2, 4), again: yes }, ['arms']), preys: oneOf(CONDITIONS), wills: yes, lobs: whole(10, 120), rises: yes, springs: yes,
+    shoots: shape({ with: (v, at, out) => { if (v !== 'spell') arm(v, at, out); }, close: yes, long: yes, cover: yes, pairs: yes }, ['with']),
+    strides: shape({ on: oneOf(['dash', 'disengage']), feet: whole(5, 60), clears: yes }, ['on']), absorbs: shape({ die, pb: yes, magic: yes, types: many(damage), once: yes }),
+    gives, aura: shape({ feet: whole(5, 60), gives: auraGives, company: yes }, ['feet', 'gives']), while: many(name), needs: holding,
     firstHit: shape({ ability, count: amount(1, 20), die: aDie, plus: amount(0, 20), melee: needs('true or false', v => typeof v === 'boolean'), every: yes, arm, wounded: yes, anyTurn: yes, types: many(damage) }, ['count', 'die']),
     returns: damage, defers: shape({ less: amount(0, 20), die: aDie }, ['less', 'die']), ricochets: shape({ arm, within: feet }, ['arm', 'within']), torments: name, rethrows: damage,
     pierces: many(damage), halts: yes,
     another: shape({ within: feet }, ['within']), guards: yes, getsUp: shape({ ability, dc: whole(5, 30), step: whole(1, 20), perLevel: whole(1, 5) }, ['ability', 'dc', 'step', 'perLevel']),
     softens: shape({ perLevel: whole(1, 10) }, ['perLevel']), shakes: many(oneOf(CONDITIONS)), kindles: shape({ type: damage, ability }, ['type', 'ability']),
-    honed: shape({ spell: spellName, adds: ability, push: whole(5, 60), farther: whole(5, 60), school: oneOf(SCHOOLS), far: whole(5, 120) }), sees: shape({ dark: feet }, ['dark']),
-    steadies: (v, at, out) => { if (v !== true) shape({ school: oneOf(SCHOOLS), adds: oneOf([...ABILITIES, 'spell']), never: yes }, ['school'])(v, at, out); },
+    honed: shape({ spell: spellName, adds: ability, push: whole(5, 60), farther: whole(5, 60), school: oneOf(SCHOOLS), rolls: yes, far: whole(5, 120) }), sees: shape({ dark: feet }, ['dark']),
+    steadies: (v, at, out) => { if (v !== true) shape({ school: oneOf(SCHOOLS), adds: oneOf([...ABILITIES, 'spell']), never: yes })(v, at, out); },
     hushes: shape({ schools: many(oneOf(SCHOOLS)), list: (v, at, out) => oneOf(classes())(v, at, out), still: yes }, ['schools']), least: shape({ type: damage, die: whole(2, 4) }, ['type', 'die']),
     boosts: shape({ list: (v, at, out) => oneOf(classes())(v, at, out), die }, ['list', 'die']), fullest: yes, mendsOnes: yes, turns: shape({ types: many(damage), with: oneOf(['unarmed', 'shape', 'weapon']) }, ['types', 'with']),
     ward: name, castsAs: many(spellName), hearty: whole(2, 6), cooks: die,
@@ -196,14 +200,15 @@ const BLOCKS                        = {
     if (plain(v) && !v.dice) for (const k of ['push', 'stride', 'slow']) if (k in v) out.wrong.push(`"${k}" in a choice goes with "dice"; without them write it inside "lands"`);
     if (plain(v) && v.pool && !v.lands) out.wrong.push('a choice paid from a "pool" needs "lands": what a hit does');
     shape({
-    name, card, by: name, shares: name, unarmed: yes, ability, first: yes, gives, with: name, dice: shape({ count, die }, ['count', 'die']), push: whole(5, 60), stride: yes, slow: whole(5, 60), once: yes, pool: name, cost: count, sneak: whole(1, 6),
-    lands: shape({ dice: shape({ count: amount(1, 10), die: aDie, plus: amount(0, 20), type: damage }, ['count', 'die', 'type']), save: ability, dc: ability, push: whole(-60, 60), condition: oneOf(CONDITIONS), gives, until: oneOf(['theirStart', 'yourStart']), onSave: shape({ gives, opening: yes }, ['gives']) }),
+    name, card, by: name, shares: name, unarmed: yes, ability, first: yes, gives, with: name, dice: shape({ count, die }, ['count', 'die']), push: whole(5, 60), stride: yes, slow: whole(5, 60), once: yes, pool: name, cost: count, sneak: whole(1, 6), shield: yes, melee: yes, moved: feet, bonus: yes,
+    lands: shape({ dice: shape({ count: amount(1, 10), die: aDie, plus: amount(0, 20), type: damage }, ['count', 'die', 'type']), save: ability, dc: ability, push: whole(-60, 60), condition: oneOf(CONDITIONS), gives, until: oneOf(['theirStart', 'yourStart', 'yourEnd', 'saved']), sap: yes, calls: powerToSetOff, around: shape({ feet: whole(5, 60), of: needs('"you"', x => x === 'you'), one: yes, others: yes }, ['feet']), failed: yes, fits: yes, wakes: yes, onSave: shape({ gives, opening: yes }, ['gives']) }),
     }, ['card'])(v, at, out);
   }, 10),
   strikes: many(shape({ name, card, count: amount(1, 5), pool: name, cost: count, needs: holding }, ['name', 'card', 'count']), 5),
   sheet: shape({
     ac: whole(-5, 10), bareAc: whole(-5, 10), bareBase: shape({ add: ability, shield: yes }, ['add']), saves: whole(-5, 10), speed: whole(10, 120), hp: amount(0, 100), resist: many(damage),
     faster: shape({ feet: amount(5, 60), without: oneOf(['heavy', 'armour', 'bare']) }, ['feet', 'without']), unarmed: shape({ die: aDie, ability }, ['die', 'ability']), unarmedAs: many(damage),
+    fists: shape({ die: aDie, bare: aDie }, ['die']), mediumDex: whole(2, 5), loads: arm, blade: shape({ name, die: aDie, type: damage, range: whole(10, 120), far: whole(10, 600), mastery: oneOf(['Vex', 'Nick', 'Sap', 'Slow', 'Push', 'Topple']) }, ['name', 'die', 'type']),
   }),
   reacts: (v, at, out) => (Array.isArray(v) ? many(oneReact, 4) : oneReact)(v, at, out),
   alters: many(shape({
@@ -258,6 +263,7 @@ const CREATURE                        = {
 const WHOLE = ['name', 'look', 'kind', 'size', 'ac', 'hp', 'speed', 'scores', 'blows'], creature = shape(CREATURE, WHOLE);
 BLOCKS.companion = creature;
 BLOCKS.replaces = many(name);
+BLOCKS.training = many(oneOf(['light', 'medium', 'heavy', 'shield', 'simple', 'martial', 'martial, one hand']));
 const lasting = oneOf(['theirStart', 'theirEnd', 'yourStart', 'yourEnd']), forGood = byWord(['conditions', 'curses', 'spells', 'exhaustion'], () => {});
 const effect = shape({
   calls: creature, words: (v, at, out) => {
@@ -267,17 +273,17 @@ const effect = shape({
   to: oneOf(['self', 'ally', 'foe', 'either']), gives: lends, foe: lends, follows: oneOf(['hit', 'fail']), lasts: lasting, spentBy: oneOf(['attackOnIt', 'itsAttack']),
   condition: oneOf(CONDITIONS), orElse: many(oneOf(CONDITIONS)), worsens: oneOf(CONDITIONS), saveEnds: oneOf(['start', 'end', 'hurt']), wakes: yes, unseen: yes, passes: oneOf(CONDITIONS),
   onSave: shape({ gives: lends, once: yes, untilCaster: yes }, ['gives']), later: typedDice, miss: oneOf(['half']), chooses: many(damage),
-  temp: shape({ count, die, flat: whole(0, 50) }, ['count', 'die']), teleports: shape({ feet: whole(5, 300), sight: yes, friend: yes }, ['feet']), hides: oneOf(['once', 'stays']),
+  temp: shape({ count: whole(0, 20), die, flat: whole(0, 50) }, ['count', 'die']), teleports: shape({ feet: whole(5, 300), sight: yes, friend: yes }, ['feet']), hides: oneOf(['once', 'stays']),
   lifts: many(oneOf(CONDITIONS)), ends: (v, at, out) => { forGood(v, at, out); if (plain(v)) { for (const k of ['curses', 'spells', 'exhaustion']) if (k in v) yes(v[k], k, out); if ('conditions' in v) many(oneOf(CONDITIONS))(v.conditions, 'conditions', out); } },
   inspires: yes, rouses: oneOf(['strike', 'step']), strike: typedDice, topples: yes, saveNow: yes, moves: oneOf(['now', 'later']), held: (v, at, out) => { if (v !== true) die(v, at, out); }, war: yes, purges: yes, other: yes, unarmoured: yes, drains: yes, acts: many(oneOf(['dash', 'disengage', 'dodge'])),
   weapon: shape({ melee: yes, aims: yes, types: many(damage) }), zone: shape({ everybody: yes, foesOnly: yes, obscures: yes, dark: yes, gives: lends, cost: whole(1, 4), on: many(oneOf(['enter', 'start', 'end', 'appear'])) }),
-  worth: whole(0, 10),
+  worth: whole(0, 10), stabilises: yes, withTemp: yes,
 });
 const POWER                        = {
   name, card, cost: oneOf(['action', 'bonus', 'free']), range: whole(5, 300), area: shape({ shape: oneOf(['sphere', 'cone', 'line', 'cube', 'emanation']), size: whole(5, 120) }, ['shape', 'size']),
   save: ability, attack: yes, half: yes, damage: dice, type: damage, heals: dice, push: shape({ feet: whole(-60, 60), from: oneOf(['you', 'middle']) }, ['feet']),
   inflicts: shape({ name: oneOf(CONDITIONS), rounds: whole(1, 10) }, ['name', 'rounds']), targets: (v, at, out) => { if (v !== 'mod') whole(1, 10)(v, at, out); }, only: oneOf(CREATURES),
-  acts: many(oneOf(['dash', 'disengage', 'dodge'])), jumps: whole(2, 5), swaps: yes, draws: many(powerToSetOff, 20), swings: whole(1, 3), once: yes, strikeOf: name, medic: yes, feeds: shape({ pool: name, perLevel: whole(1, 5) }, ['pool', 'perLevel']), lasts: oneOf(['1 minute', '10 minutes', '1 hour']), effect,
+  acts: many(oneOf(['dash', 'disengage', 'dodge'])), jumps: whole(2, 5), swaps: yes, draws: many(powerToSetOff, 20), swings: whole(1, 3), once: yes, offhand: yes, check: shape({ ability, skill: oneOf(SKILLS), dc: whole(5, 30), die }, ['ability', 'skill', 'dc']), strikeOf: name, medic: yes, feeds: shape({ pool: name, perLevel: whole(1, 5), least: whole(1, 9) }, ['pool']), lasts: oneOf(['1 minute', '10 minutes', '1 hour']), effect,
 };
 const SPELL                        = {
   level: whole(0, 9), school: oneOf(SCHOOLS), classes: (v, at, out) => { if (!Array.isArray(v) || v.length) many((x, a, o) => oneOf(classes())(x, a, o), 12)(v, at, out); }, concentration: yes, adds: yes,
@@ -290,6 +296,7 @@ const ITS_OWN                        = { level: whole(1, 20), needs: many(name),
 const IN_OPTION = ['flags', 'pools', 'spells', 'when', 'trait', 'choices', 'sheet', 'reacts', 'alters', 'always', 'companion'], IN_FEAT = [...IN_OPTION, 'strikes'];
 const FEAT                        = {
   kind: oneOf(FEAT_KINDS), again: yes, raises: shape({ of: many(ability, 6), by: whole(1, 2) }, ['of', 'by']), learns: whole(1, 6), style: oneOf(Object.keys(STYLES)),
+  training: many(oneOf(['light', 'medium', 'heavy', 'shield', 'simple', 'martial'])), masters: whole(1, 3), proves: yes,
   needs: shape({ level: whole(1, 20), scores: byWord(ABILITIES, whole(1, 20)), style: yes }),
   teaches: shape({ lists: many((v, at, out) => oneOf(classes())(v, at, out), 12), cantrips: whole(1, 4), usual: (v, at, out) => byWord(classes(), many(spellName))(v, at, out) }, ['lists', 'cantrips']),
 };
@@ -327,7 +334,7 @@ export function readOwnPack(source         )          {
     needs('small letters, digits and dashes, 40 at most', v => typeof v === 'string' && /^[a-z0-9-]{1,40}$/.test(v) && !forbidden(v))(file.key, 'key', out);
     name(file.name, 'name', out);
     if (file.credit !== undefined) text(300)(file.credit, 'credit', out);
-    for (const k of Object.keys(file)) if (!['format', 'key', 'name', 'credit', 'features', 'feats', 'powers', 'spells'].includes(k)) out.odd.push(`"${short(k)}"`);
+    for (const k of Object.keys(file)) if (!['format', 'key', 'name', 'credit', 'features', 'feats', 'backgrounds', 'powers', 'spells'].includes(k)) out.odd.push(`"${short(k)}"`);
   });
 
   // Before the features, which name them. One that is not supported whole is not there, and what asks for it says so.
@@ -383,12 +390,12 @@ export function readOwnPack(source         )          {
   });
 
   /** One option or feat: all of it, or none of it where a part is not supported, since its card promises the whole. */
-  function whole1(x     , who        , blocks          , its                       )      {
+  function whole1(x     , who        , blocks          , its                       , meant      = x)      {
     if (!plain(x)) { problems.push(`${who} has to be a group in { }.`); return null; }
     const odd = look(who, out => {
       name(x.name, 'name', out); card(x.card, 'card', out);
       if (x.missing !== undefined) card(x.missing, 'missing', out);
-      for (const [k, v] of Object.entries(x)) {
+      for (const [k, v] of Object.entries(meant)) {
         if (['name', 'card', 'missing'].includes(k)) continue;
         if (Object.hasOwn(its, k)) its[k](v, k, out); else if (blocks.includes(k)) BLOCKS[k](v, k, out); else out.odd.push(`"${short(k)}"`);
       }
@@ -405,16 +412,24 @@ export function readOwnPack(source         )          {
   const feats        = [];
   if (file.feats !== undefined && !(Array.isArray(file.feats) && file.feats.length <= MOST_FEATS)) problems.push(`"feats" has to be a list, ${MOST_FEATS} at most.`);
   else for (const [i, f] of (file.feats ?? []).entries()) {
-    const who = called(f, `Feat ${i + 1}`), it = whole1(f, who, IN_FEAT, FEAT);
+    const who = called(f, `Feat ${i + 1}`), it = whole1(f, who, IN_FEAT, FEAT, plain(f) ? withRaised(f       ) : f);
     if (it && !it.missing && it.kind === undefined) problems.push(`${who}: it needs a "kind", one of ${FEAT_KINDS.join(', ')}.`);
     if (it) feats.push({ ...it, kind: it.kind ?? 'General' });
     if (seen.has(who)) problems.push(`${who}: there are two feats of that name.`);
     seen.add(who);
   }
-  if (!problems.length && !features.length && !feats.length && !spells.length) problems.push('There is nothing in it: no features, feats or spells.');
+  const backgrounds                   = [];
+  if (file.backgrounds !== undefined && !(Array.isArray(file.backgrounds) && file.backgrounds.length <= MOST_FEATS)) problems.push(`"backgrounds" has to be a list, ${MOST_FEATS} at most.`);
+  else for (const [i, b] of (file.backgrounds ?? []).entries()) {
+    const who = called(b, `Background ${i + 1}`);
+    if (look(who, out => shape({ name, card, raises: many(ability, 3), skills: many(oneOf(SKILLS), 2), feat: name }, ['name', 'raises', 'skills', 'feat'])(b, 'background', out)).length) continue;
+    if (backgrounds.some(x => x.name === b?.name)) problems.push(`${who}: there are two backgrounds of that name.`);
+    backgrounds.push(b);
+  }
+  if (!problems.length && !features.length && !feats.length && !backgrounds.length && !spells.length) problems.push('There is nothing in it: no features, feats, backgrounds or spells.');
   if (problems.length) return no(...problems);
 
-  const pack       = { format: 1, key: file.key, name: file.name, ...(file.credit ? { credit: file.credit } : {}), features, ...(feats.length ? { feats } : {}), ...(powers.length ? { powers } : {}), ...(spells.length ? { spells } : {}), own: true };
+  const pack       = { format: 1, key: file.key, name: file.name, ...(file.credit ? { credit: file.credit } : {}), features, ...(feats.length ? { feats } : {}), ...(backgrounds.length ? { backgrounds } : {}), ...(powers.length ? { powers } : {}), ...(spells.length ? { spells } : {}), own: true };
   // And the check every pack goes through, ours as well.
   const { own: _own, ...asAny } = pack;
   let more          ;

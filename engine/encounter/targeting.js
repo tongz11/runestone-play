@@ -3,29 +3,31 @@
 // and safe for `preview()` to call. Owns `attackOptions`, the one function
 // that turns distance, cover, conditions and mastery riders into advantage/
 // disadvantage -- `preview` and every attack-resolution site route through it.
-import * as C from '../conditions.js?v=mye0g5ha';
+import * as C from '../conditions.js?v=mye1qhee';
 import {
   CELL_FEET, HIGH_GROUND_BONUS, HIGH_GROUND_LEVELS, bodyCover, bodySees, canStopAt, costMap, creatureDistance,
   TERRAIN, groundDistance, groundLevel, occupancyOf, sightCell, speedOf, xy,
-} from '../grid.js?v=mye0g5ha';
+} from '../grid.js?v=mye1qhee';
                                                              
                                                          
                                           
                                                                    
-import { boonDice } from '../spells.js?v=mye0g5ha';
-import { escapableConditions } from './escape.js?v=mye0g5ha';
-import { canGiveUpAttack, shoveProblem } from './unarmed.js?v=mye0g5ha';
+import { boonDice } from '../spells.js?v=mye1qhee';
+import { escapableConditions } from './escape.js?v=mye1qhee';
+import { SHOVES, canGiveUpAttack, shoveProblem } from './unarmed.js?v=mye1qhee';
+import { heldFor, moreHarm } from './company.js?v=mye1qhee';
 import {
   behindWall, byId, hasVex, isSapped, living, objectAsCombatant,
-} from './shared.js?v=mye0g5ha';
-import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=mye0g5ha';
-import { lights } from './blasts.js?v=mye0g5ha';
-import { armLength, hardToCatch, trueEyes, typeOf } from '../effects.js?v=mye0g5ha';
-import { crosses } from './walls.js?v=mye0g5ha';
-import { followsUp, guardOf } from './strike-back.js?v=mye0g5ha';
-import { markDice } from './marks.js?v=mye0g5ha';
-import { zoneDice } from './zone-effects.js?v=mye0g5ha';
-import { asTaken, blowDice, blowOf, firstHits } from './stances.js?v=mye0g5ha';
+} from './shared.js?v=mye1qhee';
+import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=mye1qhee';
+import { lights } from './blasts.js?v=mye1qhee';
+import { holds } from '../traits.js?v=mye1qhee';
+import { armLength, hardToCatch, trueEyes, typeOf } from '../effects.js?v=mye1qhee';
+import { crosses } from './walls.js?v=mye1qhee';
+import { followsUp, guardOf } from './strike-back.js?v=mye1qhee';
+import { markDice } from './marks.js?v=mye1qhee';
+import { zoneDice } from './zone-effects.js?v=mye1qhee';
+import { asTaken, blowDice, blowOf, firstHits } from './stances.js?v=mye1qhee';
                                                          
 
 export function occupancy(e           )            {
@@ -64,9 +66,13 @@ export function coverFor(e           , attacker           , target           )  
   return behindWall(e, sightCell(attacker), target, bodyCover(e.map, attacker        , target        , occ, e.objects))         ;
 }
 
+/** Whether something that hinders shots does not hinder theirs of this sort (`Trait.shoots`). */
+const eased = (c           , p               , what                                      )          =>
+  Boolean(c.traits?.some(t => t.shoots?.[what] && (t.shoots.with === 'spell' ? p.magic : !p.magic && p.kinds?.includes(t.shoots.with)) && holds(c, t)));
+
 /** Ranged attacks have disadvantage beyond normal range and while threatened. */
 export function attackOptions(e           , attacker           , target           , p               , leaving = false)                {
-  const met = coverFor(e, attacker, target), cover = attacker.features?.threads && p.attackType !== 'melee' && met !== 'total' ? 'none' : met;
+  const met = coverFor(e, attacker, target), cover = (attacker.features?.threads || eased(attacker, p, 'cover')) && p.attackType !== 'melee' && met !== 'total' ? 'none' : met;
   let disadvantage = false;
   let advantage = false;
   // Short, human-readable reasons the roll is bent one way or the other
@@ -76,11 +82,11 @@ export function attackOptions(e           , attacker           , target         
 
   if (attacker.position && target.position) {
     const d = creatureDistance(attacker, target, e.map);
-    if (p.attackType !== 'melee' && p.range && d > p.range && !attacker.features?.longshot) {
+    if (p.attackType !== 'melee' && p.range && d > p.range && !attacker.features?.longshot && !eased(attacker, p, 'long')) {
       disadvantage = true;
       reasons.push(`long range: ${d} ft, normal ${p.range}`);
     }
-    if (p.attackType === 'ranged' && !attacker.features?.closeshot) {
+    if (p.attackType === 'ranged' && !attacker.features?.closeshot && !eased(attacker, p, 'close')) {
       const threat = living(e)
         .filter(c => c.side !== attacker.side)
         .find(c => canReachInMelee(c, attacker, reachOf(c), e.map));
@@ -117,6 +123,9 @@ export function attackOptions(e           , attacker           , target         
   if (hasVex(e, attacker, target)) { advantage = true; reasons.push('Vex against the target'); }
   if (isSapped(e, attacker)) { disadvantage = true; reasons.push('attacker is Sapped'); }
 
+  const grip = heldFor(e, attacker, target);
+  if (grip) { advantage = true; reasons.push(`${grip} holds the target`); }
+
   const guard = guardOf(e, attacker, target) ?? (leaving ? hardToCatch(target) : null);
   if (guard) { disadvantage = true; reasons.push(`target: ${guard}`); }
 
@@ -135,9 +144,12 @@ export function attackOptions(e           , attacker           , target         
   const extra = [savageThrow(e, attacker, p), sneakDice(e, attacker, target, p, advantage, disadvantage), strikeDice(e, attacker, p), ...firstHits(e, taken, target, p), blow && blowDice(attacker, p, blow), ...markDice(attacker, target), ...zoneDice(e, attacker, target)].filter(x => x !== null);
   for (const x of extra) reasons.push(x.twice ? `${x.name}: the better of two damage rolls` : `${x.name}: +${x.count}d${x.die}`);
   // The second of two light weapons hits without the arm behind it, unless they fight that way (D128).
-  const weak = !p.by && e.turn.id === attacker.id && e.turn.lightSwing && e.turn.attacksRemaining === 1 && !attacker.features?.pairs && !followsUp(e, attacker, target, p);
+  const weak = !p.by && e.turn.id === attacker.id && e.turn.lightSwing && lastOne(e) && !attacker.features?.pairs && !eased(attacker, p, 'pairs') && !followsUp(e, attacker, target, p);
+  const other = offhand(e, attacker) && !p.by, more = moreHarm(e, attacker, target, p);
 
   const modifiers = bias.penalty ? [{ source: 'Exhaustion', value: bias.penalty }] : [];
+  const parry = p.attackType !== 'ranged' && creatureDistance(attacker, target, e.map) <= armLength(attacker, p) ? (target.boons ?? []).reduce((n, b) => Math.max(n, b.gives?.parries ?? 0), 0) : 0;
+  if (parry) { modifiers.push({ source: 'Parry', value: -parry }); reasons.push(`target parries: -${parry}`); }
   if (hasHighGround(e.map, attacker, target, p)) {
     modifiers.push({ source: 'High ground', value: HIGH_GROUND_BONUS });
     reasons.push(`high ground: +${HIGH_GROUND_BONUS}`);
@@ -148,12 +160,18 @@ export function attackOptions(e           , attacker           , target         
     ...(attacker.traits?.some(t => t.rethrows && t.rethrows === p.damage[0]?.type && !e.turn.fired?.includes(`rethrow/${attacker.id}`)) ? { rethrows: () => { e.turn.fired = [...(e.turn.fired ?? []), `rethrow/${attacker.id}`]; } } : {}),
     ...(extra.length ? { extra } : {}),
     ...(blow ? { blow } : {}),
-    ...(weak && (p.abilityMod ?? 0) > 0 ? { less: p.abilityMod } : {}),
+    ...((weak || other) && (p.abilityMod ?? 0) > 0 ? { less: p.abilityMod } : {}),
+    ...(more ? { more } : {}),
     bonusDice: boonDice(attacker, 'attack'),
     ...(canReachInMelee(attacker, target, CELL_FEET, e.map) ? { adjacent: true } : {}),
     reasons,
   };
 }
+
+/** Whether the next attack is the one a Bonus Action bought for the other weapon (`PackPower.offhand`), the last of those left. */
+export const offhand = (e           , c           )          => e.turn.id === c.id && Boolean(e.turn.offhand) && lastOne(e);
+/** The card asks about the next attack, and the roll about the one under way, which is counted off already. */
+const lastOne = (e           )          => e.turn.last ?? e.turn.attacksRemaining === 1;
 
 /** Marks this turn's Sneak Attack as made. "Once per turn" is anybody's turn, so an Opportunity Attack can be one too. */
 export const sneakKey = (c           )         => `sneak/${c.id}`;
@@ -165,7 +183,9 @@ export const sneakKey = (c           )         => `sneak/${c.id}`;
 export function sneakDice(e           , c           , target           , p               , advantage         , disadvantage         )               {
   if (!c.features?.sneak || !p.sneaky || disadvantage || e.turn.fired?.includes(sneakKey(c))) return null;
   const flanked = ()          => living(e).some(x => x.side === c.side && x.id !== c.id && x.position && target.position && C.canAct(x) && creatureDistance(x, target, e.map) <= CELL_FEET);
-  return advantage || flanked() ? { name: 'Sneak Attack', key: sneakKey(c), count: Math.max(0, c.features.sneak - (p.tricks?.length ?? 0) - (p.chosen ?? []).reduce((n, x) => n + (x.sneak ?? 0), 0)), die: 6, bonus: 0, type: p.damage[0].type } : null;
+  // Nobody else beside either's own feet: a duel.
+  const alone = ()          => Boolean(c.features?.duels) && creatureDistance(c, target, e.map) <= CELL_FEET && !living(e).some(x => x.id !== c.id && x.id !== target.id && x.position && creatureDistance(c, x, e.map) <= CELL_FEET);
+  return advantage || flanked() || alone() ? { name: 'Sneak Attack', key: sneakKey(c), count: Math.max(0, c.features.sneak - (p.tricks?.length ?? 0) - (p.chosen ?? []).reduce((n, x) => n + (x.sneak ?? 0), 0)), die: 6, bonus: 0, type: p.damage[0].type } : null;
 }
 
 /** Savage Attacker: the first hit of a turn with a weapon that throws dice, and nobody's hands are one. */
@@ -286,9 +306,9 @@ export function getLegalActions(e           , id        )                {
 
   // D124: a hero can give up an attack for a shove.
   if (c.side === 'party' && canGiveUpAttack(e)) {
-    for (const target of living(e).filter(t => t.side !== c.side)) for (const how of ['push', 'prone']         ) {
+    for (const target of living(e).filter(t => t.side !== c.side)) for (const how of SHOVES) {
       const why = shoveProblem(e, c, target, how);
-      if (why !== 'out of reach') out.push({ intent: { type: 'shove', targetId: target.id, how }, label: `${how === 'push' ? 'Shove' : 'Knock down'} → ${target.name}`, enabled: !why, reason: why ?? undefined });
+      if (why !== 'out of reach') out.push({ intent: { type: 'shove', targetId: target.id, how }, label: `${how === 'push' ? 'Shove' : how === 'prone' ? 'Knock down' : 'Grapple'} → ${target.name}`, enabled: !why, reason: why ?? undefined });
     }
   }
 

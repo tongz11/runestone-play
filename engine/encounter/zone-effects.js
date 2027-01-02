@@ -3,28 +3,28 @@
 // turn it catches, and redrawing an aura around its anchor every intent. The
 // zone data structure itself (Zone, triggersFromText, tickZones, ...) lives in
 // zones.ts; this module is the Encounter-coupled half that acts on it.
-import { areaCells, resolveSaveEffect } from '../saves.js?v=mye0g5ha';
+import { areaCells, resolveSaveEffect } from '../saves.js?v=mye1qhee';
                                               
-import { ABILITY_KEY, areaOf, damageOf, isSelfCentred, saveEffectFor } from '../spells.js?v=mye0g5ha';
-import { kinOf, marksOf, plainDice } from '../alters.js?v=mye0g5ha';
-import { ruleOf } from '../effects.js?v=mye0g5ha';
-import { numbersFor } from '../magic.js?v=mye0g5ha';
+import { ABILITY_KEY, areaOf, damageOf, isSelfCentred, saveEffectFor } from '../spells.js?v=mye1qhee';
+import { kinOf, marksOf, plainDice } from '../alters.js?v=mye1qhee';
+import { ruleOf } from '../effects.js?v=mye1qhee';
+import { numbersFor } from '../magic.js?v=mye1qhee';
                                               
                                           
-import { bestType } from '../effects.js?v=mye0g5ha';
-import { spellData } from '../spells.js?v=mye0g5ha';
-import { spellHere } from '../content.js?v=mye0g5ha';
-import { answerHurt } from './strike-back.js?v=mye0g5ha';
-import { harmDone, saveFailed } from './triggers.js?v=mye0g5ha';
-import { follow, showSelf } from './effects.js?v=mye0g5ha';
-import { pickType, thingOf } from './lasting.js?v=mye0g5ha';
+import { bestType } from '../effects.js?v=mye1qhee';
+import { spellData } from '../spells.js?v=mye1qhee';
+import { spellHere } from '../content.js?v=mye1qhee';
+import { answerHurt } from './strike-back.js?v=mye1qhee';
+import { harmDone, saveFailed } from './triggers.js?v=mye1qhee';
+import { follow, showSelf } from './effects.js?v=mye1qhee';
+import { pickType, thingOf } from './lasting.js?v=mye1qhee';
 import {
   movementEffectsFromText, newZoneId, NO_TRIGGER, obscuresFromText, roundsForDuration, triggersAnything, triggersFromText,
-} from '../zones.js?v=mye0g5ha';
+} from '../zones.js?v=mye1qhee';
                                         
-import { occupiedCells, sightCell } from '../grid.js?v=mye0g5ha';
+import { occupiedCells, sightCell } from '../grid.js?v=mye1qhee';
                                                     
-import { byId, checkConcentration, legendaryRescue, markDown, say } from './shared.js?v=mye0g5ha';
+import { byId, checkConcentration, legendaryRescue, markDown, say } from './shared.js?v=mye1qhee';
                                                  
 
 /**

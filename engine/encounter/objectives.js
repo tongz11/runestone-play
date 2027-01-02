@@ -3,17 +3,17 @@
 // winner decision and the view's per-condition progress, and the two places
 // the design doc says matter: a turn ending inside a zone (`reach`) and a
 // round ending with the zone held (`hold`).
-import { isHero } from './called.js?v=mye0g5ha';
+import { isHero } from './called.js?v=mye1qhee';
 import {
   describeCondition,
-} from '../scenario.js?v=mye0g5ha';
+} from '../scenario.js?v=mye1qhee';
                                                                                             
-import { occupiedCells } from '../grid.js?v=mye0g5ha';
+import { occupiedCells } from '../grid.js?v=mye1qhee';
                                              
-import { living, say } from './shared.js?v=mye0g5ha';
-import { areaCells } from '../saves.js?v=mye0g5ha';
-import { hurt } from './sure.js?v=mye0g5ha';
-import { callOnWork, moreToCome } from './waves.js?v=mye0g5ha';
+import { living, say } from './shared.js?v=mye1qhee';
+import { areaCells } from '../saves.js?v=mye1qhee';
+import { hurt } from './sure.js?v=mye1qhee';
+import { callOnWork, moreToCome } from './waves.js?v=mye1qhee';
                                                  
 
 /** Runtime progress for one condition, parallel to its position in its list. */

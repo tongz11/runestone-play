@@ -4,10 +4,11 @@
 // `checkCampaignContent` runs once, when the bundle is installed, and lists every
 // bad entry by file and name (D9). A typo in a mission must not wait for someone
 // to reach that mission. Nothing here imports the registry, which imports this.
-import { parseEnemyList } from './enemies.js?v=mye0g5ha';
+import { givesProblems } from './effects.js?v=mye1qhee';
+import { parseEnemyList } from './enemies.js?v=mye1qhee';
                                                   
                                                    
-import { MOMENTS, PLACES, REACHES } from './magic.js?v=mye0g5ha';
+import { MOMENTS, PLACES, REACHES } from './magic.js?v=mye1qhee';
                                                         
 
                                                                                       
@@ -306,7 +307,7 @@ export function diceFor(v         , level        , mods                         
 export function triggerProblems(t         )           {
   const out           = [];
   const known = ['on', 'of', 'kin', 'chance', 'bears', 'sneak', 'while', 'bloody', 'arm', 'power', 'melee', 'moved', 'above', 'hampered', 'every', 'uses', 'to', 'within', 'dice', 'type', 'condition', 'push', 'slow', 'sap', 'edge', 'heal', 'ac', 'step', 'slip', 'swing', 'slot', 'refill', 'school', 'regain', 'inspires',
-    'via', 'leveled', 'list', 'mine', 'bound', 'wounded', 'never', 'asks', 'pool', 'hitDice', 'perSlot', 'temp', 'share', 'burns', 'wraps', 'mark', 'clears', 'frail', 'drains'];
+    'via', 'leveled', 'list', 'mine', 'bound', 'wounded', 'never', 'asks', 'pool', 'hitDice', 'perSlot', 'temp', 'share', 'burns', 'wraps', 'mark', 'clears', 'frail', 'drains', 'leaves', 'ends', 'mastery', 'foes', 'tempRolled', 'most', 'second', 'offTurn'];
   const extra = Object.keys(t).filter(k => !known.includes(k));
   if (extra.length) out.push(`has unknown fields: ${extra.join(', ')}`);
   if (!MOMENTS.includes(t.on)) out.push(`never does: ${JSON.stringify(t.on)}`);
@@ -319,6 +320,10 @@ export function triggerProblems(t         )           {
   if (t.on === 'fall' && !(t.heal && t.uses && t.to === 'you')) out.push('stops a fall without healing its wearer so many times a fight');
   if ((t.on === 'used' || t.on === 'spends') !== Boolean(t.of) && t.on !== 'foeFails' && t.on !== 'harm' && t.on !== 'heals') out.push('names no spell or power to follow, or names one for nothing');
   if ((t.to === 'marked') !== Boolean(t.mark)) out.push('"mark" and "to": "marked" go together');
+  out.push(...givesProblems('what it leaves', t.leaves).map(w => `is wrong: ${w}`));
+  if (t.mastery && t.on !== 'slam') out.push('"mastery" goes with slam');
+  if (t.foes && t.on !== 'leaps') out.push('"foes" goes with leaps');
+  if (t.tempRolled && t.on !== 'hit') out.push('"tempRolled" goes with hit');
   if (t.clears && !t.bears) out.push('"clears" needs the mark it "bears"');
   if (t.slot === true && !t.uses) out.push('gives back every slot there is');
   return out;

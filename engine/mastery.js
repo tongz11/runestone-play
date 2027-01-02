@@ -15,7 +15,9 @@
  * blocks bake equivalent riders into their own actions -- so a monster's attack
  * profile never carries a mastery and none of this runs for them.
  */
-import { baseClass, item } from './content.js?v=mye0g5ha';
+import { baseClass, item } from './content.js?v=mye1qhee';
+import { featMasteries } from './feats.js?v=mye1qhee';
+                                            
 
 export const MASTERY_NAMES = [
   'Cleave', 'Graze', 'Nick', 'Push', 'Sap', 'Slow', 'Topple', 'Vex',
@@ -99,9 +101,9 @@ const meleeOnly = (className        )          => /^barbarian$/i.test(className)
  * the sheet overrides all of it.
  */
 export function chooseMasteries(
-  def                                                                                    ,
+  def                                                                                                         ,
 )           {
-  const budget = masteryCount(def.class, def.level);
+  const budget = masteryCount(def.class, def.level) + (def.feats ? featMasteries(def) : 0);
   if (budget <= 0) return [];
 
   if (def.masteries) {

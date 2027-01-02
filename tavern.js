@@ -1181,8 +1181,13 @@
       }],
       background: ['Background', () => {
         const mine = val('background'), b = x.backgrounds.find(o => o.name === mine), f = x.feat, got = val('feat') ?? {};
+        const take = name => { st.hand.delete('bonus'); set({ background: name, picks: answers() }, ['bonus', 'skills', 'feat']); };
         return [
-          pills('Background', x.backgrounds.map(o => press(o.name, o === b, () => { if (o !== b) { st.hand.delete('bonus'); set({ background: o.name, picks: answers() }, ['bonus', 'skills', 'feat']); } }))),
+          // With a pack's on top there are too many for buttons: what one does would be far below them.
+          x.backgrounds.length > 20
+            ? h('select', { class: 'a-long', 'aria-label': 'Background', onchange: e => take(e.target.value) }, x.backgrounds.map(o => h('option', { value: o.name, selected: o === b }, o.name)))
+            : pills('Background', x.backgrounds.map(o => press(o.name, o === b, () => { if (o !== b) take(o.name); }))),
+          b?.card && fine(`${b.card}.`),
           b && facts([['Raises', and(b.abilities.map(a => called[a]))], ['Skills', and(b.skills)], ['Origin feat', b.feat], ['', b.does && `${b.does}.`]]),
           b && f && !st.wait.has('feat') && feat('feat', f, got, o => set({ feat: o })),
         ];

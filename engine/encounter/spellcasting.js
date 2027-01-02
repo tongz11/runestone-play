@@ -3,61 +3,62 @@
 // `doCast` itself, and resolving a cast's effect on its targets (damage, a
 // save, a buff, healing, or a spell attack). Placing the lingering zone an
 // area spell leaves behind is zone-effects.ts's job; this module calls it.
-import { rollDamage } from '../dice.js?v=mye0g5ha';
-import { applyDamage, effectiveAc, resolveAttack, rolledHarm, shave } from '../attack.js?v=mye0g5ha';
-import { atTable } from '../reacts.js?v=mye0g5ha';
-import * as C from '../conditions.js?v=mye0g5ha';
-import { effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, unseenBy } from '../effects.js?v=mye0g5ha';
+import { rollDamage } from '../dice.js?v=mye1qhee';
+import { applyDamage, effectiveAc, resolveAttack, rolledHarm, shave } from '../attack.js?v=mye1qhee';
+import { atTable } from '../reacts.js?v=mye1qhee';
+import * as C from '../conditions.js?v=mye1qhee';
+import { effectOf, givesAny, keepsUp, movesOn, ruleOf, stateProblem, unseenBy } from '../effects.js?v=mye1qhee';
                                                  
-import { TERRAIN } from '../grid.js?v=mye0g5ha';
-import { dropWard } from '../attack.js?v=mye0g5ha';
-import { careFor, castEffect, effectProblem, follow, pastWards, showSelf } from './effects.js?v=mye0g5ha';
+import { TERRAIN } from '../grid.js?v=mye1qhee';
+import { dropWard } from '../attack.js?v=mye1qhee';
+import { careFor, castEffect, effectProblem, follow, pastWards, showSelf } from './effects.js?v=mye1qhee';
 import {
   areaOf, boonFor, breakConcentration, costFor, dealsItsOwnDamage, damageFor, damageOf, givenTo, hasResolvableEffect,
   healingFor, isHealing, isScripted, isSelfCentred, knows, lowestSlotFor, mute, needsTargetFor, tooWild,
   pushOf, rangeFor, removeBoons, saveEffectFor, slotsRemaining, spellData, spellDamageVerdict, spendSlot,
   castName, leveled, spellProfile, targetCountFor, tooFast, touches, typedFor, rechargeProblem,
-} from '../spells.js?v=mye0g5ha';
+} from '../spells.js?v=mye1qhee';
                                               
-import { areaCells, creaturesIn, resolveSaveEffect, rollSave } from '../saves.js?v=mye0g5ha';
+import { areaCells, creaturesIn, resolveSaveEffect, rollSave } from '../saves.js?v=mye1qhee';
 import {
   bodySees, canStand, creatureDistance, distance, groundDistance, occupiedCells, sightCell,
-} from '../grid.js?v=mye0g5ha';
+} from '../grid.js?v=mye1qhee';
                                        
                                                                             
                                               
-import { attackOptions, occupancy, smokeBetween } from './targeting.js?v=mye0g5ha';
+import { attackOptions, occupancy, smokeBetween } from './targeting.js?v=mye1qhee';
 import {
   byId, checkConcentration, dropConcentrationEffects, legendaryRescue, living, markDown, say,
   beyondHelp, heal, shelterFrom, spendMasteryRiders, stride,
-} from './shared.js?v=mye0g5ha';
-import { healingDone, saveFailed, setOff, thrown } from './triggers.js?v=mye0g5ha';
-import { calledBy, callProblem, callUp, tell } from './called.js?v=mye0g5ha';
-import { hurt, takesHold } from './sure.js?v=mye0g5ha';
-import { moveMark } from './marks.js?v=mye0g5ha';
-import { playActs } from './focus.js?v=mye0g5ha';
-import { payStrike } from './strikes.js?v=mye0g5ha';
-import { placeZone, turnStamp } from './zone-effects.js?v=mye0g5ha';
-import { batterObjects } from './blasts.js?v=mye0g5ha';
-import { castAtThing, thingById, thingSpellProblem } from './things.js?v=mye0g5ha';
-import { charmOf, charmReady, insteadOf, numbersFor, spendCharm } from '../magic.js?v=mye0g5ha';
-import { alterSpell, markTargets, marksOf, payAlters, plainDice, tradeSlot } from '../alters.js?v=mye0g5ha';
-import { tooBig } from './shove.js?v=mye0g5ha';
-import { giveUpAttack, weaves } from './unarmed.js?v=mye0g5ha';
-import { giveAway } from './hiding.js?v=mye0g5ha';
-import { teleport, teleportProblem } from './movement.js?v=mye0g5ha';
-import { raiseWall, wallPlan } from './walls.js?v=mye0g5ha';
-import { leaveShape, shapeProblem, takeShape, usualShape } from './shapes.js?v=mye0g5ha';
-import { feed, keepUp, rolledAttack } from './states.js?v=mye0g5ha';
-import { answerHurt } from './strike-back.js?v=mye0g5ha';
-import { beamsOf, honedFor, hushed } from '../spells.js?v=mye0g5ha';
-import { holds } from '../traits.js?v=mye0g5ha';
-import { notYet } from '../again.js?v=mye0g5ha';
-import { strike } from './attacks.js?v=mye0g5ha';
-import { answers } from './answers.js?v=mye0g5ha';
-import { aimProblem, attackerOf, lend, moveThing, pickProblem, sendStriker, spare, swingAt } from './lasting.js?v=mye0g5ha';
+} from './shared.js?v=mye1qhee';
+import { healingDone, saveFailed, setOff, thrown } from './triggers.js?v=mye1qhee';
+import { calledBy, callProblem, callUp, tell } from './called.js?v=mye1qhee';
+import { hurt, takesHold } from './sure.js?v=mye1qhee';
+import { moveMark } from './marks.js?v=mye1qhee';
+import { playActs } from './focus.js?v=mye1qhee';
+import { payStrike } from './strikes.js?v=mye1qhee';
+import { placeZone, turnStamp } from './zone-effects.js?v=mye1qhee';
+import { batterObjects } from './blasts.js?v=mye1qhee';
+import { castAtThing, thingById, thingSpellProblem } from './things.js?v=mye1qhee';
+import { charmOf, charmReady, insteadOf, numbersFor, spendCharm } from '../magic.js?v=mye1qhee';
+import { alterSpell, markTargets, marksOf, payAlters, plainDice, tradeSlot } from '../alters.js?v=mye1qhee';
+import { tooBig } from './shove.js?v=mye1qhee';
+import { giveUpAttack, weaves } from './unarmed.js?v=mye1qhee';
+import { giveAway } from './hiding.js?v=mye1qhee';
+import { teleport, teleportProblem } from './movement.js?v=mye1qhee';
+import { raiseWall, wallPlan } from './walls.js?v=mye1qhee';
+import { leaveShape, shapeProblem, takeShape, usualShape } from './shapes.js?v=mye1qhee';
+import { feed, keepUp, rolledAttack } from './states.js?v=mye1qhee';
+import { answerHurt } from './strike-back.js?v=mye1qhee';
+import { beamsOf, honedFor, hushed } from '../spells.js?v=mye1qhee';
+import { holds } from '../traits.js?v=mye1qhee';
+import { notYet } from '../again.js?v=mye1qhee';
+import { strike } from './attacks.js?v=mye1qhee';
+import { checkRoll } from './checks.js?v=mye1qhee';
+import { answers } from './answers.js?v=mye1qhee';
+import { aimProblem, attackerOf, lend, moveThing, pickProblem, sendStriker, spare, swingAt } from './lasting.js?v=mye1qhee';
                                                          
-import { consultReactionPolicy, expectedDamageOf } from './reaction-policy.js?v=mye0g5ha';
+import { consultReactionPolicy, expectedDamageOf } from './reaction-policy.js?v=mye1qhee';
                                                  
 
 /**
@@ -365,6 +366,7 @@ function counterspellReaction(e           , caster           , s           )    
       if (decision === 'decline') continue;
     }
 
+    const thrifty = Boolean(foe.traits?.some(t => t.unweaves));
     if (!spendSlot(foe, slot)) continue;
 
     e.reactionsUsed.add(foe.id);
@@ -379,7 +381,8 @@ function counterspellReaction(e           , caster           , s           )    
         counterspell: true, spell: s.name, dc, countered: !save.success,
         casterId: caster.id, casterName: caster.name,
       } });
-    if (!save.success) return true;
+    if (!save.success) { setOff(e, foe, 'foeFails', { other: caster, used: 'Counterspell' }); return true; }
+    if (thrifty && foe.slotsUsed?.[slot - 1]) { foe.slotsUsed[slot - 1]--; say(e, foe, 'note', `  The level ${slot} slot is not spent.`); }
     return false;                    // the reaction is spent either way
   }
   return false;
@@ -390,12 +393,12 @@ const RESTORABLE = ['paralyzed', 'poisoned', 'blinded', 'deafened']         ;
 
 
 export function doCast(e           , c           , intent                                   )       {
-  const was = e.log.length, had = c.triggers?.some(t => t.on === 'spends') ? pools(c) : null;
+  const from = c.position, was = e.log.length, had = c.triggers?.some(t => t.on === 'spends') ? pools(c) : null;
   castNow(e, c, intent);
   if (had) for (const [pool, left] of pools(c)) if (left < had.get(pool) ) setOff(e, c, 'spends', { used: pool });
   // Said to be used or cast, so it was: what hangs on it follows (D133).
   if (c.triggers?.some(t => t.on === 'used') && e.log.slice(was).some(l => l.text.startsWith(`${c.name} uses ${intent.spell}`) || l.text.startsWith(`${c.name} casts ${intent.spell}`) || (intent.spell === 'Wild Shape' && l.text.trim().startsWith(`${c.name} takes the shape`)))) {
-    setOff(e, c, 'used', { used: intent.spell, other: enemyOf(e, c, intent.targetId ?? intent.targetIds?.[0] ?? '') });
+    setOff(e, c, 'used', { used: intent.spell, from, other: enemyOf(e, c, intent.targetId ?? intent.targetIds?.[0] ?? '') });
   }
 }
 
@@ -619,9 +622,15 @@ function castNow(e           , c           , intent                             
     say(e, c, 'note', `  Any Cleric spell of level 5 or lower is ${c.name}'s to cast this turn, without a slot.`);
     return;
   }
+  if (s.check) {
+    const { ability, skill, dc, die } = s.check, r = checkRoll(e, c, ability, skill), more = die ? e.rng.roll(die) : 0;
+    const total = r.total + more, made = total >= dc;
+    say(e, c, 'note', `  ${c.name} rolls ${total} for ${skill[0].toUpperCase()}${skill.slice(1)} against DC ${dc}${made ? '' : ', and it is not enough'}.`, { roll: r, detail: { target: c.id } });
+    if (!made) return;
+  }
   if (s.recharges) {
     // The lowest slot they have goes: nothing is gained by giving a higher one.
-    const level = lowestSlotFor(c, 1) , pool = Object.values(c.charms ?? {}).find(x => x.pool === s.recharges) ;
+    const level = lowestSlotFor(c, s.leastSlot ?? 1) , pool = Object.values(c.charms ?? {}).find(x => x.pool === s.recharges) ;
     const back = Math.min((s.perLevel ?? 0) * level || 1, pool.uses  - pool.left );
     spendSlot(c, level);
     spendCharm(c, pool, -back);
@@ -637,6 +646,7 @@ function castNow(e           , c           , intent                             
   }
   if (s.swings) {
     e.turn.attacksRemaining += s.swings;
+    if (s.offhand) e.turn.offhand = e.turn.light;
     say(e, c, 'note', `  ${c.name} can attack ${s.swings === 1 ? 'once' : `${s.swings} times`} more.`);
     if (s.acts) playActs(e, c, s);
     if (s.brought) alsoLeaves(e, c, s, castAt);
@@ -1021,8 +1031,10 @@ export function hardPressed(c           , t           , spell         )         
 export function saveAndSay(
   e           , c           , effect            , targets             , shelter                          ,
 )              {
+  const swayed = effect.spell ? c.traits?.find(x => x.sways?.spell === effect.spell && holds(c, x))?.sways?.to : undefined;
+  const beaten = swayed ? targets.filter(t => C.find(t, swayed)?.source === c.id).map(t => t.id) : [];
   const failed              = [], tried = targets.filter(t => hardPressed(c, t, effect.spell)).map(t => t.id);
-  for (const r of resolveSaveEffect(e.rng, tried.length ? { ...effect, harderFor: tried } : effect, targets, shelter)) {
+  for (const r of resolveSaveEffect(e.rng, { ...effect, ...(tried.length ? { harderFor: tried } : {}), ...(beaten.length ? { lostOn: beaten } : {}) }, targets, shelter)) {
     const target = byId(e, r.target), rule = effect.spell ? ruleOf(effect.spell) : undefined;
     // An order with no condition of its own is worth refusing all the same.
     const order = !r.save.success && !rule?.condition && (rule?.gives?.order || rule?.words) ? [effect.spell ] : [];

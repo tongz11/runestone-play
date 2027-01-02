@@ -1,29 +1,29 @@
 // A Reaction to being hurt (D129): Retaliation. Whatever deals damage tells `answerHurt`
 // who did it, and somebody with a `hurt` reaction and their attacker close by may strike.
 // Below: what one attack leads to in the same turn, a further one or a guard.
-import { previewAttack } from '../attack.js?v=mye0g5ha';
-import { answers, harmAnswered } from './answers.js?v=mye0g5ha';
-import { goesOn, sendBack } from './aside.js?v=mye0g5ha';
+import { previewAttack } from '../attack.js?v=mye1qhee';
+import { answers, harmAnswered } from './answers.js?v=mye1qhee';
+import { goesOn, sendBack } from './aside.js?v=mye1qhee';
                                                             
                                                  
-import { strike } from './attacks.js?v=mye0g5ha';
-import { harmDone, setOff } from './triggers.js?v=mye0g5ha';
-import { spreadHarm } from './marks.js?v=mye0g5ha';
-import { takes } from './reacts.js?v=mye0g5ha';
-import { living, say, shelterFrom, tellAgain } from './shared.js?v=mye0g5ha';
-import { poolOf } from './strikes.js?v=mye0g5ha';
-import { hurt } from './sure.js?v=mye0g5ha';
-import { attackOptions, inRange, smokeBetween } from './targeting.js?v=mye0g5ha';
-import { bodySees, creatureDistance, sightCell } from '../grid.js?v=mye0g5ha';
+import { strike } from './attacks.js?v=mye1qhee';
+import { harmDone, setOff } from './triggers.js?v=mye1qhee';
+import { spreadHarm } from './marks.js?v=mye1qhee';
+import { takes } from './reacts.js?v=mye1qhee';
+import { living, say, shelterFrom, tellAgain } from './shared.js?v=mye1qhee';
+import { poolOf } from './strikes.js?v=mye1qhee';
+import { hurt } from './sure.js?v=mye1qhee';
+import { attackOptions, inRange, smokeBetween } from './targeting.js?v=mye1qhee';
+import { bodySees, creatureDistance, sightCell } from '../grid.js?v=mye1qhee';
                                        
-import { charmOf, charmReady, spendCharm } from '../magic.js?v=mye0g5ha';
-import { previewSaveEffect, rollSave, saveFailChance } from '../saves.js?v=mye0g5ha';
-import * as C from '../conditions.js?v=mye0g5ha';
-import { givesAny, ruleOf } from '../effects.js?v=mye0g5ha';
-import { showSelf } from './effects.js?v=mye0g5ha';
-import { lowestSlotFor, mute, saveEffectFor, spellData, spendSlot, tooWild } from '../spells.js?v=mye0g5ha';
-import { creatureTargetProblem, saveAndSay } from './spellcasting.js?v=mye0g5ha';
-import { holds } from '../traits.js?v=mye0g5ha';
+import { charmOf, charmReady, spendCharm } from '../magic.js?v=mye1qhee';
+import { previewSaveEffect, rollSave, saveFailChance } from '../saves.js?v=mye1qhee';
+import * as C from '../conditions.js?v=mye1qhee';
+import { givesAny, ruleOf } from '../effects.js?v=mye1qhee';
+import { showSelf } from './effects.js?v=mye1qhee';
+import { lowestSlotFor, mute, saveEffectFor, spellData, spendSlot, tooWild } from '../spells.js?v=mye1qhee';
+import { creatureTargetProblem, saveAndSay } from './spellcasting.js?v=mye1qhee';
+import { holds } from '../traits.js?v=mye1qhee';
 
 /** Deflect Attacks: an attack taken down to nothing goes on to somebody else, for a price. */
 function throwOn(e           , c           , dealer                       )       {
@@ -69,7 +69,7 @@ function rebuke(e           , c           , dealer           , taken        )   
   return true;
 }
 
-export function answerHurt(e           , c           , dealer                       , taken        , how                                         )       {
+export function answerHurt(e           , c           , dealer                       , taken        , how                                                          )       {
   if (c.shelled) { say(e, c, 'note', `  ${c.shelled.by} takes ${c.shelled.held} of it (${c.shelled.left} left).`, { detail: { target: c.id } }); delete c.shelled; }
   // Every harm comes past here, so what follows from dealing it is asked here too.
   spreadHarm(e, c, dealer, taken);
@@ -80,7 +80,7 @@ export function answerHurt(e           , c           , dealer                   
   followUp(e, c, dealer);
   // Brought down to half: whoever did it may have something that waits for that.
   if (dealer && dealer.side !== c.side && c.hp > 0 && c.hp * 2 <= c.maxHp && (c.hp + taken) * 2 > c.maxHp) setOff(e, dealer, 'bloodied', { other: c });
-  if (!(dealer && taken > 0 && rebuke(e, c, dealer, taken)) && taken > 0) hitBack(e, c, dealer, 'hurt', `deals ${taken} damage to`);
+  if (!(dealer && taken > 0 && rebuke(e, c, dealer, taken)) && taken > 0) hitBack(e, c, dealer, 'hurt', `deals ${taken} damage to`, undefined, how?.melee);
   harmAnswered(e, c, dealer, taken);
 }
 
@@ -114,9 +114,9 @@ export function answerMiss(e           , c           , dealer           , p     
   hitBack(e, c, dealer, 'dodged', 'misses', p);
 }
 
-function hitBack(e           , c           , dealer                       , when                   , what        , p                )       {
+function hitBack(e           , c           , dealer                       , when                   , what        , p                , melee          )       {
   if (!dealer || dealer.side === c.side || dealer.hp <= 0) return;
-  answers(e, c, when, { told: `${dealer.name} ${what} ${c.name}`, foe: dealer, blow: p });
+  answers(e, c, when, { told: `${dealer.name} ${what} ${c.name}`, foe: dealer, blow: p, melee });
 }
 
 // ------------------------------------------------ what one attack leads to that turn

@@ -1,14 +1,14 @@
 // A cantrip thrown in at once, for nothing but a Reaction (D137): after a spell lands a
 // critical hit, or in place of an Opportunity Attack. Only one that is aimed at one creature
 // and harms it, and whichever does most to this one.
-import { previewAttack } from '../attack.js?v=mye0g5ha';
-import { givesAny } from '../effects.js?v=mye0g5ha';
-import { previewSaveEffect } from '../saves.js?v=mye0g5ha';
-import { areaOf, castable, damageOf, saveEffectFor, spellData, spellProfile } from '../spells.js?v=mye0g5ha';
+import { previewAttack } from '../attack.js?v=mye1qhee';
+import { givesAny } from '../effects.js?v=mye1qhee';
+import { previewSaveEffect } from '../saves.js?v=mye1qhee';
+import { areaOf, castable, damageOf, saveEffectFor, spellData, spellProfile } from '../spells.js?v=mye1qhee';
                                              
                                                  
-import { creatureTargetProblem } from './spellcasting.js?v=mye0g5ha';
-import { attackOptions } from './targeting.js?v=mye0g5ha';
+import { creatureTargetProblem } from './spellcasting.js?v=mye1qhee';
+import { attackOptions } from './targeting.js?v=mye1qhee';
 
                                                         
 

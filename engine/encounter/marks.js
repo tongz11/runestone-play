@@ -3,17 +3,17 @@
 // `attackOptions` with a Sneak Attack's, so the odds shown, the computer's sums and the
 // roll are one answer. When its bearer falls it can be moved for a Bonus Action.
                                           
-import { defensesOf, ruleOf } from '../effects.js?v=mye0g5ha';
-import { bodySees, creatureDistance } from '../grid.js?v=mye0g5ha';
+import { defensesOf, ruleOf } from '../effects.js?v=mye1qhee';
+import { bodySees, creatureDistance } from '../grid.js?v=mye1qhee';
                                        
-import { holds } from '../traits.js?v=mye0g5ha';
+import { holds } from '../traits.js?v=mye1qhee';
                                               
                                                    
                                                  
-import { give } from './effects.js?v=mye0g5ha';
-import { living, say } from './shared.js?v=mye0g5ha';
-import { hurt } from './sure.js?v=mye0g5ha';
-import { smokeBetween } from './targeting.js?v=mye0g5ha';
+import { give } from './effects.js?v=mye1qhee';
+import { living, say } from './shared.js?v=mye1qhee';
+import { hurt } from './sure.js?v=mye1qhee';
+import { smokeBetween } from './targeting.js?v=mye1qhee';
 
 /** What the attacker's own marks on this target add to a hit. */
 export const markDice = (c           , t           )          => (t.boons ?? []).flatMap(b =>

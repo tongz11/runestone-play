@@ -1,10 +1,10 @@
 // What a class is to the campaign (D129): who can be hired, and what its
 // features say about choices and spell lists. All of it comes from the packs, so
 // that no module has a list of classes of its own.
-import { casterOf, characterOptions, content, slotsAt } from './content.js?v=mye0g5ha';
-import { featuresFor } from './packs.js?v=mye0g5ha';
+import { casterOf, characterOptions, content, slotsAt } from './content.js?v=mye1qhee';
+import { featuresFor } from './packs.js?v=mye1qhee';
                                                          
-import { picksOf } from './picks.js?v=mye0g5ha';
+import { picksOf } from './picks.js?v=mye1qhee';
                                                    
 
                                                                                  
@@ -37,6 +37,9 @@ const chosen = (def              )                =>
   classFeatures(def).flatMap(f => (f.options?.of ?? []).filter(o => def.picks?.options?.[f.name]?.includes(o.name)).map(o => ({ ...o, class: f.class, level: f.level })));
 export const chosenKnows = (def              )         => chosen(def).reduce((n, f) => n + (f.knows ?? 0), 0);
 export const chosenTraining = (def              )           => chosen(def).flatMap(f => f.training ?? []);
+
+/** Training a class or subclass brings by itself: a College's shields. */
+export const taught = (def              )           => featuresFor(content().packs ?? [], def.class, def.subclass, def.level, picksOf(def)).filter(f => !f.of).flatMap(f => f.training ?? []);
 
 /** The school a book takes in for free: an Evoker's Savant. */
 export const savantOf = (who     )                => classFeatures(who).find(f => f.savant)?.savant ?? null;

@@ -1,15 +1,15 @@
 // What somebody is given without asking for it (D129): spells that are on them before a
 // fight begins because they cost nothing, half their slots back, strength out of an enemy's
 // fall, and life out of a blow. Each is a field of a `Trait`, of a feature's spell or of `Features`.
-import { rollDamage } from '../dice.js?v=mye0g5ha';
+import { rollDamage } from '../dice.js?v=mye1qhee';
                                           
-import { effectOf } from '../effects.js?v=mye0g5ha';
-import { creatureDistance } from '../grid.js?v=mye0g5ha';
-import { holds, under } from '../traits.js?v=mye0g5ha';
+import { effectOf } from '../effects.js?v=mye1qhee';
+import { creatureDistance } from '../grid.js?v=mye1qhee';
+import { holds, under } from '../traits.js?v=mye1qhee';
                                              
                                                  
-import { give } from './effects.js?v=mye0g5ha';
-import { giveTemp, heal, living, say } from './shared.js?v=mye0g5ha';
+import { give } from './effects.js?v=mye1qhee';
+import { giveTemp, heal, living, say } from './shared.js?v=mye1qhee';
 
 /** As a fight begins: Magical Cunning if half the slots are gone, then what they cast on themselves at will and lasts for hours. */
 export function openUp(e           , c           )       {

@@ -5,18 +5,18 @@
 // What is its own: numbers that grow with the slot or with its master, a place in the order right
 // behind that master, and, for some, waiting to be told. It is nobody's hero: it does not keep a lost
 // fight going, does not go home with the party, and is gone when it falls.
-import * as C from '../conditions.js?v=mye0g5ha';
-import { combatantFromMonster, resetIds } from '../combatant.js?v=mye0g5ha';
-import { CELL_FEET, canStand, distance, inBounds, occupancyOf } from '../grid.js?v=mye0g5ha';
-import { castingMod } from '../spells.js?v=mye0g5ha';
-import { FOOTPRINT } from '../types.js?v=mye0g5ha';
-import { ruleOf } from '../effects.js?v=mye0g5ha';
-import { numbersFor } from '../magic.js?v=mye0g5ha';
+import * as C from '../conditions.js?v=mye1qhee';
+import { combatantFromMonster, resetIds } from '../combatant.js?v=mye1qhee';
+import { CELL_FEET, canStand, distance, inBounds, occupancyOf } from '../grid.js?v=mye1qhee';
+import { castingMod } from '../spells.js?v=mye1qhee';
+import { FOOTPRINT } from '../types.js?v=mye1qhee';
+import { ruleOf } from '../effects.js?v=mye1qhee';
+import { numbersFor } from '../magic.js?v=mye1qhee';
                                                                                                                                             
                                            
                                                  
-import { give } from './effects.js?v=mye0g5ha';
-import { byId, dodgers, say } from './shared.js?v=mye0g5ha';
+import { give } from './effects.js?v=mye1qhee';
+import { byId, dodgers, say } from './shared.js?v=mye1qhee';
 
 /** A number, or one that grows: so much, and `per` for each level `above` one; the caster's modifier, or a part of it; their proficiency bonus. Or a table by level. */
                                                                                                                                    

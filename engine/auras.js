@@ -8,9 +8,9 @@
 // A creature only knows itself. In a fight where somebody has an aura, each also carries
 // where to look for the others, under a symbol: that is copied with `{ ...c }`, so asking
 // "what if I stood there" works, and it is never saved.
-import { CELL_FEET, hasLineOfSight, occupiedCells, sightCell, xy } from './grid.js?v=mye0g5ha';
+import { CELL_FEET, hasLineOfSight, occupiedCells, sightCell, xy } from './grid.js?v=mye1qhee';
                                            
-import { holds } from './traits.js?v=mye0g5ha';
+import { holds } from './traits.js?v=mye1qhee';
                                          
                                           
                                             
@@ -46,6 +46,12 @@ function reaches(map           , by           , c           , feet        )     
   });
 }
 
+/** Whether whoever has it stands with a friend who can act, and it is that friend or themselves who is asked about. */
+const company = (halo      , by           , c           , feet        )          => {
+  const able = (x           )          => x.hp > 0 && !x.conditions.some(y => y.name === 'incapacitated');
+  return able(by) && (c.id !== by.id ? able(c) : (halo.fight                                          ).combatants.some(x => x.id !== by.id && same(x, by) && able(x) && reaches(halo.fight.map, by, x, feet)));
+};
+
 const live = (by           )          => (by.hp > 0 ? (by.traits ?? []).filter(t => t.aura && holds(by, t)) : []);
 /** Of two auras of one name only the better counts. */
 const size = (g       )         => g.saveAll ?? 0;
@@ -61,6 +67,7 @@ export function aurasOn(c           , about                       )             
     const by = it.id === c.id ? c : it;
     for (const t of live(by)) {
       const { feet, gives } = t.aura , had = best.get(t.name);
+      if (t.aura .company && !company(halo, by, c, feet)) continue;
       if (about(gives) && (!had || size(gives) > size(had.gives)) && reaches(halo.fight.map, by, c, feet)) best.set(t.name, { gives, name: t.name, source: by.id });
     }
   }

@@ -13,15 +13,15 @@
  * The only new thing is the adapter that lets those draft-shaped functions read
  * a saved character.
  */
-import { characterOptions, spell as spellRecord } from './content.js?v=mye0g5ha';
-import { alwaysPreparedFor, maxSpellLevel, spellsFor } from './build.js?v=mye0g5ha';
+import { characterOptions, spell as spellRecord } from './content.js?v=mye1qhee';
+import { alwaysPreparedFor, maxSpellLevel, spellsFor } from './build.js?v=mye1qhee';
                                                  
                                                    
-import { abilityMod } from './character.js?v=mye0g5ha';
-import { picksOf } from './picks.js?v=mye0g5ha';
-import { chosenAlways, chosenKnows, classRow, discoverable, discoveriesOf, discoveryOf } from './classes.js?v=mye0g5ha';
-import { asCaster, rules, slotsAt } from './content.js?v=mye0g5ha';
-import { hasResolvableEffect, playable } from './spells.js?v=mye0g5ha';
+import { abilityMod } from './character.js?v=mye1qhee';
+import { picksOf } from './picks.js?v=mye1qhee';
+import { chosenAlways, chosenKnows, classRow, discoverable, discoveriesOf, discoveryOf } from './classes.js?v=mye1qhee';
+import { asCaster, rules, slotsAt } from './content.js?v=mye1qhee';
+import { hasResolvableEffect, playable } from './spells.js?v=mye1qhee';
                                              
                                             
 

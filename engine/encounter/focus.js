@@ -1,26 +1,27 @@
 // What somebody does with their own body and nerve (D129): several steps taken as one,
 // a pool filled as Initiative is rolled, a fall broken, a condition shaken off, and one
 // Bonus Action that leads into another. Each is a field of an art or of a `Trait`.
-import * as C from '../conditions.js?v=mye0g5ha';
-import { givesAny } from '../effects.js?v=mye0g5ha';
-import { speedOf } from '../grid.js?v=mye0g5ha';
-import { charmOf, spendCharm } from '../magic.js?v=mye0g5ha';
+import * as C from '../conditions.js?v=mye1qhee';
+import { givesAny } from '../effects.js?v=mye1qhee';
+import { speedOf } from '../grid.js?v=mye1qhee';
+import { charmOf, spendCharm } from '../magic.js?v=mye1qhee';
                                               
-import { holds } from '../traits.js?v=mye0g5ha';
+import { holds } from '../traits.js?v=mye1qhee';
                                              
                                                          
-import { endBoon, give } from './effects.js?v=mye0g5ha';
-import { dodgers, giveTemp, heal, say } from './shared.js?v=mye0g5ha';
-import { poolOf } from './strikes.js?v=mye0g5ha';
+import { hemmed, strideOn } from './company.js?v=mye1qhee';
+import { endBoon, give } from './effects.js?v=mye1qhee';
+import { dodgers, giveTemp, heal, say } from './shared.js?v=mye1qhee';
+import { poolOf } from './strikes.js?v=mye1qhee';
 
 const DOES = { disengage: 'Disengages', dash: 'Dashes', dodge: 'Dodges' }         ;
 
 /** An art that is several things at once: Patient Defense, Step of the Wind. */
 export function playActs(e           , c           , s           )       {
   for (const act of s.acts ) {
-    if (act === 'disengage') e.turn.disengaged = true;
+    if (act === 'disengage' && !hemmed(e, c)) { e.turn.disengaged = true; strideOn(e, c, 'disengage'); }
     if (act === 'dodge') { e.turn.dodging = true; dodgers(e).add(c.id); }
-    if (act === 'dash') e.turn.movementRemaining += speedOf(c, e.zones, e.map);
+    if (act === 'dash') e.turn.movementRemaining += speedOf(c, e.zones, e.map) + strideOn(e, c, 'dash');
     say(e, c, act, `  ${c.name} ${DOES[act]}.`);
   }
   // Counted at the end of their turn, which is this one.

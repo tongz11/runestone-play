@@ -3,26 +3,27 @@
 // mover leaves a threatened square. `opportunityThreats` stays pure (no
 // reaction spent, nothing resolved) so `/api/move-preview` can call it on a
 // route the player has only hovered or locked.
-import { holds } from '../traits.js?v=mye0g5ha';
-import { armLength, flySpeed, givesAny, ruleOf, unseenBy } from '../effects.js?v=mye0g5ha';
-import { previewAttack, resolveAttack, rolledHarm } from '../attack.js?v=mye0g5ha';
-import { canAct } from '../conditions.js?v=mye0g5ha';
-import { CELL_FEET, bodySees, canStand, canStopAt, costMap, distance, enterCost, idx, inBounds, jumpsIn, movementClass, occupiedCells, pathTo, terrainAt } from '../grid.js?v=mye0g5ha';
+import { holds } from '../traits.js?v=mye1qhee';
+import { armLength, flySpeed, givesAny, ruleOf, unseenBy } from '../effects.js?v=mye1qhee';
+import { previewAttack, resolveAttack, rolledHarm } from '../attack.js?v=mye1qhee';
+import { canAct } from '../conditions.js?v=mye1qhee';
+import { CELL_FEET, bodySees, canStand, canStopAt, costMap, distance, enterCost, idx, inBounds, jumpsIn, movementClass, occupiedCells, pathTo, terrainAt } from '../grid.js?v=mye1qhee';
                                        
                                               
                                                                    
-import { attackOptions, canReachInMelee, inRange, occupancy, reachOf } from './targeting.js?v=mye0g5ha';
-import { uncannyDodge } from './attacks.js?v=mye0g5ha';
-import { checkConcentration, living, markDown, say, spendMasteryRiders, spent } from './shared.js?v=mye0g5ha';
-import { playPower, shieldReaction } from './spellcasting.js?v=mye0g5ha';
-import { zonesEntered } from './zone-effects.js?v=mye0g5ha';
-import { inOmen } from './omens.js?v=mye0g5ha';
-import { comersMet } from './answers.js?v=mye0g5ha';
-import { bestCantrip } from './cantrips.js?v=mye0g5ha';
-import { answerHurt } from './strike-back.js?v=mye0g5ha';
-import { creatureDistance } from '../grid.js?v=mye0g5ha';
-import { hurt } from './sure.js?v=mye0g5ha';
-import { asPosts, runGauntlet, without } from './walls.js?v=mye0g5ha';
+import { attackOptions, canReachInMelee, inRange, occupancy, reachOf } from './targeting.js?v=mye1qhee';
+import { uncannyDodge } from './attacks.js?v=mye1qhee';
+import { checkConcentration, living, markDown, say, spendMasteryRiders, spent } from './shared.js?v=mye1qhee';
+import { playPower, shieldReaction } from './spellcasting.js?v=mye1qhee';
+import { zonesEntered } from './zone-effects.js?v=mye1qhee';
+import { inOmen } from './omens.js?v=mye1qhee';
+import { setOff } from './triggers.js?v=mye1qhee';
+import { comersMet } from './answers.js?v=mye1qhee';
+import { bestCantrip } from './cantrips.js?v=mye1qhee';
+import { answerHurt } from './strike-back.js?v=mye1qhee';
+import { creatureDistance } from '../grid.js?v=mye1qhee';
+import { hurt } from './sure.js?v=mye1qhee';
+import { asPosts, runGauntlet, without } from './walls.js?v=mye1qhee';
                                                  
 
 export function doMove(e           , c           , to       , hover          , round          )       {
@@ -82,6 +83,7 @@ export function doMove(e           , c           , to       , hover          , r
 
   // Anything it walked into gets its say (D33).
   zonesEntered(e, c, from);
+  if (jumps.length && c.hp > 0) setOff(e, c, 'leaps');
 }
 
 // ------------------------------------------------------------- teleports (D129, stage 4)
@@ -208,6 +210,9 @@ export function opportunityThreats(e           , mover           , from       , 
   for (const foe of living(e).filter(x => x.side !== mover.side)) {
     if (e.reactionsUsed.has(foe.id) || !canAct(foe) || givesAny(foe, 'noReactions') || givesAny(foe, 'noOpportunity')) continue;
     if (slips && !foe.traits?.some(t => t.halts && holds(foe, t))) continue;
+    // Goaded, it has eyes for nobody but whoever did it.
+    const goad = foe.conditions.find(x => x.name === 'goaded');
+    if (goad?.source && goad.source !== mover.id && foe.boons?.some(b => b.holds === 'goaded')) continue;
     // "A creature that you can see."
     if (unseenBy(foe, mover)) continue;
     const reach = reachOf(foe);
