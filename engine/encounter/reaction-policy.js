@@ -35,13 +35,20 @@
                
                
               
+                                                                                         
+                
+                 
+                                                                                                                       
+                   
                                                                                        
                
                                                                       
                           
  
 
-                                                          
+/** What a player can say to it. `at:` and a square is yes, and there; plain yes is the best of them. */
+                                                                 
+                                                      
 
 /**
  * `'ask'` means "pause here and put the question to a player" -- the host is
@@ -75,7 +82,7 @@ export class ReactionPause extends Error {
  */
 export function consultReactionPolicy(
   policy                            , ask             ,
-)                     {
+)                 {
   if (!policy) return 'cast';
   const decision = policy(ask);
   if (decision === 'ask') throw new ReactionPause(ask);

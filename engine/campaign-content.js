@@ -4,10 +4,10 @@
 // `checkCampaignContent` runs once, when the bundle is installed, and lists every
 // bad entry by file and name (D9). A typo in a mission must not wait for someone
 // to reach that mission. Nothing here imports the registry, which imports this.
-import { parseEnemyList } from './enemies.js?v=my86dnuv';
+import { parseEnemyList } from './enemies.js?v=mydz9lb8';
                                                   
                                                    
-import { MOMENTS, PLACES, REACHES } from './magic.js?v=my86dnuv';
+import { MOMENTS, PLACES, REACHES } from './magic.js?v=mydz9lb8';
                                                         
 
                                                                                       
@@ -282,12 +282,13 @@ export function readArts(file     )        {
 /** What is wrong with something an item does by itself. */
 export function triggerProblems(t         )           {
   const out           = [], dice = (s         ) => typeof s === 'string' && /^\d+d\d+(\+\d+)?$/.test(s);
-  const known = ['on', 'of', 'while', 'bloody', 'arm', 'power', 'melee', 'moved', 'above', 'hampered', 'every', 'uses', 'to', 'within', 'dice', 'type', 'condition', 'push', 'slow', 'sap', 'edge', 'heal', 'ac', 'step', 'slip', 'swing', 'slot', 'refill', 'school', 'regain', 'inspires'];
+  const known = ['on', 'of', 'kin', 'chance', 'bears', 'sneak', 'while', 'bloody', 'arm', 'power', 'melee', 'moved', 'above', 'hampered', 'every', 'uses', 'to', 'within', 'dice', 'type', 'condition', 'push', 'slow', 'sap', 'edge', 'heal', 'ac', 'step', 'slip', 'swing', 'slot', 'refill', 'school', 'regain', 'inspires'];
   const extra = Object.keys(t).filter(k => !known.includes(k));
   if (extra.length) out.push(`has unknown fields: ${extra.join(', ')}`);
   if (!MOMENTS.includes(t.on)) out.push(`never does: ${JSON.stringify(t.on)}`);
   if (!REACHES.includes(t.to)) out.push(`reaches nobody: ${JSON.stringify(t.to)}`);
-  if ((t.dice !== undefined && !dice(t.dice)) || (t.heal !== undefined && !dice(t.heal))) out.push('has dice that are not dice');
+  // "pb" in a pack is their Proficiency Bonus and "twiceLevel" twice their level: both are numbers before anybody has them.
+  if ((t.dice !== undefined && t.dice !== 'pb' && !dice(t.dice)) || (t.heal !== undefined && t.heal !== 'twiceLevel' && !dice(t.heal))) out.push('has dice that are not dice');
   if (Boolean(t.dice) !== Boolean(t.type)) out.push('has dice without a damage type, or the other way about');
   if (t.school && t.on !== 'cast' && t.on !== 'cantrip') out.push('names a school of magic with no spell cast');
   if (t.slot && t.on !== 'cast') out.push('gives back a slot when none was spent');

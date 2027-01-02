@@ -4,15 +4,15 @@
 // breath, a Fireball, a Hold Person -- is the same shape: pick an area, find who
 // is in it, roll a save each, apply damage and conditions by outcome.
                                     
-import { averageDice, luckOdds, lucky, rethrow, rollD20, rollDamage } from './dice.js?v=my86dnuv';
-import { atTable } from './reacts.js?v=my86dnuv';
-import { applyDamage, damageMultiplier, weaken } from './attack.js?v=my86dnuv';
-import { boonDice } from './spells.js?v=my86dnuv';
-import { defensesOf, meanSigned, rollSigned } from './effects.js?v=my86dnuv';
-import * as C from './conditions.js?v=my86dnuv';
+import { averageDice, foreseen, luckOdds, lucky, rethrow, rollD20, rollDamage } from './dice.js?v=mydz9lb8';
+import { atTable } from './reacts.js?v=mydz9lb8';
+import { applyDamage, damageMultiplier, weaken } from './attack.js?v=mydz9lb8';
+import { boonDice } from './spells.js?v=mydz9lb8';
+import { defensesOf, meanSigned, rollSigned } from './effects.js?v=mydz9lb8';
+import * as C from './conditions.js?v=mydz9lb8';
 import {
   CELL_FEET, hasLineOfSight, idx, inBounds, occupiedCells, sightCell, xy,
-} from './grid.js?v=my86dnuv';
+} from './grid.js?v=mydz9lb8';
                                            
              
                                                                                            
@@ -48,6 +48,8 @@ export function rollSave(
   eased = false,
   /** Disadvantage it gives: Heightened Spell. */
   harder = false,
+  /** A die under this counts as this. */
+  floor = 0,
 )             {
   const bias = C.saveBias(c, ability, against);
   bias.advantage ||= eased;
@@ -72,21 +74,25 @@ export function rollSave(
 
   const mode = bias.advantage === bias.disadvantage ? 'normal'
     : bias.advantage ? 'advantage' : 'disadvantage';
-  let roll = lucky(rng, c, rollD20(rng, mods, mode)), again                     ;
+  const ahead = atTable()?.before(c, { kind: 'save', mode, need: dc, bonus: mods.reduce((n, m) => n + m.value, 0), minor });
+  let roll = ahead?.natural ? foreseen(mods, ahead.natural) : lucky(rng, c, rollD20(rng, mods, ahead?.mode ?? mode)), again                     ;
+  const lifted = (r            )             => (r.kept[0] < floor ? { ...r, kept: [floor], total: r.total - r.kept[0] + floor, fumble: false } : r);
+  roll = lifted(roll);
   // Both are taken by the engine itself, like Uncanny Dodge: what comes back every turn first.
   if (roll.total < dc && c.inspired) {
     c.inspired = false;
     again = 'Heroic Inspiration';
-    roll = rethrow(rng, roll);
+    roll = lifted(rethrow(rng, roll));
   }
   const nerve = { source: 'Indomitable', value: c.level ?? 0 };
   if (roll.total < dc && c.unbowed && !minor && 20 + roll.total - roll.kept[0] + nerve.value >= dc) {
     c.unbowed--;
     again = 'Indomitable';
-    roll = rollD20(rng, [...mods, nerve], mode);
+    roll = lifted(rollD20(rng, [...mods, nerve], mode));
   }
   // A die they were given, or somebody's reaction (D129).
-  if (roll.total < dc && atTable()) roll = atTable() .test(c, roll, { kind: 'save', passes: r => r.total >= dc, need: dc, minor, against });
+  if (roll.total < dc && atTable()) roll = atTable() .test(c, roll, { kind: 'save', passes: r => r.total >= dc, need: dc, minor, against, ability });
+  if (roll.total >= dc && against.length) atTable()?.shrugged(c, against);
   return { combatant: c.id, roll, dc, success: roll.total >= dc, ...(again ? { again } : {}), reasons: bias.reasons };
 }
 
@@ -240,6 +246,8 @@ export function creaturesIn(
                   
                                                                                                    
                     
+                                                            
+                       
                                        
                
                     
@@ -268,10 +276,11 @@ export function resolveSaveEffect(
     const spared = effect.spared?.includes(t.id);
     const save             = effect.sure || spared
       ? { combatant: t.id, roll: { notation: 'sure', rolls: [], kept: [], modifiers: [], total: 0, mode: 'normal' }, dc: 0, success: Boolean(spared), automatic: true, ...(spared ? { spared: true          } : {}), reasons: [] }
-      : rollSave(rng, t, effect.ability, effect.dc, effect.ability === 'dex' && shelter(t) ? [{ source: 'Cover', value: shelter(t) }] : [], false, effect.conditions?.map(x => x.name), effect.eased, effect.hindered === t.id);
+      : rollSave(rng, t, effect.ability, effect.dc, effect.ability === 'dex' && shelter(t) ? [{ source: 'Cover', value: shelter(t) }] : [], false, effect.conditions?.map(x => x.name), effect.eased, effect.hindered === t.id || Boolean(effect.harderFor?.includes(t.id)));
     const packets                 = [];
     // Evasion (D112) is about what a made save would halve.
-    const evades = Boolean(t.features?.evasion) && effect.ability === 'dex' && (effect.onSuccess ?? 'half') === 'half' && C.canAct(t);
+    const halves = effect.ability === 'dex' && (effect.onSuccess ?? 'half') === 'half' && Boolean(effect.damage?.length) && !effect.sure && !spared;
+    const evades = halves && ((Boolean(t.features?.evasion) && C.canAct(t)) || (save.success && Boolean(atTable()?.unharmed(t))));
 
     if (effect.damage?.length && !spared) {
       for (const [i, d] of effect.damage.entries()) {

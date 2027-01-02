@@ -2,29 +2,32 @@
 // (`doAttack`), multiattack's count, and everything a mastery property does
 // once a hit (or, for Graze, a miss) has resolved -- Cleave's second swing,
 // Sap/Vex/Slow/Topple/Push, and the shove they share.
-import { applyDamage, effectiveAc, resolveAttack } from '../attack.js?v=my86dnuv';
-import * as C from '../conditions.js?v=my86dnuv';
-import { armed, armLength, givesAny } from '../effects.js?v=my86dnuv';
-import { rollSave } from '../saves.js?v=my86dnuv';
-import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=my86dnuv';
+import { applyDamage, effectiveAc, resolveAttack } from '../attack.js?v=mydz9lb8';
+import * as C from '../conditions.js?v=mydz9lb8';
+import { armed, armLength, givesAny } from '../effects.js?v=mydz9lb8';
+import { rollSave } from '../saves.js?v=mydz9lb8';
+import { CELL_FEET, HIGH_GROUND_LEVELS, creatureDistance, groundLevel } from '../grid.js?v=mydz9lb8';
                                                                           
-import { attackOptions, canReachInMelee, inRange, sneakKey } from './targeting.js?v=my86dnuv';
-import { keepQuiet, playTricks } from './tricks.js?v=my86dnuv';
+import { attackOptions, canReachInMelee, inRange, sneakKey } from './targeting.js?v=mydz9lb8';
+import { keepQuiet, playTricks } from './tricks.js?v=mydz9lb8';
 import {
   byId, checkConcentration, fallFrom, heal, legendaryRescue, living, markDown, objectAsCombatant, profileFor, say, spendMasteryRiders, spent, stride, tellAgain, vexKey,
-} from './shared.js?v=my86dnuv';
-import { attackObject } from './objects.js?v=my86dnuv';
-import { thingOptions } from './things.js?v=my86dnuv';
-import { tooBig } from './shove.js?v=my86dnuv';
-import { setOff, thrown } from './triggers.js?v=my86dnuv';
-import { takesHold } from './sure.js?v=my86dnuv';
-import { blowSpent, landingsOf, playBlow, takeUp } from './stances.js?v=my86dnuv';
-import { payStrike, playLandings } from './strikes.js?v=my86dnuv';
-import { drinkDeep } from './gifts.js?v=my86dnuv';
-import { rolledAttack } from './states.js?v=my86dnuv';
-import { shareHarm } from './lasting.js?v=my86dnuv';
-import { answerHurt, answerMiss, followsUp, followUpSpent, sayFollowUp, wentFor } from './strike-back.js?v=my86dnuv';
-import { shieldReaction } from './spellcasting.js?v=my86dnuv';
+} from './shared.js?v=mydz9lb8';
+import { attackObject } from './objects.js?v=mydz9lb8';
+import { thingOptions } from './things.js?v=mydz9lb8';
+import { tooBig } from './shove.js?v=mydz9lb8';
+import { setOff, thrown } from './triggers.js?v=mydz9lb8';
+import { takesHold } from './sure.js?v=mydz9lb8';
+import { blowSpent, landingsOf, playBlow, takeUp } from './stances.js?v=mydz9lb8';
+import { payStrike, playLandings } from './strikes.js?v=mydz9lb8';
+import { drinkDeep } from './gifts.js?v=mydz9lb8';
+import { rolledAttack } from './states.js?v=mydz9lb8';
+import { shareHarm } from './lasting.js?v=mydz9lb8';
+import { foesAnswer } from './answers.js?v=mydz9lb8';
+import { ricochet } from './aside.js?v=mydz9lb8';
+import { warDie } from './reacts.js?v=mydz9lb8';
+import { answerHurt, answerMiss, followsUp, followUpSpent, sayFollowUp, wentFor } from './strike-back.js?v=mydz9lb8';
+import { shieldReaction } from './spellcasting.js?v=mydz9lb8';
                                                          
 
 /**
@@ -67,7 +70,7 @@ function carryInto(e           , c           , second           , profile       
       ? `  Cleave carries into ${second.name} for ${r.appliedDamage}. ${second.name}: ${r.targetHpAfter}/${second.maxHp}.`
       : `  Cleave swings on into ${second.name} and misses.`,
     { roll: r.attackRoll, detail: { target: second.id, damage: r.appliedDamage } });
-  if (r.appliedDamage > 0) checkConcentration(e, second, r.appliedDamage);
+  if (r.appliedDamage > 0) checkConcentration(e, second, r.appliedDamage, c);
   if (second.hp <= 0) markDown(e, second, c);
   answerHurt(e, second, c, r.taken ?? 0);
 }
@@ -167,7 +170,7 @@ function applyGraze(e           , c           , target           , profile      
   say(e, c, 'attack',
     `  Graze: ${target.name} still takes ${applied}. ${target.name}: ${after}/${target.maxHp}.`,
     { detail: { target: target.id, damage: applied, mastery: 'Graze' } });
-  if (applied > 0) checkConcentration(e, target, applied);
+  if (applied > 0) checkConcentration(e, target, applied, c);
   if (target.hp <= 0) markDown(e, target, c);
   answerHurt(e, target, c, taken);
 }
@@ -283,7 +286,7 @@ export function doAttack(e           , c           , intent                     
 }
 
 /** One attack, from the choice made with it to everything that comes of it. Also one made with a Reaction (strike-back.ts). */
-export function strike(e           , c           , target           , profile               , name        )       {
+export function strike(e           , c           , target           , profile               , name        )          {
   const own = e.turn.id === c.id;
   takeUp(e, c, profile);
   const opts = attackOptions(e, c, target, profile), landings = landingsOf(e, c, profile);
@@ -317,8 +320,9 @@ export function strike(e           , c           , target           , profile   
     // An image that took the blow is not grazed.
     if (profile.mastery === 'Graze' && !r.imaged) applyGraze(e, c, target, armed(c, profile));
     setOff(e, c, 'miss', { other: target, weapon: profile.name, kinds: profile.kinds, melee: !far });
-    answerMiss(e, target, c);
-    return;
+    answerMiss(e, target, c, profile);
+    ricochet(e, c, target, profile);
+    return false;
   }
   say(e, c, 'attack',
     `${c.name} hits ${target.name} with ${name}${r.critical ? ' (critical!)' : ''} for ${r.appliedDamage} damage. ${target.name}: ${r.targetHpAfter}/${target.maxHp}.`,
@@ -326,7 +330,7 @@ export function strike(e           , c           , target           , profile   
 
   for (const x of opts.extra ?? []) say(e, c, 'note', x.twice ? `  ${x.name}: the better of two damage rolls.` : `  ${x.name}: +${x.count}d${x.die}.`, { detail: { target: target.id } });
   // Whoever falls loses their spell without a save (`markDown`).
-  if (r.appliedDamage > 0 && target.hp > 0) checkConcentration(e, target, r.appliedDamage);
+  if (r.appliedDamage > 0 && target.hp > 0) checkConcentration(e, target, r.appliedDamage, c);
   else shareHarm(e, target, r.appliedDamage);
   if (r.critical && c.features?.athlete) stride(e, c, 'keeps moving');
   drinkDeep(e, c, opts.extra);
@@ -340,12 +344,15 @@ export function strike(e           , c           , target           , profile   
   if (lands.length) playLandings(e, c, target, lands);
 
   const melee = profile.attackType !== 'ranged' && canReachInMelee(c, target, armLength(c, profile), e.map);
-  const how = { other: target, weapon: profile.name, kinds: profile.kinds, melee, above: high, hampered };
-  setOff(e, c, 'hit', how);
+  const how = { other: target, weapon: profile.name, kinds: profile.kinds, melee, above: high, hampered, sneak: sneaking };
+  setOff(e, c, 'hit', { ...how, types: profile.damage.map(d => d.type) });
   if (r.critical) setOff(e, c, 'crit', how);
   if (target.hp <= 0) setOff(e, c, 'kill', how);
   else setOff(e, target, 'hurt', { other: c, melee });
+  warDie(e, c, target, r.critical);
   answerHurt(e, target, c, r.taken ?? 0);
+  if (target.side !== c.side) foesAnswer(e, 'foeStrikes', c, `${c.name} hits ${target.name}`, target);
+  return true;
 }
 
 /**

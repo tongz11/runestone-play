@@ -3,24 +3,26 @@
 // mover leaves a threatened square. `opportunityThreats` stays pure (no
 // reaction spent, nothing resolved) so `/api/move-preview` can call it on a
 // route the player has only hovered or locked.
-import { holds } from '../traits.js?v=my86dnuv';
-import { armLength, flySpeed, givesAny, ruleOf, unseenBy } from '../effects.js?v=my86dnuv';
-import { previewAttack, resolveAttack } from '../attack.js?v=my86dnuv';
-import { canAct } from '../conditions.js?v=my86dnuv';
-import { CELL_FEET, bodySees, canStand, canStopAt, costMap, distance, enterCost, idx, inBounds, jumpsIn, movementClass, occupiedCells, pathTo, terrainAt } from '../grid.js?v=my86dnuv';
+import { holds } from '../traits.js?v=mydz9lb8';
+import { armLength, flySpeed, givesAny, ruleOf, unseenBy } from '../effects.js?v=mydz9lb8';
+import { previewAttack, resolveAttack } from '../attack.js?v=mydz9lb8';
+import { canAct } from '../conditions.js?v=mydz9lb8';
+import { CELL_FEET, bodySees, canStand, canStopAt, costMap, distance, enterCost, idx, inBounds, jumpsIn, movementClass, occupiedCells, pathTo, terrainAt } from '../grid.js?v=mydz9lb8';
                                        
                                               
                                                                    
-import { attackOptions, canReachInMelee, inRange, occupancy, reachOf } from './targeting.js?v=my86dnuv';
-import { uncannyDodge } from './attacks.js?v=my86dnuv';
-import { checkConcentration, living, markDown, say, spendMasteryRiders, spent } from './shared.js?v=my86dnuv';
-import { shieldReaction } from './spellcasting.js?v=my86dnuv';
-import { zonesEntered } from './zone-effects.js?v=my86dnuv';
-import { inOmen } from './omens.js?v=my86dnuv';
-import { answerHurt } from './strike-back.js?v=my86dnuv';
-import { creatureDistance } from '../grid.js?v=my86dnuv';
-import { hurt } from './sure.js?v=my86dnuv';
-import { asPosts, runGauntlet, without } from './walls.js?v=my86dnuv';
+import { attackOptions, canReachInMelee, inRange, occupancy, reachOf } from './targeting.js?v=mydz9lb8';
+import { uncannyDodge } from './attacks.js?v=mydz9lb8';
+import { checkConcentration, living, markDown, say, spendMasteryRiders, spent } from './shared.js?v=mydz9lb8';
+import { playPower, shieldReaction } from './spellcasting.js?v=mydz9lb8';
+import { zonesEntered } from './zone-effects.js?v=mydz9lb8';
+import { inOmen } from './omens.js?v=mydz9lb8';
+import { comersMet } from './answers.js?v=mydz9lb8';
+import { bestCantrip } from './cantrips.js?v=mydz9lb8';
+import { answerHurt } from './strike-back.js?v=mydz9lb8';
+import { creatureDistance } from '../grid.js?v=mydz9lb8';
+import { hurt } from './sure.js?v=mydz9lb8';
+import { asPosts, runGauntlet, without } from './walls.js?v=mydz9lb8';
                                                  
 
 export function doMove(e           , c           , to       , hover          , round          )       {
@@ -55,7 +57,8 @@ export function doMove(e           , c           , to       , hover          , r
   if (stopped) return;
 
   // Somebody on overwatch may stop it part of the way there (D113).
-  const fell = watchersStrike(e, c, path);
+  let fell = watchersStrike(e, c, path);
+  if (fell < 0) fell = comersMet(e, c, path);
   if (fell >= 0) {
     say(e, c, 'move', `${c.name} gets no further than (${path[fell].x}, ${path[fell].y}).`,
       { detail: { from, to: path[fell], path: path.slice(0, fell + 1), cost: cm.cost[idx(e.map, path[fell].x, path[fell].y)] } });
@@ -163,7 +166,7 @@ export function teleport(e           , c           , s           , at       , wi
 }
 
 /** Nobody holds on to somebody who is suddenly elsewhere, nor is held on to by them. */
-function letSlip(e           , t           )       {
+export function letSlip(e           , t           )       {
   for (const x of e.combatants) {
     const gone = x.conditions.filter(y => {
       const by = y.name === 'grappled' && (x === t || y.source === t.id) ? e.combatants.find(z => z.id === y.source) : undefined;
@@ -174,11 +177,11 @@ function letSlip(e           , t           )       {
 }
 
 /** Getting away with a Reaction, off one's own turn: anybody left behind has their swing, and what is walked into counts. */
-export function crossTo(e           , c           , to       , path         , cost        )       {
+export function crossTo(e           , c           , to       , path         , cost        , slips = false)       {
   const from = c.position ;
-  if (triggerOpportunity(e, c, from, path) || c.hp <= 0) return;
+  if ((!slips && triggerOpportunity(e, c, from, path)) || c.hp <= 0) return;
   const fell = watchersStrike(e, c, path);
-  if (fell >= 0 || runGauntlet(e, c, path)) return;
+  if (fell >= 0 || comersMet(e, c, path) >= 0 || runGauntlet(e, c, path)) return;
   c.position = to;
   say(e, c, 'move', `${c.name} moves ${cost} ft to (${to.x}, ${to.y}).`, { detail: { from, to, path, cost, target: c.id } });
   zonesEntered(e, c, from);
@@ -280,6 +283,19 @@ export function watchersStrike(e           , mover           , path         )   
   return -1;
 }
 
+/** A cantrip in place of the blow, where that does more; cast as they leave, like the blow. */
+function castBack(e           , foe           , mover           , from       , profile               )          {
+  const now = mover.position;
+  mover.position = from;
+  try {
+    const best = bestCantrip(e, foe, mover);
+    if (!best || best.worth <= previewAttack(foe, mover, profile, attackOptions(e, foe, mover, profile, true)).expectedDamage) return false;
+    say(e, foe, 'note', `${foe.name} casts ${best.name} as ${mover.name} leaves.`, { detail: { target: mover.id, react: true } });
+    playPower(e, foe, mover, best.name);
+    return true;
+  } finally { if (mover.position === from) mover.position = now; }
+}
+
 /** True if it was stopped where it stood. */
 function triggerOpportunity(e           , mover           , from       , path         )          {
   const foe = opportunityThreats(e, mover, from, path)[0];
@@ -289,6 +305,7 @@ function triggerOpportunity(e           , mover           , from       , path   
     .find(p => p.attackType !== 'ranged')) ;
 
   e.reactionsUsed.add(foe.id);
+  if (foe.features?.castsBack && castBack(e, foe, mover, from, profile)) return false;
   // It is made as they leave, so from where they stood: conditions, Bless and the ground count as in any attack.
   const now = mover.position;
   mover.position = from;

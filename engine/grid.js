@@ -8,11 +8,11 @@
 // flyers clear boulders but not walls.
 // D100: the ground may have levels, 5 ft each. A map without them is flat, and
 // every function here then answers exactly as it did before levels existed.
-import { rawMap } from './content.js?v=my86dnuv';
+import { rawMap } from './content.js?v=mydz9lb8';
                                                      
                                                    
-import { effectiveSpeed } from './conditions.js?v=my86dnuv';
-import { flySpeed, givesAny, jumpTimes, speedWith } from './effects.js?v=my86dnuv';
+import { effectiveSpeed } from './conditions.js?v=mydz9lb8';
+import { flySpeed, givesAny, jumpTimes, speedWith } from './effects.js?v=mydz9lb8';
 // Type-only: Zone is plain data (D33) and this stays erased at compile time,
 // so it draws no runtime edge back into zones.ts or the encounter/* modules
 // that build one -- grid.ts still imports nothing engine-shaped (D24).

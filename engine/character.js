@@ -4,16 +4,16 @@
 //
 // This is the seed of the eventual character builder; for the slice it only has
 // to serve four hand-authored presets.
-import { baseClass, casterOf, content, item, rules, slotsAt } from './content.js?v=my86dnuv';
-import { chooseMasteries, masteryOf } from './mastery.js?v=my86dnuv';
-import { parseDice } from './dice.js?v=my86dnuv';
-import { ABILITIES } from './types.js?v=my86dnuv';
+import { baseClass, casterOf, content, item, rules, slotsAt } from './content.js?v=mydz9lb8';
+import { chooseMasteries, masteryOf } from './mastery.js?v=mydz9lb8';
+import { parseDice } from './dice.js?v=mydz9lb8';
+import { ABILITIES } from './types.js?v=mydz9lb8';
                                                                                            
                                               
-import { featuresOf } from './features.js?v=my86dnuv';
-import { kinSkills, picksOf } from './picks.js?v=my86dnuv';
+import { featuresOf } from './features.js?v=mydz9lb8';
+import { kinSkills, picksOf } from './picks.js?v=mydz9lb8';
                                         
-import { featSkills } from './feats.js?v=my86dnuv';
+import { featSkills } from './feats.js?v=mydz9lb8';
                                             
 
                                
@@ -166,7 +166,8 @@ function weaponProfile(
     ...(magic ? { plus: magic } : {}),
     ...(choice.rider ? { rider: choice.rider } : {}),
     ...(choice.sweeps ? { sweeps: true } : {}),
-    kinds: [...props.map(p => p.toLowerCase()), String(w.damage_type.key), ...(attackType !== 'ranged' && !props.includes('Two-Handed') && !(choice.versatile && versatile) ? ['one-handed'] : [])],
+    // A polearm is a Quarterstaff, a Spear, or whatever is both Heavy and has Reach.
+    kinds: [...props.map(p => p.toLowerCase()), ...(/^(Quarterstaff|Spear)$/.test(w.name) || (props.includes('Heavy') && props.includes('Reach')) ? ['polearm'] : []), String(w.damage_type.key), ...(attackType !== 'ranged' && !props.includes('Two-Handed') && !(choice.versatile && versatile) ? ['one-handed'] : [])],
     abilityMod: mod,
     ability: choice.ability,
     // A weapon's mastery is printed on every weapon; it only *applies* to a

@@ -125,8 +125,14 @@ const state = {
   reactionMode: (() => {
     try { return localStorage.getItem('sim-reaction-mode') || 'ask'; } catch { return 'ask'; }
   })(),
+  /** What the player has said once and for all about one hero's reaction: 'auto' or 'off', by hero and reaction. */
+  reactionHabits: (() => {
+    try { return JSON.parse(localStorage.getItem('sim-reaction-habits')) ?? {}; } catch { return {}; }
+  })(),
   /** The reaction the engine is waiting on, and what to call with the answer. */
   reactionAsk: null,
+  /** The square chosen, when the reaction takes them somewhere. */
+  reactionAt: null,
   reactionPromptResolve: null,
 
   // ------------------------------------------------------------ intros (D85)
@@ -252,7 +258,7 @@ function effectiveReactionMode() {
  */
 async function resolveReactionLoop(view) {
   while (view?.pendingReaction) {
-    const choice = await openReactionPrompt(view.pendingReaction);
+    const choice = habitFor(view.pendingReaction) ?? await openReactionPrompt(view.pendingReaction);
     view = await api('/api/reaction', { choice });
   }
   return view;
@@ -638,7 +644,11 @@ function renderGrid(v) {
 
       const who = byCell.get(i);
 
-      if (aim && aim.needsTarget === 'point') {
+      if (state.reactionAsk?.cells?.includes(i)) {
+        cell.classList.add('reachable');
+        if (state.reactionAt === i) cell.classList.add('tn-locked-cell');
+        cell.onclick = () => chooseLanding(i);
+      } else if (aim && aim.needsTarget === 'point') {
         cell.classList.add('aimable');
         if (state.aimLock?.at && state.aimLock.at.x === x && state.aimLock.at.y === y) cell.classList.add('sp-locked-cell');
         cell.onclick = () => handleAimClick({ at: { x, y } });
@@ -2957,7 +2967,7 @@ function board3dSlim(v) {
 function cellIntent3D(x, y) {
   const v = state.view;
   if (!v?.map) return null;
-  return Board3D.viewMath.cellIntent(v, x, y, { aiming: state.aiming, reach: state.reachCost, showMovement: movementShown(v) });
+  return Board3D.viewMath.cellIntent(v, x, y, { landing: state.reactionAsk?.cells, aiming: state.aiming, reach: state.reachCost, showMovement: movementShown(v) });
 }
 
 /** Start WebGL once. Any failure leaves the 2D board in charge, with no error shown. */
@@ -3280,9 +3290,10 @@ function paintOverlays3D() {
   const P = palette3D();
   const mk = b3.marks;
 
-  mk.set('reach', movementShown(v) ? [...state.reachCost.keys()] : [], { color: P.party, fill: 0.11, edge: 0.75, order: 1 });
+  const land = state.reactionAsk?.cells;
+  mk.set('reach', land ? land : movementShown(v) ? [...state.reachCost.keys()] : [], { color: P.party, fill: 0.11, edge: 0.75, order: 1 });
   const lock = state.moveLock?.to ?? state.aimLock?.at ?? null;
-  mk.set('lock', lock ? [lock.y * W + lock.x] : [], { color: P.party, fill: 0.34, edge: 1, order: 5, pulse: 0.3, ghost: false });
+  mk.set('lock', land ? [state.reactionAt] : lock ? [lock.y * W + lock.x] : [], { color: P.party, fill: 0.34, edge: 1, order: 5, pulse: 0.3, ghost: false });
 
   // Lingering zones as the 2D board draws them (D41): a hint of fill, a
   // strong edge, dashed for an aura that travels with its caster. Marker
@@ -3659,7 +3670,8 @@ function onBoardTap3D(clientX, clientY, ev) {
   // 2D cell's click calls.
   const { x, y } = hit.cell;
   const intent = cellIntent3D(x, y);
-  if (intent === 'aim') handleAimClick({ at: { x, y } });
+  if (intent === 'land') chooseLanding(y * state.view.map.width + x);
+  else if (intent === 'aim') handleAimClick({ at: { x, y } });
   else if (intent === 'move') handleMoveClick({ x, y });
   else {
     const item = (state.view?.items ?? []).find(it => it.position?.x === x && it.position?.y === y);
@@ -6153,9 +6165,18 @@ const REACTION_MODES = { ask: 'Ask me', auto: 'By themselves', off: 'Never' };
 function setReactionMode(mode) {
   state.reactionMode = mode;
   try { localStorage.setItem('sim-reaction-mode', mode); } catch {}
-  $('reactionModeBtn').querySelector('small').textContent = REACTION_MODES[mode] ?? REACTION_MODES.ask;
+  keepReactionHabits();
+}
+
+/** Saves what was settled one by one, and says on the button how many there are. */
+function keepReactionHabits() {
+  const n = Object.keys(state.reactionHabits).length;
+  try { localStorage.setItem('sim-reaction-habits', JSON.stringify(state.reactionHabits)); } catch {}
+  $('reactionModeBtn').querySelector('small').textContent = (REACTION_MODES[state.reactionMode] ?? REACTION_MODES.ask) + (n ? ` · ${n} set, tap to clear` : '');
 }
 $('reactionModeBtn').onclick = () => {
+  // What was settled one by one is cleared first.
+  if (Object.keys(state.reactionHabits).length) { state.reactionHabits = {}; keepReactionHabits(); return; }
   const all = Object.keys(REACTION_MODES);
   setReactionMode(all[(all.indexOf(state.reactionMode) + 1) % all.length]);
 };
@@ -6333,16 +6354,46 @@ function openReactionPrompt(ask) {
   return new Promise(resolve => {
     state.reactionAsk = ask;
     state.reactionPromptResolve = resolve;
-    renderCard();
+    state.reactionAt = ask.cells?.[0] ?? null;
+    if (!ask.cells) { renderCard(); return; }
+    redraw();
+    // The camera is on whoever struck them; the squares are round them. Once the card is there, so that it is kept clear of.
+    const who = state.view?.combatants.find(c => c.id === ask.reactorId || c.name === ask.reactorName);
+    requestAnimationFrame(() => { if (who && state.reactionAsk === ask) showCreature(who.id); });
   });
+}
+
+/** A lit square tapped: that is where the reaction takes them. */
+function chooseLanding(i) {
+  if (!state.reactionAsk?.cells?.includes(i)) return;
+  state.reactionAt = i;
+  redraw();
+}
+
+const habitKey = ask => (ask?.name ? `${ask.reactorName}: ${ask.name}` : null);
+
+/** The answer the player gave once and for all. By itself, it is taken when it is worth taking. */
+function habitFor(ask) {
+  const habit = habitKey(ask) && state.reactionHabits[habitKey(ask)];
+  return habit === 'off' ? 'decline' : habit === 'auto' ? (ask.wise === false ? 'decline' : 'cast') : null;
+}
+
+/** "By itself" and "Never" on the card: this answer, and the same from now on. */
+function setReactionHabit(habit) {
+  const ask = state.reactionAsk, key = habitKey(ask);
+  if (!key) return;
+  state.reactionHabits = { ...state.reactionHabits, [key]: habit };
+  keepReactionHabits();
+  settleReactionPrompt(habitFor(ask));
 }
 
 function settleReactionPrompt(choice) {
   const resolve = state.reactionPromptResolve;
   if (!resolve) return;
-  state.reactionPromptResolve = state.reactionAsk = null;
-  renderCard();
-  resolve(choice);
+  const cells = state.reactionAsk.cells, at = state.reactionAt;
+  state.reactionPromptResolve = state.reactionAsk = state.reactionAt = null;
+  if (cells) redraw(); else renderCard();
+  resolve(cells && choice === 'cast' ? `at:${at}` : choice);
 }
 
 // -------------------------------------------------------------- objects
@@ -7215,8 +7266,9 @@ const CARD = {
   react(v) {
     const a = state.reactionAsk, who = v.combatants.find(c => c.name === a.reactorName), foe = v.combatants.find(c => c.name === a.sourceName);
     if (a.kind === 'feature') {
-      return `<div class="fc-line">${faceHtml(who, 'fc-large')}<div class="fc-grow">${titled(esc(a.head), esc(`${partyName(a.reactorName)} · ${a.ask}`))}</div></div>
-      <div class="fc-line fc-two"><button type="button" class="fc-no" data-do="react:decline">${esc(a.no)}</button>${go(esc(a.yes), 'react:cast')}</div>`;
+      return `<div class="fc-line">${faceHtml(who, 'fc-large')}<div class="fc-grow">${titled(esc(a.head), esc(`${partyName(a.reactorName)} · ${a.ask}${a.cells?.length > 1 ? '. Tap a lit square to choose where.' : ''}`))}</div></div>
+      <div class="fc-line fc-two"><button type="button" class="fc-no" data-do="react:decline">${esc(a.no)}</button>${go(esc(a.yes), 'react:cast')}</div>
+      ${a.name ? `<div class="fc-line fc-two fc-habit"><button type="button" class="fc-no" data-do="habit:off" title="${esc(a.name)} is not offered again">Never ask</button><button type="button" class="fc-no" data-do="habit:auto" title="${esc(a.name)} goes off whenever it is worth it">By itself from now on</button></div>` : ''}`;
     }
     if (a.kind === 'trade') {
       return `<div class="fc-line">${faceHtml(who, 'fc-large')}<div class="fc-grow">${titled('Change places?', esc(`${partyName(a.reactorName)} · goes at ${a.at}`))}</div></div>
@@ -7500,6 +7552,7 @@ const DOES = {
   skip: () => { state.fastForward = true; renderCard(); },
   onward: () => onward(),
   react: choice => settleReactionPrompt(choice),
+  habit: habit => setReactionHabit(habit),
   move: () => commitMove(),
   attack: () => commitAttack(),
   cast: () => commitCast(),
@@ -7646,6 +7699,7 @@ function clearOfCard() {
 function choiceAnchor() {
   const v = state.view;
   if (!v?.map) return null;
+  if (state.reactionAt !== null && state.reactionAsk?.cells) return { cell: { x: state.reactionAt % v.map.width, y: Math.floor(state.reactionAt / v.map.width) } };
   if (state.reactionAsk) { const c = v.combatants.find(x => x.name === state.reactionAsk.reactorName); return c?.position ? { id: c.id } : null; }
   if (state.inspectId) return state.tokenEls?.has(state.inspectId) ? { id: state.inspectId } : null;
   if (state.moveLock) return { cell: state.moveLock.to, footprint: v.combatants.find(c => c.id === v.activeId)?.footprint ?? 1 };

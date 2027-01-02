@@ -4,11 +4,11 @@
 // the UI shows "68% to hit" from it, so the maths lives here once and nowhere
 // else. It is pure -- it consumes no randomness and mutates nothing.
                                     
-import { averageDice, averageDie, bestOfTwo, luckOdds, lucky, rethrow, rollD20, rollDamage, resolveMode } from './dice.js?v=my86dnuv';
-import { atTable } from './reacts.js?v=my86dnuv';
-import * as C from './conditions.js?v=my86dnuv';
-import { acWith, armed, bestType, damageLessOf, defensesTo, hitDice, imageChance, imagesBetween, meanSigned, rollSigned, strikeFlat } from './effects.js?v=my86dnuv';
-import { rollSave, saveFailChance } from './saves.js?v=my86dnuv';
+import { averageDice, averageDie, bestOfTwo, foreseen, luckOdds, lucky, rethrow, rollD20, rollDamage, resolveMode } from './dice.js?v=mydz9lb8';
+import { atTable } from './reacts.js?v=mydz9lb8';
+import * as C from './conditions.js?v=mydz9lb8';
+import { acWith, armed, bestType, damageLessOf, defensesTo, hitDice, imageChance, imagesBetween, meanSigned, rollSigned, strikeFlat } from './effects.js?v=mydz9lb8';
+import { rollSave, saveFailChance } from './saves.js?v=mydz9lb8';
                    
                                                                       
                                                        
@@ -34,6 +34,8 @@ export const COVER_AC                        = {
                                             
                                                                                                 
                 
+                                                                                                  
+                        
                                                                       
                                      
                                                                              
@@ -224,6 +226,8 @@ export function applyDamage(target           , packets                , from    
   const before = target.hp;
   let applied = 0, taken = 0;
   const defenses = defensesTo(target, from);
+  const defers = !target.deferring && packets.some(p => p.amount > 0) ? target.traits?.find(t => t.defers)?.defers : undefined;
+  if (defers) { shave(packets, defers.less); target.deferred = (target.deferred ?? 0) + 1; }
 
   // Resistance, the cantrip: a die off one type of damage, once a turn, before anything halves it.
   const table = atTable();
@@ -241,6 +245,8 @@ export function applyDamage(target           , packets                , from    
     // petrified creature has been taking full damage since it was added.
     amount = Math.floor(amount * C.damageMultiplierFor(target));
     taken += amount;
+    const back = amount > 0 ? target.traits?.find(t => t.returns === p.type) : undefined;
+    if (back) atTable()?.mirror(target, back.name, amount, p.type);
     if (target.temporaryHp > 0) {
       const absorbed = Math.min(target.temporaryHp, amount);
       target.temporaryHp -= absorbed;
@@ -295,7 +301,8 @@ export function resolveAttack(
   for (const die of opts.bonusDice ?? []) {
     modifiers.push(rollSigned(rng, die));
   }
-  let attackRoll = lucky(rng, attacker, rollD20(rng, modifiers, mode));
+  const ahead = cover === 'total' ? undefined : atTable()?.before(attacker, { kind: 'attack', mode, need: targetAc, bonus: modifiers.reduce((n, m) => n + m.value, 0), target });
+  let attackRoll = ahead?.natural ? foreseen(modifiers, ahead.natural) : lucky(rng, attacker, rollD20(rng, modifiers, ahead?.mode ?? mode));
 
   // A natural 1 always misses and a natural 20 always hits, whatever the AC.
   const lands = (r            )          => cover !== 'total' && !r.fumble && (r.critical || r.total >= targetAc);
@@ -352,6 +359,13 @@ export function resolveAttack(
       const least = i < profile.damage.length ? leastOf(attacker, profile) : 1;
       let r = rollDamage(rng, d, [], critical, least);
       if (twice(opts, i)) { const other = rollDamage(rng, d, [], critical, least); if (other.total > r.total) r = other; }
+      const low = i === 0 && opts.rethrows && r.rolls.length ? Math.min(...r.rolls) : 0;
+      if (low && low * 2 <= d.die) {
+        opts.rethrows ();
+        const fresh = Math.max(least, rng.roll(d.die)), rolls = [...r.rolls];
+        rolls[rolls.indexOf(low)] = fresh;
+        r = { ...r, rolls, total: r.total - low + fresh };
+      }
       damageRolls.push(r);
       damage.push({ amount: r.total, type: d.type });
     }

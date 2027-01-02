@@ -1,8 +1,8 @@
 // Browser adapter for D24: fetches the bundle as static files and installs it.
 // No filesystem, no server logic -- this works from any static host, and is what
 // D18's Web Worker will use.
-import { install, isInstalled } from './content.js?v=my86dnuv';
-import { readArts, tavernPeople } from './campaign-content.js?v=my86dnuv';
+import { install, isInstalled } from './content.js?v=mydz9lb8';
+import { readArts, tavernPeople } from './campaign-content.js?v=mydz9lb8';
                                        
                                                                        
 

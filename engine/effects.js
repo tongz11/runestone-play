@@ -5,10 +5,10 @@
 // where that rule already lives, so a preview, the AI and the real roll read one answer.
 // Pure: no dice are rolled here but by `rollSigned`, and nothing here needs a fight.
                                                       
-import { holds } from './traits.js?v=my86dnuv';
-import { content } from './content.js?v=my86dnuv';
-import { meets, standing, under } from './traits.js?v=my86dnuv';
-import { aurasOn, inHalo } from './auras.js?v=my86dnuv';
+import { holds } from './traits.js?v=mydz9lb8';
+import { content } from './content.js?v=mydz9lb8';
+import { meets, standing, under } from './traits.js?v=mydz9lb8';
+import { aurasOn, inHalo } from './auras.js?v=mydz9lb8';
                                         
                                     
                                                                                                                
@@ -52,6 +52,10 @@ import { aurasOn, inHalo } from './auras.js?v=my86dnuv';
                                           
                                                                                     
                     
+                                                             
+                               
+                                                                                                             
+                                                           
                     
                                                                        
                     
@@ -369,6 +373,10 @@ export const WALLS = ['fire', 'thorns', 'wind', 'blades', 'stone', 'ice', 'force
                              
                                                                                                              
                        
+                                                                                 
+                
+                                                                             
+             
                                             
                     
                     
@@ -386,12 +394,12 @@ const GIVES = [
   'weaponLess', 'damageLess', 'resist', 'resistOne', 'less', 'lessOne', 'immune', 'eachTurn', 'hurtsBack', 'warded', 'noReactions', 'oneThing',
   'oneAttack', 'extraAction', 'fumbles', 'deathWard', 'seesInvisible', 'freeMove', 'climb', 'fly', 'trueEyes', 'maxHealing', 'noHealing',
   'noOpportunity', 'immuneDamage', 'silenced', 'noCasting', 'casting', 'strikeFlat', 'initiative', 'checksAs', 'marked', 'onLeaving', 'wades', 'jumpTimes', 'images', 'arms', 'shared',
-  'order', 'oneOf',
+  'order', 'oneOf', 'savesCaster', 'steadyTen',
 ];
 const SWAYS = ['attacks', 'attacked', 'attacksCaster', 'attackedCaster', 'attacksStr', 'checksBest', 'deathSaves', 'initiative', 'onLeaving'];
 const ENTRY = [
   'inspires', 'rouses', 'to', 'card', 'gives', 'foe', 'targets', 'only', 'saveEnds', 'harm', 'condition', 'worsens', 'wakes', 'passes', 'onSave',
-  'then', 'lifts', 'strike', 'unarmoured', 'worth', 'held', 'follows', 'lasts', 'spentBy', 'later', 'miss', 'chooses', 'bursts', 'leaps',
+  'then', 'lifts', 'strike', 'unarmoured', 'worth', 'held', 'war', 'purges', 'follows', 'lasts', 'spentBy', 'later', 'miss', 'chooses', 'bursts', 'leaps',
   'burst', 'sameDice', 'zone', 'strikeMore', 'saveNow', 'bigAdvantage', 'escapes', 'restores', 'stabilises', 'rangeAt', 'ends', 'curse', 'state', 'moves', 'temp',
   'reads', 'again', 'laterUse', 'striker', 'drains', 'orElse', 'onceSafe', 'repeats', 'metal', 'acts', 'other', 'weapon', 'swings', 'answers',
   'words', 'drops', 'bolts', 'eased', 'unseen', 'tends', 'beams', 'bonded', 'topples', 'teleports', 'calls', 'hides', 'wall', 'unmakes',
@@ -459,6 +467,8 @@ const bundles = (c        , about                        = () => true)          
   ...(c.traits ? standing(c, about).map(t => [t.gives, { spell: t.name, source: c.id ?? '', appliesTo: [], gives: t.gives }]                 ) : []),
   ...(inHalo(c) ? aurasOn(c             , about).map(a => [a.gives, { spell: a.name, source: a.source, appliesTo: [], gives: a.gives }]                 ) : []),
 ];
+/** Whether a die under 10 counts as 10 for them, on checks with this ability or to hold Concentration. */
+export const steadyAt10 = (c        , on                           )          => bundles(c, g => Boolean(g.steadyTen)).some(([g]) => (on === 'concentration' ? g.steadyTen .concentration : g.steadyTen .checks?.includes(on)));
 export const givesAny = (c        , key             )          => bundles(c).some(([g]) => Boolean(g[key]));
 /** How far they fly on a turn, by nature or by magic; 0 for somebody who does not. */
 export const flySpeed = (c           )         => (c.boons ?? []).reduce((n, b) => Math.max(n, b.gives?.fly ?? 0), c.speed.fly ?? 0);

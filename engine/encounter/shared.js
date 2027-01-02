@@ -7,35 +7,35 @@
 // spells, saves, zones, grid) and on `Encounter` / `Intent` / `LogEntry` /
 // `TurnState` as *types* from encounter.ts -- never as values -- so nothing
 // here can form a runtime import cycle with the modules that use it.
-import { breakConcentration, concentrationDc, removeBoons } from '../spells.js?v=my86dnuv';
-import { rollSave } from '../saves.js?v=my86dnuv';
+import { breakConcentration, concentrationDc, removeBoons } from '../spells.js?v=mydz9lb8';
+import { rollSave } from '../saves.js?v=mydz9lb8';
                                                     
-import { dropZonesFor } from '../zones.js?v=my86dnuv';
+import { dropZonesFor } from '../zones.js?v=mydz9lb8';
                                         
-import * as C from '../conditions.js?v=my86dnuv';
-import { roll, rollDamage } from '../dice.js?v=my86dnuv';
-import { applyDamage, COVER_AC } from '../attack.js?v=my86dnuv';
+import * as C from '../conditions.js?v=mydz9lb8';
+import { roll, rollDamage } from '../dice.js?v=mydz9lb8';
+import { applyDamage, COVER_AC } from '../attack.js?v=mydz9lb8';
                                           
-import { bodyCover, canStand, movementClass, occupancyOf, sightCell, speedOf } from '../grid.js?v=my86dnuv';
-import { crosses, dropWalls } from './walls.js?v=my86dnuv';
-import { TERRAIN } from '../grid.js?v=my86dnuv';
+import { bodyCover, canStand, movementClass, occupancyOf, sightCell, speedOf } from '../grid.js?v=mydz9lb8';
+import { crosses, dropWalls } from './walls.js?v=mydz9lb8';
+import { TERRAIN } from '../grid.js?v=mydz9lb8';
                                                               
                                                                                   
                                                       
                                                                               
-import { giveAway, quietKey } from './hiding.js?v=my86dnuv';
-import { endStates, standsUp } from './states.js?v=my86dnuv';
-import { asChosen } from './tricks.js?v=my86dnuv';
-import { flySpeed, givesAny, healDice } from '../effects.js?v=my86dnuv';
-import { dismiss, vanish } from './called.js?v=my86dnuv';
-import { awake } from '../magic.js?v=my86dnuv';
-import { afterAttack, dropEffects } from './effects.js?v=my86dnuv';
-import { wasHit } from './strike-back.js?v=my86dnuv';
-import { shareHarm } from './lasting.js?v=my86dnuv';
-import { goHome } from './orders.js?v=my86dnuv';
-import { loosen } from './marks.js?v=my86dnuv';
-import { feast } from './gifts.js?v=my86dnuv';
-import { softened } from './focus.js?v=my86dnuv';
+import { giveAway, quietKey } from './hiding.js?v=mydz9lb8';
+import { endStates, standsUp } from './states.js?v=mydz9lb8';
+import { asChosen } from './tricks.js?v=mydz9lb8';
+import { flySpeed, givesAny, healDice, steadyAt10 } from '../effects.js?v=mydz9lb8';
+import { dismiss, vanish } from './called.js?v=mydz9lb8';
+import { awake } from '../magic.js?v=mydz9lb8';
+import { afterAttack, dropEffects } from './effects.js?v=mydz9lb8';
+import { wasHit } from './strike-back.js?v=mydz9lb8';
+import { shareHarm } from './lasting.js?v=mydz9lb8';
+import { goHome } from './orders.js?v=mydz9lb8';
+import { loosen } from './marks.js?v=mydz9lb8';
+import { feast } from './gifts.js?v=mydz9lb8';
+import { softened } from './focus.js?v=mydz9lb8';
 
 /**
  * What cover adds to a Dexterity save against something that comes from `at`
@@ -156,6 +156,8 @@ export function markDown(e           , c           , by            )       {
     if (spared.left) spared.left--;
     c.hp = Math.min(c.maxHp, roll(e.rng, spared.heal ).total);
     say(e, c, 'note', `  ${spared.item}: ${c.name} will not go down, and has ${c.hp} hit points.`, { detail: { target: c.id, trigger: spared.item, healed: c.hp } });
+    // What it also does waits until the step is over, and everybody is where they end up.
+    if (spared.power) e.rose = [...(e.rose ?? []), { who: c.id, item: spared.item, power: spared.power }];
     return;
   }
   C.apply(c, { name: 'unconscious', until: 'permanent' });
@@ -237,12 +239,12 @@ export function dropConcentrationEffects(e           , c           , spell      
 }
 
 /** Damage forces a concentration save: DC 10 or half the damage (§8.5). */
-export function checkConcentration(e           , c           , damage        )       {
+export function checkConcentration(e           , c           , damage        , by            )       {
   // Every harm comes past here, so whoever shares it is hurt here too.
   shareHarm(e, c, damage);
   if (!c.concentration) return;
   const dc = concentrationDc(damage);
-  const r = rollSave(e.rng, c, 'con', dc, [], false, [], c.concentration.steady || c.traits?.some(t => t.steadies));
+  const r = rollSave(e.rng, c, 'con', dc, [], false, [], c.concentration.steady || c.traits?.some(t => t.steadies), Boolean(by?.features?.breaksFocus), steadyAt10(c, 'concentration') ? 10 : 0);
   if (r.success) {
     say(e, c, 'note', `  ${c.name} holds concentration on ${c.concentration.spell} (${r.roll.total} vs DC ${dc}).`,
       { roll: r.roll });

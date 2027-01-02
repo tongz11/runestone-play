@@ -4,18 +4,18 @@
 // there is the mistake. Stepping out of a mark provokes nobody, the boss's own
 // side is not spared, and a boss that cannot act when the time comes does not
 // get to finish.
-import * as C from '../conditions.js?v=my86dnuv';
-import { flySpeed } from '../effects.js?v=my86dnuv';
-import { creatureDistance, canStand, groundLevel, bodySees, idx, inBounds, occupancyOf, occupiedCells, sightCell, terrainAt, xy, CELL_FEET } from '../grid.js?v=my86dnuv';
+import * as C from '../conditions.js?v=mydz9lb8';
+import { flySpeed } from '../effects.js?v=mydz9lb8';
+import { creatureDistance, canStand, groundLevel, bodySees, idx, inBounds, occupancyOf, occupiedCells, sightCell, terrainAt, xy, CELL_FEET } from '../grid.js?v=mydz9lb8';
                                        
-import { areaCells } from '../saves.js?v=my86dnuv';
+import { areaCells } from '../saves.js?v=mydz9lb8';
                                                
                                                     
-import { newZoneId, NO_TRIGGER } from '../zones.js?v=my86dnuv';
+import { newZoneId, NO_TRIGGER } from '../zones.js?v=mydz9lb8';
                                                  
-import { batterObjects } from './blasts.js?v=my86dnuv';
-import { byId, living, say } from './shared.js?v=my86dnuv';
-import { hurt, takesHold } from './sure.js?v=my86dnuv';
+import { batterObjects } from './blasts.js?v=mydz9lb8';
+import { byId, living, say } from './shared.js?v=mydz9lb8';
+import { hurt, takesHold } from './sure.js?v=mydz9lb8';
 
                        
              
@@ -31,11 +31,14 @@ import { hurt, takesHold } from './sure.js?v=my86dnuv';
 const open = (e           , i        )          => Number.isFinite(terrainAt(e.map, i).cost);
 const under = (e           , c           )           => occupiedCells(e.map, c.position , c.footprint);
 
+/** What is still going to happen: a mark means nothing once whoever made it is down. */
+const pending = (e           )         => (e.omens ?? []).filter(o => (e.combatants.find(c => c.id === o.casterId)?.hp ?? 0) > 0);
+
 /** Whether somebody is standing in a mark. */
 export function inOmen(e           , c           , at               = c.position)              {
   if (!at || !e.omens?.length) return null;
   const on = occupiedCells(e.map, at, c.footprint);
-  return e.omens.find(o => o.casterId !== c.id && on.some(i => o.cells.includes(i))) ?? null;
+  return pending(e).find(o => o.casterId !== c.id && on.some(i => o.cells.includes(i))) ?? null;
 }
 
 /** A band `wide` squares across and `long` feet from end to end, through `at`. */
@@ -148,7 +151,7 @@ function goThere(e           , boss           , to       )       {
 }
 
 /** For the board: what is marked, by whom, and what it will do. */
-export const omensView = (e           ) => (e.omens ?? []).map(o => ({
+export const omensView = (e           ) => pending(e).map(o => ({
   id: o.id, name: o.move.name, cells: o.cells, casterId: o.casterId, casterName: byId(e, o.casterId).name,
   damage: o.move.damage.map(d => `${d.count}d${d.die}${d.bonus ? `+${d.bonus}` : ''} ${d.type}`).join(' + '),
   inflicts: o.move.inflicts?.name ?? null, lasts: o.move.lasts ?? null, hides: o.move.kind === 'cone',

@@ -7023,6 +7023,8 @@
  *     "things":  [{ "piece": "tomb", "at": [9, 3.5], "turn": 90 }],   furniture on `c`, `O` and `#` squares
  *     "torches": [{ "x": 10, "y": 0 }], "banners": [{ "x": 7, "y": 0 }],   wall squares, hung on the open side
  *     "lights":  [{ "at": [13, 4], "of": "brazier-1" }],              real lights, best first; `of` an object goes out with it
+ *     "blocks":  "ore",                                              the plain blocks are crates of ore and uncut rock
+ *     "pieces":  { "keg-north": "keg" },                             what an object looks like, by its id: keg, rope; else a brazier
  *     "door":    [0, 9],                                             the wall square daylight comes in by
  *     "moon":    [19.5, 8.5, 2.1]                                    a shaft of moonlight: x, y, radius
  *   }
@@ -7273,6 +7275,9 @@
       for (const [g, hex] of shapes) many(g, dyed(hex), [place(X, here.base, Z, turn)], { base: here.base, floor });
       for (const [x, y, z] of WICKS[t.piece] || []) flames.push([X + x * Math.cos(turn) + z * Math.sin(turn), here.base + y, Z - x * Math.sin(turn) + z * Math.cos(turn), 0.1]);
     }
+    const crag = [1, 2].map(n => chunk(() => h2(n++, 7.3), 0.92, 1.5, 0.92)), crate = [box(0.84, 0.5, 0.7, 0, 0, 0, 0.02),
+      merge([-0.33, 0.33].flatMap(x => [box(0.1, 0.56, 0.76, x, 0, 0, 0.012)]).concat(box(0.9, 0.08, 0.74, 0, 0.46, 0, 0.012))),
+      merge(Array.from({ length: 11 }, (_, i) => { const a = i * 2.4, r = 0.09 * Math.sqrt(i); return ball(0.1 + h2(i, 2) * 0.05, Math.cos(a) * r, 0.55 + h2(i, 5) * 0.06, Math.sin(a) * r * 0.8, 1, 0.8, 1); }))];
     const post = box(0.13, 0.56, 0.13, 0, 0, 0, 0.02), rail = box(1.02, 0.13, 0.26, 0, 0.56, 0, 0.03), foot = box(1.0, 0.08, 0.24, 0, 0, 0, 0.02);
     for (const c of model.cells) if ((c.kind === 'low' || c.kind === 'tall') && !taken.has(`${c.x},${c.y}`)) {
       const X = wx(c.x), Z = wz(c.y), over = SIDES.find(([a, b]) => { const n = at(c.x + a, c.y + b); return n && n.kind !== 'wall' && c.base - n.base > 0.7; });
@@ -7280,6 +7285,12 @@
         const px = X + over[0] * 0.33, pz = Z + over[1] * 0.33, turn = over[0] ? Math.PI / 2 : 0;
         many(foot, dyed(STONE[1]), [place(px, c.base, pz, turn)], { base: c.base }); many(rail, dyed(PALE), [place(px, c.base, pz, turn)], { base: c.base });
         for (const s of [-0.36, -0.12, 0.12, 0.36]) many(post, dyed(STONE[2]), [place(px + (over[1] ? s : 0), c.base + 0.04, pz + (over[0] ? s : 0))], { base: c.base });
+      } else if (field.blocks === 'ore') {
+        // A mine: crates of ore, and rock nobody has cut yet.
+        const turn = (h2(c.x, c.y) - 0.5) * 0.5, tall = c.kind === 'tall';
+        if (tall) { many(crag[(c.x + c.y) % 2], dyed(STONE[3]), [place(X, c.base - 0.05, Z, turn * 6)], { base: c.base }); continue; }
+        many(crate[0], dyed(0x6c4a30), [place(X, c.base, Z, turn)], { base: c.base }); many(crate[1], dyed(0x4a3220), [place(X, c.base, Z, turn)], { base: c.base });
+        many(crate[2], dyed(SILVER), [place(X, c.base, Z, turn)], { base: c.base });
       } else many(bricks[0].g, dyed(STONE[1]), [place(X, c.base, Z, 0, [1.4, c.kind === 'tall' ? 4.6 : 2.1, 2.7])], { base: c.base });
     }
     // Candles left on tombs and at the feet of columns, bones in the corners, silver by the open tomb.
@@ -7443,8 +7454,25 @@
       gap = 0;
       for (const l of lamps) if (l.userData.of && tokens && tokens.size) { const e = tokens.get(l.userData.of); l.userData.out = !e || Boolean(e.desc && e.desc.broken); }
     }
-    /** A brazier on the board as a model of ours (tokens.js asks). */
+    /** A powder keg, or the rope that holds a shutter: made fast to a post, a hook and its coil below. */
+    function gadget(piece) {
+      const out = new THREE.Group(), line = new THREE.MeshBasicMaterial({ color: lin(0x120f16), side: THREE.BackSide });
+      const put = (g, hex) => { const o = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: lin(hex) })); o.castShadow = o.receiveShadow = true; out.add(o); };
+      if (piece === 'keg') {
+        const side = [[0, 0], [0.23, 0], [0.285, 0.16], [0.3, 0.31], [0.285, 0.46], [0.23, 0.62], [0.2, 0.62], [0.19, 0.58], [0, 0.58]];
+        put(turned(side, 14), 0xa5452c); out.add(new THREE.Mesh(turned(side.map(([r, y]) => [r ? r + 0.014 : 0, (y - 0.31) * 1.04 + 0.31]), 14), line));
+        put(merge([0.13, 0.49].map(y => turned([[0.275, y - 0.03], [0.292, y - 0.03], [0.292, y + 0.03], [0.275, y + 0.03]], 14))), 0x3b3634); put(rod(0.014, 0.16, 0.04, 0.65, 0, 0, -0.5), 0xe8d9b0);
+        return out;
+      }
+      put(merge([box(0.5, 0.1, 0.5, 0, 0, 0, 0.02), box(0.16, 1.7, 0.16, 0, 0.1, 0, 0.02), box(0.62, 0.1, 0.12, 0, 1.3, 0.06, 0.015)]), 0x6c4a30);
+      const ring = (r, y, tip = 0) => { const g = new THREE.TorusGeometry(r, 0.035, 6, 16); g.rotateX(Math.PI / 2 + tip); g.translate(0, y, 0); return bare(g); };
+      put(merge([...[0.86, 0.93, 1.0, 1.07].map((y, i) => ring(0.15, y, i % 2 ? 0.1 : -0.08)), ring(0.25, 0.14), ring(0.2, 0.19, 0.08), rod(0.03, 2.3, 0.02, 2.2, -0.5, -0.45)]), 0xd6bb80);
+      return out;
+    }
+    /** A thing on the board as a model of ours (tokens.js asks), by the map's `pieces`; what burns is a brazier. */
     function objectModel(d) {
+      const piece = field.pieces && field.pieces[d.id];
+      if (piece) return gadget(piece);
       if (!d.blast) return null;
       const out = new THREE.Group(), iron = new THREE.MeshLambertMaterial({ color: lin(0x4a4450) }), coal = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.0, 0.3, 0.06) }), line = new THREE.MeshBasicMaterial({ color: lin(0x120f16), side: THREE.BackSide });
       const bowl = [[0, 0.42], [0.16, 0.44], [0.31, 0.58], [0.35, 0.72], [0.31, 0.72], [0.26, 0.62], [0, 0.58]], put = (g, m) => { const o = new THREE.Mesh(g, m); o.castShadow = m === iron; out.add(o); return o; };
@@ -7715,6 +7743,7 @@
     if (!view || !view.map) return null;
     const W = view.map.width, H = view.map.height;
     if (x < 0 || y < 0 || x >= W || y >= H) return null;
+    if (u.landing) return u.landing.includes(y * W + x) ? 'land' : null;
     if (u.aiming && u.aiming.needsTarget === 'point') return 'aim';
     if (!u.showMovement || !u.reach || !u.reach.has(y * W + x)) return null;
     const covers = (p, fp) => p && x >= p.x && x < p.x + (fp || 1) && y >= p.y && y < p.y + (fp || 1);

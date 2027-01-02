@@ -30,6 +30,8 @@
                                                
                   
               
+                                                                 
+                   
                                                
                                 
  
@@ -65,7 +67,7 @@ export function powerSpell(p           )      {
     duration: p.lasts ?? 'instantaneous', card: p.card, description: `${p.card}${/[.!?]$/.test(p.card) ? '' : '.'}`,
     ...(p.targets === 'mod' ? { perMod: true } : {}), ...(p.push ? { push: { feet: p.push.feet, from: p.push.from ?? 'you' } } : {}),
     ...(p.inflicts ? { inflicts: { ...p.inflicts } } : {}), ...(p.only ? { only: p.only } : {}), ...(p.acts ? { acts: [...p.acts] } : {}), ...(p.jumps ? { jumps: p.jumps } : {}),
-    ...(p.swaps ? { swaps: true } : {}), ...(p.swings ? { swings: p.swings } : {}), ...(p.once ? { once: true } : {}),
+    ...(p.swaps ? { swaps: true } : {}), ...(p.swings ? { swings: p.swings } : {}), ...(p.once ? { once: true } : {}), ...(p.draws ? { draws: [...p.draws] } : {}),
   };
 }
 
@@ -87,8 +89,9 @@ export const powerEffect = (p           )                     => (p.effect ? { w
 /** What is left out or contradicts itself, in words. The shape of each field is looked at where the file is read. */
 export function powerProblems(p           )           {
   const out           = [], fx = p.effect;
-  const zone = fx?.zone, does = p.damage || p.heals || p.push || p.inflicts || p.acts || p.swaps || p.swings || fx;
+  const zone = fx?.zone, does = p.damage || p.heals || p.push || p.inflicts || p.acts || p.swaps || p.swings || p.draws || fx;
   if (!does) out.push('it does nothing');
+  if (p.draws && (p.damage || p.heals || p.push || p.inflicts || p.acts || p.swaps || p.swings || p.save || p.attack || p.area || fx)) out.push('one that "draws" another does nothing of its own');
   if (Boolean(p.damage) !== Boolean(p.type)) out.push('"damage" and "type" go together');
   if (p.heals && (p.damage || p.save || p.attack || fx)) out.push('one that heals does nothing else');
   if (p.save && p.attack) out.push('it has a save or an attack, not both');

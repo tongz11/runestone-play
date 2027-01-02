@@ -4,19 +4,19 @@
 //
 // Also what a choice made with an attack does once it lands (`Landing`): Stunning Strike,
 // and what a flurry does to whoever it hits.
-import * as C from '../conditions.js?v=my86dnuv';
-import { spendCharm } from '../magic.js?v=my86dnuv';
+import * as C from '../conditions.js?v=mydz9lb8';
+import { spendCharm } from '../magic.js?v=mydz9lb8';
                                          
-import { rollSave, saveFailChance } from '../saves.js?v=my86dnuv';
-import { meets } from '../traits.js?v=my86dnuv';
+import { rollSave, saveFailChance } from '../saves.js?v=mydz9lb8';
+import { meets } from '../traits.js?v=mydz9lb8';
                                                           
                                                             
                                                  
-import { give } from './effects.js?v=my86dnuv';
-import { sneakKey } from './targeting.js?v=my86dnuv';
-import { hurt } from './sure.js?v=my86dnuv';
-import { say, tellAgain } from './shared.js?v=my86dnuv';
-import { thrown } from './triggers.js?v=my86dnuv';
+import { give } from './effects.js?v=mydz9lb8';
+import { sneakKey } from './targeting.js?v=mydz9lb8';
+import { hurt } from './sure.js?v=mydz9lb8';
+import { say, tellAgain } from './shared.js?v=mydz9lb8';
+import { setOff, thrown } from './triggers.js?v=mydz9lb8';
 
 /** The count of uses several powers share, by its name. */
 export const poolOf = (c           , pool        )                    => Object.values(c.charms ?? {}).find(x => x.pool === pool);
@@ -127,4 +127,6 @@ export function playLandings(e           , c           , t           , chosen   
       say(e, c, 'note', moved ? `  ${t.name} is driven back ${moved} feet${fell ? ' and over the edge' : ''}.` : `  There is no room behind ${t.name}.`, { detail: { ...detail, shoved: moved } });
     }
   }
+  // What follows from having used it, whether or not it was withstood.
+  for (const x of chosen) if (t.hp > 0) setOff(e, c, 'used', { used: x.name, other: t });
 }

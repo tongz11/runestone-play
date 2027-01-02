@@ -5,16 +5,16 @@
 // `apply` puts its answer in the place of anything else, so nobody gets out of it. Every
 // step is an ordinary intent, so a creature that has to flee pays for its movement and
 // draws opportunity attacks like anybody else.
-import * as C from '../conditions.js?v=my86dnuv';
-import { givesAny } from '../effects.js?v=my86dnuv';
+import * as C from '../conditions.js?v=mydz9lb8';
+import { givesAny } from '../effects.js?v=mydz9lb8';
                                            
-import { canStopAt, costMap, idx, pathTo, speedOf, xy } from '../grid.js?v=my86dnuv';
-import { TURNED } from '../spells.js?v=my86dnuv';
+import { canStopAt, costMap, idx, pathTo, speedOf, xy } from '../grid.js?v=mydz9lb8';
+import { TURNED } from '../spells.js?v=mydz9lb8';
                                                           
                                                          
-import { crossTo } from './movement.js?v=my86dnuv';
-import { byId, living, say } from './shared.js?v=my86dnuv';
-import { inRange, occupancy } from './targeting.js?v=my86dnuv';
+import { crossTo } from './movement.js?v=mydz9lb8';
+import { byId, living, say } from './shared.js?v=mydz9lb8';
+import { inRange, occupancy } from './targeting.js?v=mydz9lb8';
 
 /** What each of them is called in the log and on screen. */
 const SAYS                        = {

@@ -107,8 +107,8 @@ export const PLACES = { head: 1, eyes: 1, neck: 1, cloak: 1, arms: 1, hands: 1, 
 
 /** A worn thing and what it does, as a character sheet carries it. */
 /** When a trigger goes off. 'fall' is dropping to 0 hit points; 'slam' is pushing somebody into a creature or something solid; 'start' is the wearer's turn beginning. */
-                                                                                                                                                        
-export const MOMENTS           = ['hit', 'crit', 'kill', 'cast', 'cantrip', 'hurt', 'fall', 'slam', 'start', 'miss', 'used', 'bloodied', 'end', 'fight'];
+                                                                                                                                                                                   
+export const MOMENTS           = ['hit', 'crit', 'kill', 'cast', 'cantrip', 'hurt', 'fall', 'slam', 'start', 'miss', 'used', 'bloodied', 'end', 'fight', 'spellHit', 'spellCrit'];
 export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'friends', 'you']         ;
 
 /**
@@ -126,6 +126,13 @@ export const REACHES = ['target', 'next', 'near', 'around', 'friend', 'friends',
                 
                                                                       
                
+                                                                                    
+                   
+                                                                                                                
+                 
+               
+                                  
+                  
                                                                                
                  
                                                              
@@ -345,7 +352,7 @@ export function describeArt(a     )         {
 
 const NAMES                                         = {
   hit: t => `${t.melee === undefined ? 'Hit' : t.melee ? 'Melee hit' : 'Ranged hit'}${t.moved ? ` after moving ${t.moved} ft` : ''}${t.above ? ' from high ground' : ''}${t.hampered ? ' on somebody Stunned, Restrained, Blinded, Frightened or Prone' : ''}`,
-  crit: () => 'Critical hit', kill: () => 'Kill', cast: t => `Cast ${t.school ? `a spell of ${t.school}` : 'a spell'} with a slot or an item`, cantrip: () => 'Cast a cantrip',
+  spellHit: t => `Hit with a${t.kin ? ` ${t.kin}` : ''} spell attack`, spellCrit: () => 'Critical hit with a spell', crit: () => 'Critical hit', kill: () => 'Kill', cast: t => `Cast ${t.school ? `a spell of ${t.school}` : 'a spell'} with a slot or an item`, cantrip: () => 'Cast a cantrip',
   hurt: t => (t.melee ? 'Hit in melee' : 'Hit by an attack'), fall: () => 'Drop to 0 hit points',
   slam: () => 'Push somebody into a creature or something solid', start: () => 'Your turn starts', end: () => 'Your turn ends', fight: () => 'The fight begins', bloodied: () => 'Bring an enemy down to half its hit points', miss: () => 'Miss with an attack', used: t => `Use ${t.of}`,
 };

@@ -5,20 +5,20 @@
 // until a rest, which is the whole point of D7. It also carries the definitions
 // of the characters it was started with, so a save needs no sheet to look them
 // up in: anyone can be on a run, and still be on it after a reload.
-import { isHero } from './encounter/called.js?v=my86dnuv';
-import { Rng } from './rng.js?v=my86dnuv';
-import { rollDamage } from './dice.js?v=my86dnuv';
-import * as C from './conditions.js?v=my86dnuv';
-import { restoreAllSlots, slotsRemaining, withoutGone } from './spells.js?v=my86dnuv';
-import { readyItems, refreshCharms, shortRestCharms } from './magic.js?v=my86dnuv';
-import { takeOff } from './forms.js?v=my86dnuv';
-import { combatantFromCharacter, combatantFromMonster, resetIds } from './combatant.js?v=my86dnuv';
-import { content } from './content.js?v=my86dnuv';
-import { deriveParty } from './character.js?v=my86dnuv';
+import { isHero } from './encounter/called.js?v=mydz9lb8';
+import { Rng } from './rng.js?v=mydz9lb8';
+import { rollDamage } from './dice.js?v=mydz9lb8';
+import * as C from './conditions.js?v=mydz9lb8';
+import { restoreAllSlots, slotsRemaining, withoutGone } from './spells.js?v=mydz9lb8';
+import { readyItems, refreshCharms, shortRestCharms } from './magic.js?v=mydz9lb8';
+import { takeOff } from './forms.js?v=mydz9lb8';
+import { combatantFromCharacter, combatantFromMonster, resetIds } from './combatant.js?v=mydz9lb8';
+import { content } from './content.js?v=mydz9lb8';
+import { deriveParty } from './character.js?v=mydz9lb8';
                                                                      
-import { startEncounter } from './encounter.js?v=my86dnuv';
+import { startEncounter } from './encounter.js?v=mydz9lb8';
                                                 
-import { parseEnemyList } from './enemies.js?v=my86dnuv';
+import { parseEnemyList } from './enemies.js?v=mydz9lb8';
                                             
 
 export const RUN_SCHEMA_VERSION = 2;
@@ -282,6 +282,8 @@ export function longRest(run     )             {
     c.recovered = false;
     delete c.rekindled;
     if (c.features?.indomitable) c.unbowed = c.features.indomitable;
+    delete c.foretold;
+    delete c.deferred;
     if (c.hitDice) {
       const back = Math.max(1, Math.floor(c.hitDice.total / 2));
       c.hitDice.spent = Math.max(0, c.hitDice.spent - back);

@@ -7,20 +7,20 @@
 // One table of effects for all of them. An item is a line in items.json, and
 // `describeTrigger` in magic.ts reads the same fields to say what it does.
 // What a trigger kills or hits sets off no other trigger.
-import * as C from '../conditions.js?v=my86dnuv';
-import { givesAny } from '../effects.js?v=my86dnuv';
-import { parseDice, rollDamage } from '../dice.js?v=my86dnuv';
-import { CELL_FEET, creatureDistance } from '../grid.js?v=my86dnuv';
-import { awake, spendCharm } from '../magic.js?v=my86dnuv';
-import { under } from '../traits.js?v=my86dnuv';
+import * as C from '../conditions.js?v=mydz9lb8';
+import { givesAny } from '../effects.js?v=mydz9lb8';
+import { parseDice, rollDamage } from '../dice.js?v=mydz9lb8';
+import { CELL_FEET, creatureDistance } from '../grid.js?v=mydz9lb8';
+import { awake, spendCharm } from '../magic.js?v=mydz9lb8';
+import { under } from '../traits.js?v=mydz9lb8';
                                           
                                                     
                                                  
-import { fallFrom, heal, beyondHelp, living, markDown, say, vexKey } from './shared.js?v=my86dnuv';
-import { shove, tooBig } from './shove.js?v=my86dnuv';
-import { playPower } from './spellcasting.js?v=my86dnuv';
-import { hurt, takesHold } from './sure.js?v=my86dnuv';
-import { zonesEntered } from './zone-effects.js?v=my86dnuv';
+import { fallFrom, heal, beyondHelp, living, markDown, say, vexKey } from './shared.js?v=mydz9lb8';
+import { shove, tooBig } from './shove.js?v=mydz9lb8';
+import { playPower } from './spellcasting.js?v=mydz9lb8';
+import { hurt, takesHold } from './sure.js?v=mydz9lb8';
+import { zonesEntered } from './zone-effects.js?v=mydz9lb8';
 
                             
                                                    
@@ -39,6 +39,10 @@ import { zonesEntered } from './zone-effects.js?v=my86dnuv';
                 
                                                
                   
+                               
+                  
+                                       
+                   
                                                          
                 
  
@@ -54,6 +58,9 @@ export function setOff(e           , c           , on        , how            = 
     if (t.slot && !how.slot) continue;
     if (t.of && t.of !== how.used) continue;
     if (t.school && t.school.toLowerCase() !== how.school?.toLowerCase()) continue;
+    if (t.sneak && !how.sneak) continue;
+    if (t.bears && !how.other?.boons?.some(b => b.spell === t.bears && b.source === c.id)) continue;
+    if (t.kin && !how.types?.includes(t.kin)) continue;
     if (t.arm && !how.kinds?.includes(t.arm)) continue;
     if (t.while && !t.while.every(name => under(c, name))) continue;
     if (t.bloody && !(how.other && how.other.hp > 0 && how.other.hp * 2 <= how.other.maxHp)) continue;
@@ -62,6 +69,7 @@ export function setOff(e           , c           , on        , how            = 
     const who = reached(e, c, t, how.other, how.into);
     if (!who.length) continue;
     e.turn.fired = [...(e.turn.fired ?? []), key];
+    if (t.chance && e.rng.roll(t.chance) !== t.chance) continue;
     if (t.left) t.left--;
     for (const x of who) act(e, c, x, t, how);
   }

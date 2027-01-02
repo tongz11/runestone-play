@@ -3,26 +3,26 @@
 // One that harms, hides or turns arrows is a lingering area like any other, in a line (zone-effects.ts).
 // A solid one goes into the fight's own map as wall squares, so walking, sight, cover, blasts and the
 // computer player all meet it as they meet any wall; what can be broken is an object on each square.
-import { rollSave } from '../saves.js?v=my86dnuv';
-import { saveEffectFor } from '../spells.js?v=my86dnuv';
+import { rollSave } from '../saves.js?v=mydz9lb8';
+import { saveEffectFor } from '../spells.js?v=mydz9lb8';
                                               
-import { numbersFor } from '../magic.js?v=my86dnuv';
-import { ruleOf } from '../effects.js?v=my86dnuv';
+import { numbersFor } from '../magic.js?v=mydz9lb8';
+import { ruleOf } from '../effects.js?v=mydz9lb8';
                                               
 import {
   CELL_FEET, bodySees, canStand, costMap, enterCost, groundDistance, idx, inBounds, movementClass, occupiedCells, speedOf, terrainAt, withGlyphs, xy,
-} from '../grid.js?v=my86dnuv';
+} from '../grid.js?v=mydz9lb8';
                                                   
-import * as C from '../conditions.js?v=my86dnuv';
+import * as C from '../conditions.js?v=mydz9lb8';
                                                     
                                                       
                                                          
-import { newZoneId } from '../zones.js?v=my86dnuv';
+import { newZoneId } from '../zones.js?v=mydz9lb8';
                                         
-import { say, spiral } from './shared.js?v=my86dnuv';
-import { occupancy } from './targeting.js?v=my86dnuv';
-import { catchOne, placeZone, zonesEntered } from './zone-effects.js?v=my86dnuv';
-import { saveAndSay } from './spellcasting.js?v=my86dnuv';
+import { say, spiral } from './shared.js?v=mydz9lb8';
+import { occupancy } from './targeting.js?v=mydz9lb8';
+import { catchOne, placeZone, zonesEntered } from './zone-effects.js?v=mydz9lb8';
+import { saveAndSay } from './spellcasting.js?v=mydz9lb8';
 
                                                                                      
 

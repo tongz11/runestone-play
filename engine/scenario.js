@@ -8,9 +8,9 @@
 // D9: a scenario that names something this build does not understand fails
 // loudly at load time (`loadScenario` throws), rather than silently playing
 // as if the block were absent.
-import { idx, inBounds, terrainAt } from './grid.js?v=my86dnuv';
+import { idx, inBounds, terrainAt } from './grid.js?v=mydz9lb8';
                                            
-import { parseEnemyList } from './enemies.js?v=my86dnuv';
+import { parseEnemyList } from './enemies.js?v=mydz9lb8';
                                                                                         
 
 // ------------------------------------------------------------------ objects

@@ -8,81 +8,81 @@
 // `handle(method, path, body)` returns `{ status, data }` rather than writing
 // to a response: it has no HTTP object to write to, and a browser call has no
 // real status code either, so callers on both sides read `status` uniformly.
-import { callProblem, isHero } from './engine/encounter/called.js?v=my86dnuv';
+import { callProblem, isHero } from './engine/encounter/called.js?v=mydz9lb8';
 import {
   active, apply, attacksPerAction, attackOptions, byId, canAffordUse, checkObjectAttack,
   cloneEncounter, coverFor, deserializeEncounter, escapableConditions, getLegalActions, openingRoutes, shelterOf,
   inOperatingReach, inRange, living, movementField, objectivesView, objectProfile, occupancy,
   hiddenZones, omensView, opportunityThreats, reachOf, wavesView, workZones, ReactionPause, serializeEncounter, summary, swings,
-} from './engine/encounter.js?v=my86dnuv';
-                                                                                                              
-import { averageOf, damageMultiplier, effectiveAc, COVER_AC, partsOf, previewAttack } from './engine/attack.js?v=my86dnuv';
-import { MASTERY_TEXT } from './engine/mastery.js?v=my86dnuv';
-import { charmReady, numbersFor } from './engine/magic.js?v=my86dnuv';
-import { spentLoading } from './engine/encounter/attacks.js?v=my86dnuv';
-import { auraOf } from './engine/auras.js?v=my86dnuv';
-import { mustDo, orderText } from './engine/encounter/orders.js?v=my86dnuv';
-import { followsUp } from './engine/encounter/strike-back.js?v=my86dnuv';
+} from './engine/encounter.js?v=mydz9lb8';
+                                                                                                                              
+import { averageOf, damageMultiplier, effectiveAc, COVER_AC, partsOf, previewAttack } from './engine/attack.js?v=mydz9lb8';
+import { MASTERY_TEXT } from './engine/mastery.js?v=mydz9lb8';
+import { charmReady, numbersFor } from './engine/magic.js?v=mydz9lb8';
+import { spentLoading } from './engine/encounter/attacks.js?v=mydz9lb8';
+import { auraOf } from './engine/auras.js?v=mydz9lb8';
+import { mustDo, orderText } from './engine/encounter/orders.js?v=mydz9lb8';
+import { followsUp } from './engine/encounter/strike-back.js?v=mydz9lb8';
 import {
   TERRAIN, bodyCover, bodySees, canStopAt, costMap, distance, groundDistance, idx, pathTo,
   laddersOf, sightCell, speedOf,
-} from './engine/grid.js?v=my86dnuv';
-import { blastCells, chainOf, willBreak, wouldCatch } from './engine/encounter/blasts.js?v=my86dnuv';
-import { spellOddsAt, thingById, thingOdds, thingSpellProblem, thingWeaponProblem } from './engine/encounter/things.js?v=my86dnuv';
-import { objectAsCombatant } from './engine/encounter/shared.js?v=my86dnuv';
-import { foreseen } from './engine/encounter/shove.js?v=my86dnuv';
-import { canGiveUpAttack, shoveOdds, shoveProblem, weaves } from './engine/encounter/unarmed.js?v=my86dnuv';
-import { shelterFrom } from './engine/encounter/shared.js?v=my86dnuv';
-import { takes } from './engine/encounter/sure.js?v=my86dnuv';
+} from './engine/grid.js?v=mydz9lb8';
+import { blastCells, chainOf, willBreak, wouldCatch } from './engine/encounter/blasts.js?v=mydz9lb8';
+import { spellOddsAt, thingById, thingOdds, thingSpellProblem, thingWeaponProblem } from './engine/encounter/things.js?v=mydz9lb8';
+import { objectAsCombatant } from './engine/encounter/shared.js?v=mydz9lb8';
+import { foreseen } from './engine/encounter/shove.js?v=mydz9lb8';
+import { canGiveUpAttack, shoveOdds, shoveProblem, weaves } from './engine/encounter/unarmed.js?v=mydz9lb8';
+import { shelterFrom } from './engine/encounter/shared.js?v=mydz9lb8';
+import { takes } from './engine/encounter/sure.js?v=mydz9lb8';
                                              
-import { hideProblem } from './engine/encounter/hiding.js?v=my86dnuv';
-import { SWAPS, trickDc, tricksOf } from './engine/encounter/tricks.js?v=my86dnuv';
-import { sneakKey } from './engine/encounter/targeting.js?v=my86dnuv';
-import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from './engine/saves.js?v=my86dnuv';
-import { alterLimit, alterSpell, altersFor, hastenedBy, markTargets, pointsLeft, slotTrades } from './engine/alters.js?v=my86dnuv';
-import { armed, armLength, defensesOf, effectOf, flySpeed, keepsUp, ruleOf, typeOf } from './engine/effects.js?v=my86dnuv';
-import { canCome, teleportProblem } from './engine/encounter/movement.js?v=my86dnuv';
-import { occupiedCells } from './engine/grid.js?v=my86dnuv';
-import { asPosts, goesRound, standingOn, wallPlan, without } from './engine/encounter/walls.js?v=my86dnuv';
-import { choiceSets } from './engine/encounter/stances.js?v=my86dnuv';
-import { landingChance, poolOf, strikesLeft, strikesNow } from './engine/encounter/strikes.js?v=my86dnuv';
-import { under } from './engine/traits.js?v=my86dnuv';
-import { effectProblem } from './engine/encounter/effects.js?v=my86dnuv';
-import { roundsForDuration } from './engine/zones.js?v=my86dnuv';
-import { art, characterOptions, content, mapKeys, monster, rawMap, usePacks, spellHere } from './engine/content.js?v=my86dnuv';
-import { beastSprite, calledSprite, spriteFor, typeKeyFor } from './engine/art.js?v=my86dnuv';
-import { formCard } from './engine/forms.js?v=my86dnuv';
-import { shapeProblem, usualShape } from './engine/encounter/shapes.js?v=my86dnuv';
+import { hideProblem } from './engine/encounter/hiding.js?v=mydz9lb8';
+import { SWAPS, trickDc, tricksOf } from './engine/encounter/tricks.js?v=mydz9lb8';
+import { sneakKey } from './engine/encounter/targeting.js?v=mydz9lb8';
+import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from './engine/saves.js?v=mydz9lb8';
+import { alterLimit, alterSpell, altersFor, hastenedBy, markTargets, pointsLeft, slotTrades } from './engine/alters.js?v=mydz9lb8';
+import { armed, armLength, defensesOf, effectOf, flySpeed, keepsUp, ruleOf, typeOf } from './engine/effects.js?v=mydz9lb8';
+import { canCome, teleportProblem } from './engine/encounter/movement.js?v=mydz9lb8';
+import { occupiedCells } from './engine/grid.js?v=mydz9lb8';
+import { asPosts, goesRound, standingOn, wallPlan, without } from './engine/encounter/walls.js?v=mydz9lb8';
+import { choiceSets } from './engine/encounter/stances.js?v=mydz9lb8';
+import { landingChance, poolOf, strikesLeft, strikesNow } from './engine/encounter/strikes.js?v=mydz9lb8';
+import { under } from './engine/traits.js?v=mydz9lb8';
+import { effectProblem } from './engine/encounter/effects.js?v=mydz9lb8';
+import { roundsForDuration } from './engine/zones.js?v=mydz9lb8';
+import { art, characterOptions, content, mapKeys, monster, rawMap, usePacks, spellHere } from './engine/content.js?v=mydz9lb8';
+import { beastSprite, calledSprite, spriteFor, typeKeyFor } from './engine/art.js?v=mydz9lb8';
+import { formCard } from './engine/forms.js?v=mydz9lb8';
+import { shapeProblem, usualShape } from './engine/encounter/shapes.js?v=mydz9lb8';
 import {
   ABILITY_KEY, areaOf, castable, damageOf, dealsItsOwnDamage, healingFor, isHealing, pushOf,
   beamsOf, honedFor, saveEffectFor, slotsRemaining, spellData, spellProfile, targetCountFor, touches, typedFor,
-} from './engine/spells.js?v=my86dnuv';
-import { lentTo } from './engine/again.js?v=my86dnuv';
-import { attackerOf, newlyIn, swingAt, thingOf } from './engine/encounter/lasting.js?v=my86dnuv';
-import { areaRangeProblem, castLevelFor, creatureTargetProblem, preserveLife, unsculpted, zoneCells } from './engine/encounter/spellcasting.js?v=my86dnuv';
-import { asksAttackRoll, capitalize, formatDice, spellSummaryFor } from './engine/spell-summary.js?v=my86dnuv';
-import { describe as describeConditions } from './engine/conditions.js?v=my86dnuv';
+} from './engine/spells.js?v=mydz9lb8';
+import { lentTo } from './engine/again.js?v=mydz9lb8';
+import { attackerOf, newlyIn, swingAt, thingOf } from './engine/encounter/lasting.js?v=mydz9lb8';
+import { areaRangeProblem, castLevelFor, creatureTargetProblem, preserveLife, unsculpted, zoneCells } from './engine/encounter/spellcasting.js?v=mydz9lb8';
+import { asksAttackRoll, capitalize, formatDice, spellSummaryFor } from './engine/spell-summary.js?v=mydz9lb8';
+import { describe as describeConditions } from './engine/conditions.js?v=mydz9lb8';
 import {
   beginEncounter, currentPlan, DEFAULT_PLANS, deserializeRun, finishEncounter,
   longRest, partyAlive, serializeRun, shortRest, startRun, takeFrom,
-} from './engine/campaign.js?v=my86dnuv';
+} from './engine/campaign.js?v=mydz9lb8';
                                                                
-import { decide } from './ai/policy.js?v=my86dnuv';
-import { characterSheet, monsterStatBlock } from './engine/sheet.js?v=my86dnuv';
-import { prepare, spellbookFor } from './engine/spellbook.js?v=my86dnuv';
+import { decide } from './ai/policy.js?v=mydz9lb8';
+import { characterSheet, monsterStatBlock } from './engine/sheet.js?v=mydz9lb8';
+import { prepare, spellbookFor } from './engine/spellbook.js?v=mydz9lb8';
 import {
   MAX_LEVEL, POINT_BUY, STANDARD_ARRAY,
   decisions, draftMods, errorsOf, finalAbilities, maxSpellLevel,
   pointBuySpent, toCharacterDef, validate as validateDraft, warningsOf,
-} from './engine/build.js?v=my86dnuv';
+} from './engine/build.js?v=mydz9lb8';
                                                         
-import { withOrigin } from './engine/feats.js?v=my86dnuv';
-import { tradesWith } from './engine/encounter/trade.js?v=my86dnuv';
-import { deriveCharacter } from './engine/character.js?v=my86dnuv';
+import { withOrigin } from './engine/feats.js?v=mydz9lb8';
+import { tradesWith } from './engine/encounter/trade.js?v=mydz9lb8';
+import { deriveCharacter } from './engine/character.js?v=mydz9lb8';
                                                               
-import { packsGone } from './engine/campaign-state.js?v=my86dnuv';
-import { addOwnPack, removeOwnPack } from './engine/own-pack.js?v=my86dnuv';
-import { createCampaignRoutes, spriteOf } from './campaign-api.js?v=my86dnuv';
+import { packsGone } from './engine/campaign-state.js?v=mydz9lb8';
+import { addOwnPack, removeOwnPack } from './engine/own-pack.js?v=mydz9lb8';
+import { createCampaignRoutes, spriteOf } from './campaign-api.js?v=mydz9lb8';
 
 /** Spec §4.4: a party is four to six characters. */
 const PARTY_MAX = 6;
@@ -183,7 +183,7 @@ export function createApi(store       ) {
    */
   let pending   
                    
-                                             
+                                         
                      
                       
                     
@@ -236,7 +236,7 @@ export function createApi(store       ) {
   // `lastOutcome` (plain already). `pending` is the one extra wrinkle a plain
   // encounter snapshot does not have to think about: `intent` and `ask` are
   // already plain data, and the only non-JSON-shaped thing in it is
-  // `answers`, a `Map<string, 'cast' | 'decline'>`, written out as an array of
+  // `answers`, a `Map<string, ReactionAnswer>`, written out as an array of
   // entries like every other Map here. Restoring this puts a reloaded page
   // back on the exact same round, turn and (if one was open) reaction prompt.
   const API_SNAPSHOT_SCHEMA_VERSION = 1;
@@ -247,7 +247,7 @@ export function createApi(store       ) {
   // A question about a power that is gone is not asked again: whoever it was about simply has their turn.
   const pendingIn = (raw     )                 => (raw && !(raw.intent?.spell && !spellHere(String(raw.intent.spell))) ? {
     intent: raw.intent          ,
-    answers: new Map                            (raw.answers),
+    answers: new Map                        (raw.answers),
     ask: raw.ask               ,
     isAiStep: Boolean(raw.isAiStep),
     actorId: String(raw.actorId),
@@ -303,7 +303,7 @@ export function createApi(store       ) {
   }
 
   /** No policy at all (Auto, today's behaviour), always-decline (Off), or one answering from a settled map and asking about anything else (Ask). */
-  function policyFor(mode              , answers                                  )                             {
+  function policyFor(mode              , answers                              )                             {
     if (mode === 'auto') return undefined;
     if (mode === 'off') return () => 'decline';
     return ask => answers?.get(ask.key ?? ask.reactorId) ?? 'ask';
@@ -315,7 +315,7 @@ export function createApi(store       ) {
    * this step has not already settled. Nothing about the copy survives this
    * call either way -- it is discarded whether or not it throws.
    */
-  function detectAsk(intent        , answers                                 )                     {
+  function detectAsk(intent        , answers                             )                     {
     const copy = cloneEncounter(encounter );
     copy.reactionPolicy = policyFor('ask', answers);
     try {
@@ -328,7 +328,7 @@ export function createApi(store       ) {
   }
 
   /** Apply `intent` to the REAL encounter, exactly once, with every ask this step needed already settled. */
-  function applyForReal(intent        , mode              , answers                                  )       {
+  function applyForReal(intent        , mode              , answers                              )       {
     const e = encounter ;
     e.reactionPolicy = policyFor(mode, answers);
     try { apply(e, intent); } finally { e.reactionPolicy = undefined; }
@@ -344,7 +344,7 @@ export function createApi(store       ) {
    */
   function runIntent(intent        , mode              , actorId        , isAiStep         )                     {
     if (mode === 'ask') {
-      const answers = new Map                            ();
+      const answers = new Map                        ();
       const ask = detectAsk(intent, answers);
       if (ask) { pending = { intent, answers, ask, isAiStep, actorId }; return ask; }
     }
@@ -1354,7 +1354,9 @@ export function createApi(store       ) {
       if (path === '/api/reaction' && method === 'POST') {
         if (!pending || !encounter) return fail('no reaction pending', 400);
         const b = (reqBody ?? {})       ;
-        const choice                     = b.choice === 'decline' ? 'decline' : 'cast';
+        const at = /^at:(\d+)$/.exec(String(b.choice)), cell = at && Number(at[1]);
+        if (at && !pending.ask.cells?.includes(cell )) return fail('it does not reach that square', 400);
+        const choice                 = b.choice === 'decline' ? 'decline' : at ? `at:${cell }` : 'cast';
         pending.answers.set(pending.ask.key ?? pending.ask.reactorId, choice);
 
         const nextAsk = detectAsk(pending.intent, pending.answers);

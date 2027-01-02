@@ -2,7 +2,7 @@
 // out from the seed and not stored, so a new class in the game would change everybody at
 // the bar of a campaign already under way. A save says which classes it knew, and goes on
 // drawing from those until the party has been out again.
-import { hireClasses } from './classes.js?v=my86dnuv';
+import { hireClasses } from './classes.js?v=mydz9lb8';
                                                     
 
 /** Before saves said anything, and in the ones that only said that there were more. */

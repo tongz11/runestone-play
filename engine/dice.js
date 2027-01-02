@@ -126,6 +126,12 @@ export function rollD20(
   };
 }
 
+/** A roll whose d20 was rolled long before (D137): that number, whatever else would have been thrown. */
+export const foreseen = (modifiers            , natural        )             => {
+  const bonus = sum(modifiers.map(m => m.value));
+  return { notation: `foretold ${formatModifier(bonus)}`, rolls: [natural], kept: [natural], modifiers, total: natural + bonus, mode: 'normal', critical: natural === 20, fumble: natural === 1 };
+};
+
 /** A Halfling's Luck: a 1 on the d20 is thrown again, once, and the new one counts. */
 export const lucky = (rng     , c                                 , r            )             => (c.features?.lucky && r.rolls.includes(1) ? rethrow(rng, r) : r);
 /** What that adds to the odds, where one die alone would do it this often. */

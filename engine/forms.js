@@ -5,9 +5,9 @@
 // The numbers of the form are really put on the creature, and its own are kept beside them,
 // so that whatever reads an AC, an attack, a size or a speed sees the form without asking.
 // All of it is plain data and lives through a copy of the fight and a save.
-import { characterOptions, monster } from './content.js?v=my86dnuv';
-import { combatantFromMonster } from './combatant.js?v=my86dnuv';
-import { ABILITIES } from './types.js?v=my86dnuv';
+import { characterOptions, monster } from './content.js?v=mydz9lb8';
+import { combatantFromMonster } from './combatant.js?v=mydz9lb8';
+import { ABILITIES } from './types.js?v=mydz9lb8';
                                                      
                                                    
 

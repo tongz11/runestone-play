@@ -1078,7 +1078,7 @@
 
   const kept = new WeakMap();
   /** What a form remembers while the page is drawn again: the step, what was tapped, choices only half made. */
-  const stateOf = want => { if (!kept.has(want)) kept.set(want, { step: 'class', part: {}, hand: new Set(), wait: new Set(), last: null, level: null, told: null, looks: false }); return kept.get(want); };
+  const stateOf = want => { if (!kept.has(want)) kept.set(want, { step: 'class', part: {}, hand: new Set(), wait: new Set(), last: null, level: null, told: null }); return kept.get(want); };
 
   /** Why this one cannot go yet: something half chosen. The engine's own reasons are shown apart from it. */
   NS.unfinished = want => { const p = Object.values(stateOf(want).part)[0]; return p ? `Choose ${p.count - p.now.length} more: ${p.name}` : null; };
@@ -1150,11 +1150,13 @@
       ];
     }
 
+    const looks = all[want.class].looks, worn = want.sprite ?? was?.look?.sprite ?? looks[0].key;
     const steps = {
       class: ['Class', () => {
         const mine = val('subclass'), sub = x?.subclasses.find(s => s.name === mine), f = all[want.class].facts, armor = f.armor.filter(a => a !== 'shield');
         return [
           pills('Class', Object.keys(all).map(c => press(c, c === want.class, () => { if (c !== want.class) anew({ class: c, sprite: all[c].looks[0].key }); }))),
+          head('Look'), h('div', { class: 'row looks' }, looks.map((l, i) => h('button', { type: 'button', 'aria-pressed': String(worn === l.key), 'aria-label': `Look ${i + 1} of ${looks.length}`, onclick: () => set({ sprite: l.key }) }, face(l, true)))),
           facts([
             ['Main ability', f.main.map(a => called[a]).join(' or ')], ['Hit die', `d${f.die}`], ['Saves', and(f.saves.map(a => called[a]))],
             ['Armour', armor.length || f.armor.length ? cap(and([...armor, ...(f.armor.includes('shield') ? ['shields'] : [])])) : 'None'], ['Weapons', f.only ?? cap(and(f.weapons))],
@@ -1229,12 +1231,10 @@
     const keys = Object.keys(steps).filter(k => k !== 'spells' || !x || x.spells); if (!keys.includes(st.step)) st.step = 'class';
     const next = keys[keys.indexOf(st.step) + 1], last = keys[keys.indexOf(st.step) - 1], go = k => e => { const from = e.currentTarget.closest('.edit'); st.step = k; st.told = null; draw(); from?.querySelector('.a-step')?.scrollIntoView({ block: 'start' }); };
     const name = h('input', { type: 'text', maxlength: '28', value: want.name, 'aria-label': 'Name', placeholder: 'Name' }); name.onchange = () => { want.name = name.value; changed(); };
-    const looks = all[want.class].looks, mine = want.sprite ?? was?.look?.sprite;
     return [
       h('div', { class: 'a-who' },
-        h('button', { type: 'button', class: 'a-face', 'aria-label': 'Change look', 'aria-expanded': String(st.looks), onclick: () => { st.looks = !st.looks; draw(); } }, face(looks.find(l => l.key === mine) ?? looks[0])),
+        h('button', { type: 'button', class: 'a-face', 'aria-label': 'Change look', onclick: go('class') }, face(looks.find(l => l.key === worn) ?? looks[0])),
         h('div', { class: 'grow' }, h('div', { class: 'row' }, name, btn('Random', surprise)), h('span', { class: 'fine' }, [`${want.class}${seen ? ` ${seen.level}` : ''}`, val('species'), val('background')].filter(Boolean).join(' · ')))),
-      st.looks && h('div', { class: 'row looks' }, looks.map((l, i) => h('button', { type: 'button', 'aria-pressed': String(mine === l.key), 'aria-label': `Look ${i + 1}`, onclick: () => { st.looks = false; set({ sprite: l.key }); } }, face(l, true)))),
       seen && h('div', { class: 'scores' }, SCORE.map(([k]) => h('span', { title: called[k] }, k.toUpperCase(), h('b', {}, seen.abilities[k])))),
       h('div', { class: 'a-steps', role: 'group', 'aria-label': 'What to choose' }, keys.map(k => press(steps[k][0], k === st.step, go(k)))),
       h('div', { class: 'a-step' }, x || st.step === 'class' ? steps[st.step][1]() : fine('One moment.')),

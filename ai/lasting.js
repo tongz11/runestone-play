@@ -1,21 +1,21 @@
 // The computer player and spells that go on for turns (D129, 2d): where to put a Moonbeam or
 // a pack down, when to move one, and what the turns to come are worth when a spell with a
 // later use is cast. What a single use does is scored with every other spell in policy.ts.
-import { holdsOff, ruleOf } from '../engine/effects.js?v=my86dnuv';
-import { markTargets } from '../engine/alters.js?v=my86dnuv';
-import { attacksPerAction } from '../engine/encounter.js?v=my86dnuv';
-import { orderOn } from '../engine/encounter/orders.js?v=my86dnuv';
+import { holdsOff, ruleOf } from '../engine/effects.js?v=mydz9lb8';
+import { markTargets } from '../engine/alters.js?v=mydz9lb8';
+import { attacksPerAction } from '../engine/encounter.js?v=mydz9lb8';
+import { orderOn } from '../engine/encounter/orders.js?v=mydz9lb8';
                                                      
-import { creatureDistance, sightCell } from '../engine/grid.js?v=my86dnuv';
-import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from '../engine/saves.js?v=my86dnuv';
-import { areaOf, castName, saveEffectFor, targetCountFor } from '../engine/spells.js?v=my86dnuv';
+import { creatureDistance, sightCell } from '../engine/grid.js?v=mydz9lb8';
+import { areaCells, creaturesIn, previewSaveEffect, saveFailChance } from '../engine/saves.js?v=mydz9lb8';
+import { areaOf, castName, saveEffectFor, targetCountFor } from '../engine/spells.js?v=mydz9lb8';
                                                      
-import { living } from '../engine/encounter/shared.js?v=my86dnuv';
+import { living } from '../engine/encounter/shared.js?v=mydz9lb8';
                                                      
-import { areaRangeProblem, creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my86dnuv';
-import { calledBy, callProblem, creatureOf, howMany } from '../engine/encounter/called.js?v=my86dnuv';
-import { previewAttack } from '../engine/attack.js?v=my86dnuv';
-import { newlyIn, stopsFor, thingOf } from '../engine/encounter/lasting.js?v=my86dnuv';
+import { areaRangeProblem, creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=mydz9lb8';
+import { calledBy, callProblem, creatureOf, howMany } from '../engine/encounter/called.js?v=mydz9lb8';
+import { previewAttack } from '../engine/attack.js?v=mydz9lb8';
+import { newlyIn, stopsFor, thingOf } from '../engine/encounter/lasting.js?v=mydz9lb8';
                                                         
                                                                           
 

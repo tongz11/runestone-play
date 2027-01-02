@@ -89,7 +89,7 @@
         goneLine(c?.packsGone) && h('p', { class: 'wrong', role: 'alert' }, goneLine(c.packsGone)),
         c ? sure('New campaign', { ask: `Start a new campaign? Your level ${c.level} party is kept until you begin with the new one, and then it is gone.`, yes: 'Choose a new party', no: 'Keep this one' }, founding) : btn('New campaign', founding, { class: 'primary', 'data-first': true }),
         btn('Single battle', skirmishing),
-        c && btn('Saves', () => saves(Boolean(c))), btn('Packs', packsPage)),
+        btn('Saves', () => saves(Boolean(c))), btn('Packs', packsPage)),
       window.SIM_WEB ? h('p', { class: 'fine' }, 'The campaign is kept in this browser. Save it to a file now and then, in case the browser clears it.') : null);
   }
   /** Which packs new campaigns are played with: from here, and from the tavern's menu. */
@@ -112,7 +112,7 @@
   }
   async function restore(text) { let data; try { data = JSON.parse(text); } catch { showToast('That is not a saved campaign.'); return; } const v = await call('/api/campaign/load', { data }); if (v) { closeTextDlg(); if (v.campaign?.packsGone?.length) title(); else go(v); } }
   /** Everything about saves in one place: to a file, from a file, or pasted. Opening one replaces the campaign there is. */
-  const saves = have => openTextDlg({ title: 'Saves', hint: 'Opening a save replaces the campaign you have. A save can also be pasted here:', actions: [have && { label: 'Save to a file', onClick: () => { closeTextDlg(); keep(); } }, { label: 'Open a file', onClick: () => { closeTextDlg(); $('advFile').click(); } }, { label: 'Load what is pasted', primary: true, onClick: () => restore($('textDlgArea').value) }].filter(Boolean) });
+  const saves = have => openTextDlg({ title: 'Saves', hint: `${have ? 'Opening a save replaces the campaign you have. ' : ''}A save can also be pasted here:`, actions: [have && { label: 'Save to a file', onClick: () => { closeTextDlg(); keep(); } }, { label: 'Open a file', onClick: () => { closeTextDlg(); $('advFile').click(); } }, { label: 'Load what is pasted', primary: true, onClick: () => restore($('textDlgArea').value) }].filter(Boolean) });
   $('advFile').onchange = async ev => { const f = ev.target.files?.[0]; ev.target.value = ''; if (f) restore(await f.text()); };
 
   // ------------------------------------------------------- somebody made to order
@@ -280,7 +280,8 @@
     sheet('board', 'Jobs', () => {
       const party = C.party.map(k => C.roster.find(m => m.key === k)), risk = party.filter(m => m.fatigue >= 4);
       return [h('div', { class: 'going' }, party.map(m => h('span', {}, face(m), h('b', {}, first(m.name)), m.fatigue ? pips(m) : null)), btn('Change who goes', () => { shut(); use('party'); })),
-        C.missions.map(m => h('div', { class: `card tall${m.problems.length ? ' closed' : ''}` }, h('div', { class: 'row between' }, h('b', { class: 'a-name' }, m.name), h('span', { class: 'fine' }, `Level ${m.level}, ${plural(m.fights, 'fight')}${m.clears ? `, cleared ${m.clears === 1 ? 'once' : `${m.clears} times`}` : ''}`)), !m.ahead && h('p', {}, m.brief), h('p', { class: 'fine' }, [`${m.gold} gold`, ...m.items, m.choose.length && `a pick of ${m.choose.length} magic items`, m.givesLevel && 'a new level'].filter(Boolean).join(', ')),
+        // What is new first, and what has been cleared last, the latest of it on top.
+        [...C.missions.filter(m => !m.clears), ...C.missions.filter(m => m.clears).reverse()].map(m => h('div', { class: `card tall${m.problems.length ? ' closed' : ''}` }, h('div', { class: 'row between' }, h('b', { class: 'a-name' }, m.name), h('span', { class: 'fine' }, `Level ${m.level}, ${plural(m.fights, 'fight')}${m.clears ? `, cleared ${m.clears === 1 ? 'once' : `${m.clears} times`}` : ''}`)), !m.ahead && h('p', {}, m.brief), h('p', { class: 'fine' }, [`${m.gold} gold`, ...m.items, m.choose.length && `a pick of ${m.choose.length} magic items`, m.givesLevel && 'a new level'].filter(Boolean).join(', ')),
           m.problems.length ? h('p', { class: 'wrong' }, `${m.problems.join('. ')}.`) : sure4 === m.key ? h('div', { class: 'a-warn' }, h('p', {}, `“${pick(lines.barkeep?.['warn-tired'])}”`), h('p', {}, `${risk.map(x => x.name).join(' and ')} could be lost for good.`), h('div', { class: 'row' }, btn('Stay here', () => warn(null)), btn('Go anyway', () => start(m), { class: 'primary' }))) : btn('Set out', () => { if (risk.length) warn(m.key); else start(m); }, { class: 'primary' })))];
     });
   }

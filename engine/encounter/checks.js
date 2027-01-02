@@ -1,13 +1,13 @@
 // Ability checks in a fight: getting loose, hiding (D128). One place, so what a
 // class adds to a check is added to all of them.
-import { abilityCheckBonus } from '../combatant.js?v=my86dnuv';
-import { lucky, rollD20 } from '../dice.js?v=my86dnuv';
-import * as C from '../conditions.js?v=my86dnuv';
-import { checkAbilities, effectDice, rollSigned } from '../effects.js?v=my86dnuv';
-import { charmOf } from '../magic.js?v=my86dnuv';
+import { abilityCheckBonus } from '../combatant.js?v=mydz9lb8';
+import { lucky, rollD20 } from '../dice.js?v=mydz9lb8';
+import * as C from '../conditions.js?v=mydz9lb8';
+import { checkAbilities, effectDice, rollSigned, steadyAt10 } from '../effects.js?v=mydz9lb8';
+import { charmOf } from '../magic.js?v=mydz9lb8';
                                                                   
                                                  
-import { say } from './shared.js?v=my86dnuv';
+import { say } from './shared.js?v=mydz9lb8';
 
 const LABEL                         = { athletics: 'Athletics', acrobatics: 'Acrobatics', stealth: 'Stealth' };
 
@@ -21,7 +21,7 @@ export function checkRoll(e           , c           , own         , skill       
   const dice = effectDice(c, 'check').map(d => rollSigned(e.rng, d));
   const r = lucky(e.rng, c, rollD20(e.rng, [{ source: LABEL[skill] ?? skill, value: abilityCheckBonus(c, ability, skill) + bias.penalty }, ...dice], mode));
   // Reliable Talent: with a skill they have, nothing under a 10.
-  return c.features?.reliable && c.skills[skill] && r.kept[0] < 10 ? { ...r, kept: [10], total: r.total - r.kept[0] + 10, fumble: false } : r;
+  return r.kept[0] < 10 && ((c.features?.reliable && c.skills[skill]) || steadyAt10(c, ability)) ? { ...r, kept: [10], total: r.total - r.kept[0] + 10, fumble: false } : r;
 }
 
 /** A fighter's Tactical Mind: a Second Wind goes on a failed check, as 1d10, and is kept if that was not enough. */

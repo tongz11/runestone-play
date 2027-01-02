@@ -1,24 +1,24 @@
 // How the computer player uses what goes on while it is fed (Rage) and what is chosen with
 // an attack (Reckless Attack, Brutal Strike), D129. It names none of them: it finds them on
 // the creature, and weighs them with the engine's own previews (D12). Marks are below.
-import { attackOptions, attacksPerAction, living, reachOf } from '../engine/encounter.js?v=my86dnuv';
+import { attackOptions, attacksPerAction, living, reachOf } from '../engine/encounter.js?v=mydz9lb8';
                                                                 
-import { previewAttack } from '../engine/attack.js?v=my86dnuv';
-import { armLength, flySpeed, keepsUp, ruleOf, stateProblem } from '../engine/effects.js?v=my86dnuv';
-import { creatureDistance, speedOf } from '../engine/grid.js?v=my86dnuv';
-import { charmReady } from '../engine/magic.js?v=my86dnuv';
-import { choiceProblem } from '../engine/encounter/stances.js?v=my86dnuv';
-import { profileFor } from '../engine/encounter/shared.js?v=my86dnuv';
-import { shove } from '../engine/encounter/shove.js?v=my86dnuv';
-import * as C from '../engine/conditions.js?v=my86dnuv';
+import { previewAttack } from '../engine/attack.js?v=mydz9lb8';
+import { armLength, flySpeed, keepsUp, ruleOf, stateProblem } from '../engine/effects.js?v=mydz9lb8';
+import { creatureDistance, speedOf } from '../engine/grid.js?v=mydz9lb8';
+import { charmReady } from '../engine/magic.js?v=mydz9lb8';
+import { choiceProblem } from '../engine/encounter/stances.js?v=mydz9lb8';
+import { profileFor } from '../engine/encounter/shared.js?v=mydz9lb8';
+import { shove } from '../engine/encounter/shove.js?v=mydz9lb8';
+import * as C from '../engine/conditions.js?v=mydz9lb8';
                                                         
                                                                    
-import { creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=my86dnuv';
-import { castable, damageOf, isHealing, slotsRemaining, spellCost, spellData } from '../engine/spells.js?v=my86dnuv';
-import { takeOn } from '../engine/forms.js?v=my86dnuv';
-import { shapeProblem } from '../engine/encounter/shapes.js?v=my86dnuv';
-import { beyondHelp } from '../engine/encounter/shared.js?v=my86dnuv';
-import { landingWorth } from './strikes.js?v=my86dnuv';
+import { creatureTargetProblem } from '../engine/encounter/spellcasting.js?v=mydz9lb8';
+import { castable, damageOf, isHealing, slotsRemaining, spellCost, spellData } from '../engine/spells.js?v=mydz9lb8';
+import { takeOn } from '../engine/forms.js?v=mydz9lb8';
+import { shapeProblem } from '../engine/encounter/shapes.js?v=mydz9lb8';
+import { beyondHelp } from '../engine/encounter/shared.js?v=mydz9lb8';
+import { landingWorth } from './strikes.js?v=mydz9lb8';
 
                                                   
 const foesOf = (e           , c           )              => living(e).filter(t => t.side !== c.side && t.position);

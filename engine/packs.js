@@ -12,20 +12,20 @@
 //
 // A pack may also say which classes the campaign can hire, and what is not in
 // the rules data about each (classes.ts).
-import { FLAGS,               } from './features.js?v=my86dnuv';
-import { triggerProblems } from './campaign-content.js?v=my86dnuv';
-import { givesProblems,            } from './effects.js?v=my86dnuv';
-import {                                                     } from './magic.js?v=my86dnuv';
+import { FLAGS,               } from './features.js?v=mydz9lb8';
+import { triggerProblems } from './campaign-content.js?v=mydz9lb8';
+import { givesProblems,            } from './effects.js?v=mydz9lb8';
+import {                                                     } from './magic.js?v=mydz9lb8';
                                                                          
-import { baseClass } from './content.js?v=my86dnuv';
-import { reactProblems,                         } from './reacts.js?v=my86dnuv';
+import { baseClass } from './content.js?v=mydz9lb8';
+import { reactProblems,                         } from './reacts.js?v=mydz9lb8';
                                           
-import { ALTERS,            } from './alters.js?v=my86dnuv';
+import { ALTERS,            } from './alters.js?v=mydz9lb8';
                                                    
                                                       
                                                              
                                             
-import { FEAT_KEYS, featProblems } from './feats.js?v=my86dnuv';
+import { FEAT_KEYS, featProblems } from './feats.js?v=mydz9lb8';
                                                          
 
 /**
@@ -61,7 +61,7 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=my86dnuv';
                                                          
                                                                                                          
                                                                                                    
-                     
+                                   
                                                                                                                 
                                                           
                    
@@ -148,7 +148,7 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=my86dnuv';
                                              
                                                                            
                                                                                           
-                                                                                              
+                                                                                                                          
                                                                                                          
   
 
@@ -171,7 +171,7 @@ import { FEAT_KEYS, featProblems } from './feats.js?v=my86dnuv';
 
 const AMOUNTS = ['uses', 'plus', 'back', 'times', 'cost', 'die', 'least', 'flat']         ;
 const SHEET = ['ac', 'bareAc', 'bareBase', 'faster', 'saves', 'speed', 'resist', 'unarmed', 'unarmedAs', 'hp', 'bond', 'bondSwings'];
-const TRAIT = ['pierces', 'halts', 'gives', 'while', 'needs', 'firstHit', 'getsUp', 'pounces', 'another', 'guards', 'spreads', 'reads', 'primes', 'softens', 'shakes', 'chains', 'kindles', 'alters', 'aura', 'honed', 'sees', 'steadies', 'fells'];
+const TRAIT = ['returns', 'defers', 'ricochets', 'torments', 'rethrows', 'pierces', 'halts', 'gives', 'while', 'needs', 'firstHit', 'getsUp', 'pounces', 'another', 'guards', 'spreads', 'reads', 'primes', 'softens', 'shakes', 'chains', 'kindles', 'alters', 'aura', 'honed', 'sees', 'steadies', 'fells'];
 const CHOICE = ['name', 'card', 'ability', 'first', 'gives', 'with', 'dice', 'push', 'stride', 'slow', 'by', 'martial', 'lands', 'once', 'pool', 'cost', 'sneak'];
 const LANDS = ['dice', 'save', 'dc', 'push', 'condition', 'gives', 'until', 'onSave'];
 const GROWS = ['ac', 'speed', 'acAtLeast'];
@@ -234,20 +234,20 @@ export function gathered(list               , cls        , level        , mods  
       spells.push(out                        );
     }
     for (const x of f.pools ?? []) pools.push({ name: x.name, uses: amountAt(x.uses, level, mods, cls), back: x.back === undefined ? 0 : amountAt(x.back, level, mods, cls) });
-    if (f.reacts) {
-      const does = Object.fromEntries(Object.entries(f.reacts.does).map(([k, v]) => [k, typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([x, n]) => [x, n === true ? n : amountAt(n          , level, mods, cls)])) : v]));
-      reacts.push({ ...f.reacts, name: f.name, does, ...(f.reacts.costs ? { costs: at(f.reacts.costs) } : {}), ...(f.reacts.back ? { back: at(f.reacts.back) } : {}) }         );
+    for (const x of f.reacts ? [f.reacts].flat() : []) {
+      const does = Object.fromEntries(Object.entries(x.does).map(([k, v]) => [k, typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([y, n]) => [y, n === true || y === 'pool' || y === 'to' || y === 'save' || n === 'spell' ? n : amountAt(n          , level, mods, cls)])) : v]));
+      reacts.push({ ...x, name: f.name, does, ...(x.plus !== undefined ? { plus: amountAt(x.plus          , level, mods, cls) } : {}), ...(x.costs ? { costs: Object.fromEntries(Object.entries(x.costs).map(([k, v]) => [k, v === true || k === 'pool' ? v : amountAt(v          , level, mods, cls)])) } : {}), ...(x.back ? { back: at(x.back) } : {}) }         );
     }
     if (f.trait) {
       const { firstHit, primes, aura, fells, ...rest } = f.trait;
       const { saveAll, ...gives } = aura?.gives ?? {};
-      traits.push({ ...rest, ...(rest.gives ? { gives: grown(rest.gives) } : {}), name: f.name, ...(aura ? { aura: { feet: aura.feet, gives: { ...gives, ...(saveAll !== undefined ? { saveAll: amountAt(saveAll, level, mods, cls) } : {}) } } } : {}), ...(primes ? { primes: at(primes) } : {}), ...(fells ? { fells: { ...fells, temp: Math.max(1, amountAt(fells.temp, level, mods, cls)) } } : {}), ...(firstHit ? { firstHit: { ...firstHit, ...(firstHit.plus !== undefined ? { plus: amountAt(firstHit.plus          , level, mods, cls) } : {}), die: amountAt(firstHit.die          , level, mods, cls), count: amountAt(firstHit.count, level, mods, cls) } } : {}) });
+      traits.push({ ...rest, ...(rest.gives ? { gives: grown(rest.gives) } : {}), name: f.name, ...(rest.defers ? { defers: { ...rest.defers, less: Math.max(1, amountAt(rest.defers.less       , level, mods, cls)) } } : {}), ...(aura ? { aura: { feet: aura.feet, gives: { ...gives, ...(saveAll !== undefined ? { saveAll: amountAt(saveAll, level, mods, cls) } : {}) } } } : {}), ...(primes ? { primes: at(primes) } : {}), ...(fells ? { fells: { ...fells, temp: Math.max(1, amountAt(fells.temp, level, mods, cls)) } } : {}), ...(firstHit ? { firstHit: { ...firstHit, ...(firstHit.plus !== undefined ? { plus: amountAt(firstHit.plus          , level, mods, cls) } : {}), die: amountAt(firstHit.die          , level, mods, cls), count: amountAt(firstHit.count, level, mods, cls) } } : {}) });
     }
     for (const x of f.choices ?? []) choices.push({ ...x, ...(x.lands?.dice ? { lands: { ...x.lands, dice: { type: x.lands.dice.type, ...Object.fromEntries((['count', 'die', 'plus']         ).flatMap(k => (x.lands .dice [k] === undefined ? [] : [[k, amountAt(x.lands .dice [k]          , level, mods, cls)]]))) } } } : {}), name: x.name ?? f.name, of: f.name }                );
     for (const x of f.strikes ?? []) strikes.push({ ...x, count: amountAt(x.count, level, mods, cls) });
     // An option of a list goes by the list's name on the card.
     for (const x of f.alters ?? []) alters.push({ ...x, name: x.name ?? f.name, of: f.of ?? f.name, ...Object.fromEntries((['spares', 'rerolls']         ).flatMap(k => (x[k] === undefined ? [] : [[k, amountAt(x[k] , level, mods, cls)]]))) }         );
-    if (f.when || f.sheet) does.push({ item: f.name, power: { ...sheetAt(f.sheet, level, cls), ...(f.when ? { when: f.when.map(t => (t.uses === undefined ? t : { ...t, uses: amountAt(t.uses          , level, mods, cls) })) } : {}) }, feature: true });
+    if (f.when || f.sheet) does.push({ item: f.name, power: { ...sheetAt(f.sheet, level, cls), ...(f.when ? { when: f.when.map(t => ({ ...t, ...(t.uses === undefined ? {} : { uses: amountAt(t.uses          , level, mods, cls) }), ...((t.heal          ) === 'twiceLevel' ? { heal: `${2 * level}d1` } : {}), ...(t.dice === 'pb' ? { dice: `${2 + Math.floor((level - 1) / 4)}d1` } : {}) })) } : {}) }, feature: true });
   }
   if (spells.length) does.unshift({ item: cls, power: { spells }, feature: true });
   return { features: features            , does, ...(reacts.length ? { reacts } : {}), ...(traits.length ? { traits } : {}), ...(choices.length ? { choices } : {}), ...(strikes.length ? { strikes } : {}), ...(alters.length ? { alters } : {}), ...(pools.length ? { pools } : {}) };
@@ -369,7 +369,10 @@ export function packProblems(pack     , spellKnown                           )  
       if (typeof x?.card !== 'string' || typeof x?.pool !== 'string' || !Number.isInteger(x?.cost)) say('"alters" needs a card, a pool and a cost');
       if (ALTERS.filter(k => k in (x ?? {})).length !== 1) say('"alters" does one thing to a spell');
     }
-    if (f.reacts !== undefined) for (const wrong of reactProblems(f.reacts, amount)) say(wrong);
+    for (const x of f.reacts === undefined ? [] : [f.reacts].flat()) {
+      for (const wrong of reactProblems(x, amount)) say(wrong);
+      if (typeof x?.does?.power === 'string' && !spellKnown(x.does.power)) say(`no power here is called ${JSON.stringify(x.does.power)}`);
+    }
     for (const [k, v] of Object.entries(f.asks ?? {})) {
       if (k === 'from' || k === 'usual') { if (!names(v)) say(`"${k}" is a list`); } else if (k === 'trades') { if (v !== true) say('"trades" can only be true'); } else if (!ASKS.includes(k) || !number(v)) say(`nobody is asked to choose "${k}" that way`);
     }

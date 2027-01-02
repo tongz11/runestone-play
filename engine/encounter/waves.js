@@ -3,21 +3,21 @@
 // get ready for it. When the round turns over it is there, and runs to the
 // nearest cover -- through whatever overwatch was set for it. It acts after
 // everybody else, so nobody is struck by somebody they had no turn to answer.
-import { combatantFromMonster } from '../combatant.js?v=my86dnuv';
-import { parseEnemyList } from '../enemies.js?v=my86dnuv';
-import { monster } from '../content.js?v=my86dnuv';
-import { CELL_FEET, canStopAt, costMap, creatureDistance, groundLevel, idx, inBounds, occupancyOf, pathTo, xy } from '../grid.js?v=my86dnuv';
+import { combatantFromMonster } from '../combatant.js?v=mydz9lb8';
+import { parseEnemyList } from '../enemies.js?v=mydz9lb8';
+import { monster } from '../content.js?v=mydz9lb8';
+import { CELL_FEET, canStopAt, costMap, creatureDistance, groundLevel, idx, inBounds, occupancyOf, pathTo, xy } from '../grid.js?v=mydz9lb8';
                                                     
                                                 
                                                  
-import { living, markDown, say } from './shared.js?v=my86dnuv';
-import { freshIds, roomNear } from './called.js?v=my86dnuv';
-import { coverFor } from './targeting.js?v=my86dnuv';
-import { watchersStrike } from './movement.js?v=my86dnuv';
-import { zonesEntered } from './zone-effects.js?v=my86dnuv';
-import { sweeps } from './shove.js?v=my86dnuv';
-import { inOmen } from './omens.js?v=my86dnuv';
-import { spreadAuras } from '../auras.js?v=my86dnuv';
+import { living, markDown, say } from './shared.js?v=mydz9lb8';
+import { freshIds, roomNear } from './called.js?v=mydz9lb8';
+import { coverFor } from './targeting.js?v=mydz9lb8';
+import { watchersStrike } from './movement.js?v=mydz9lb8';
+import { zonesEntered } from './zone-effects.js?v=mydz9lb8';
+import { sweeps } from './shove.js?v=mydz9lb8';
+import { inOmen } from './omens.js?v=mydz9lb8';
+import { spreadAuras } from '../auras.js?v=mydz9lb8';
 
 /** Where one lot of reinforcements has got to. */
                             

@@ -3,11 +3,11 @@
 // ally in the same combat", unless either of them is Incapacitated.
 //
 // It is asked before anybody acts, and the first thing anybody does closes it.
-import * as C from '../conditions.js?v=my86dnuv';
+import * as C from '../conditions.js?v=mydz9lb8';
                                                                    
                                              
-import { byId, freshTurn, say } from './shared.js?v=my86dnuv';
-import { keepBehind } from './called.js?v=my86dnuv';
+import { byId, freshTurn, say } from './shared.js?v=mydz9lb8';
+import { keepBehind } from './called.js?v=mydz9lb8';
 
 /** Who somebody could change places with. */
 export const tradesWith = (e           , c           )              => (!C.canAct(c) ? []

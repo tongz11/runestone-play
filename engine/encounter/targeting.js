@@ -3,29 +3,29 @@
 // and safe for `preview()` to call. Owns `attackOptions`, the one function
 // that turns distance, cover, conditions and mastery riders into advantage/
 // disadvantage -- `preview` and every attack-resolution site route through it.
-import * as C from '../conditions.js?v=my86dnuv';
+import * as C from '../conditions.js?v=mydz9lb8';
 import {
   CELL_FEET, HIGH_GROUND_BONUS, HIGH_GROUND_LEVELS, bodyCover, bodySees, canStopAt, costMap, creatureDistance,
   TERRAIN, groundDistance, groundLevel, occupancyOf, sightCell, speedOf, xy,
-} from '../grid.js?v=my86dnuv';
+} from '../grid.js?v=mydz9lb8';
                                                              
                                                          
                                           
                                                                    
-import { boonDice } from '../spells.js?v=my86dnuv';
-import { escapableConditions } from './escape.js?v=my86dnuv';
-import { canGiveUpAttack, shoveProblem } from './unarmed.js?v=my86dnuv';
+import { boonDice } from '../spells.js?v=mydz9lb8';
+import { escapableConditions } from './escape.js?v=mydz9lb8';
+import { canGiveUpAttack, shoveProblem } from './unarmed.js?v=mydz9lb8';
 import {
   behindWall, byId, hasVex, isSapped, living, objectAsCombatant,
-} from './shared.js?v=my86dnuv';
-import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=my86dnuv';
-import { lights } from './blasts.js?v=my86dnuv';
-import { armLength, hardToCatch, trueEyes, typeOf } from '../effects.js?v=my86dnuv';
-import { crosses } from './walls.js?v=my86dnuv';
-import { followsUp, guardOf } from './strike-back.js?v=my86dnuv';
-import { markDice } from './marks.js?v=my86dnuv';
-import { zoneDice } from './zone-effects.js?v=my86dnuv';
-import { asTaken, blowDice, blowOf, firstHits } from './stances.js?v=my86dnuv';
+} from './shared.js?v=mydz9lb8';
+import { canAffordUse, checkObjectAttack, operableObjects } from './objects.js?v=mydz9lb8';
+import { lights } from './blasts.js?v=mydz9lb8';
+import { armLength, hardToCatch, trueEyes, typeOf } from '../effects.js?v=mydz9lb8';
+import { crosses } from './walls.js?v=mydz9lb8';
+import { followsUp, guardOf } from './strike-back.js?v=mydz9lb8';
+import { markDice } from './marks.js?v=mydz9lb8';
+import { zoneDice } from './zone-effects.js?v=mydz9lb8';
+import { asTaken, blowDice, blowOf, firstHits } from './stances.js?v=mydz9lb8';
                                                          
 
 export function occupancy(e           )            {
@@ -120,6 +120,10 @@ export function attackOptions(e           , attacker           , target         
   const guard = guardOf(e, attacker, target) ?? (leaving ? hardToCatch(target) : null);
   if (guard) { disadvantage = true; reasons.push(`target: ${guard}`); }
 
+  const pest = (attacker.boons ?? []).map(b => [b, b.source === target.id ? undefined : e.combatants.find(x => x.id === b.source)]         )
+    .find(([b, by]) => by && by.hp > 0 && by.side !== attacker.side && by.traits?.some(t => t.torments === b.spell));
+  if (pest) { disadvantage = true; reasons.push(`attacker: ${pest[0].spell}, and this is not ${pest[1] .name}`); }
+
   if (e.turn.aimed && e.turn.id === attacker.id) { advantage = true; reasons.push('Steady Aim'); }
 
   const blow = blowOf(e, attacker, p, disadvantage);
@@ -141,6 +145,7 @@ export function attackOptions(e           , attacker           , target         
   return {
     cover, advantage, disadvantage, modifiers: modifiers.length ? modifiers : undefined,
     autoCrit: bias.autoCrit,
+    ...(attacker.traits?.some(t => t.rethrows && t.rethrows === p.damage[0]?.type && !e.turn.fired?.includes(`rethrow/${attacker.id}`)) ? { rethrows: () => { e.turn.fired = [...(e.turn.fired ?? []), `rethrow/${attacker.id}`]; } } : {}),
     ...(extra.length ? { extra } : {}),
     ...(blow ? { blow } : {}),
     ...(weak && (p.abilityMod ?? 0) > 0 ? { less: p.abilityMod } : {}),

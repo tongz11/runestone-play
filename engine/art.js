@@ -1,8 +1,8 @@
 // Sprite lookup (D23). Resolution lives in the engine rather than the renderer,
 // so every front end -- the DOM grid today, a canvas later -- resolves art the
 // same way and the fallback chain exists in exactly one place.
-import { isHero } from './encounter/called.js?v=my86dnuv';
-import { art } from './content.js?v=my86dnuv';
+import { isHero } from './encounter/called.js?v=mydz9lb8';
+import { art } from './content.js?v=mydz9lb8';
                                              
                                             
 

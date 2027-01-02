@@ -1,30 +1,31 @@
 // Timed effects in a fight (D129): casting what effects.json describes, what each does as
 // turns go by, and every way one ends. What it changes while it lasts is ../effects.ts.
-import { applyDamage } from '../attack.js?v=my86dnuv';
-import * as C from '../conditions.js?v=my86dnuv';
-import { rollDamage } from '../dice.js?v=my86dnuv';
-import { charmOf } from '../magic.js?v=my86dnuv';
-import { effectOf, givesAny, ruleOf, typeOf } from '../effects.js?v=my86dnuv';
+import { applyDamage } from '../attack.js?v=mydz9lb8';
+import * as C from '../conditions.js?v=mydz9lb8';
+import { rollDamage } from '../dice.js?v=mydz9lb8';
+import { charmOf } from '../magic.js?v=mydz9lb8';
+import { effectOf, givesAny, ruleOf, typeOf } from '../effects.js?v=mydz9lb8';
                                                                     
-import { bodySees, sightCell, speedOf } from '../grid.js?v=my86dnuv';
+import { bodySees, sightCell, speedOf } from '../grid.js?v=mydz9lb8';
                                        
-import { numbersFor } from '../magic.js?v=my86dnuv';
-import { areaCells, creaturesIn, rollSave } from '../saves.js?v=my86dnuv';
-import { markTargets, marksOf, plainDice } from '../alters.js?v=my86dnuv';
-import { areaOf, castName, damageOf, isSelfCentred, removeBoons, spellData, targetCountFor } from '../spells.js?v=my86dnuv';
+import { numbersFor } from '../magic.js?v=mydz9lb8';
+import { areaCells, creaturesIn, rollSave } from '../saves.js?v=mydz9lb8';
+import { markTargets, marksOf, plainDice } from '../alters.js?v=mydz9lb8';
+import { areaOf, castName, damageOf, isSelfCentred, removeBoons, spellData, targetCountFor } from '../spells.js?v=mydz9lb8';
                                               
                                                                                     
+import { hardPressed } from './spellcasting.js?v=mydz9lb8';
                                                          
-import { creatureTargetProblem } from './spellcasting.js?v=my86dnuv';
-import { beyondHelp, byId, checkConcentration, dropConcentrationEffects, giveTemp, heal, legendaryRescue, living, markDown, say, setDown, shelterFrom } from './shared.js?v=my86dnuv';
-import { rollD20 } from '../dice.js?v=my86dnuv';
-import { begun } from './states.js?v=my86dnuv';
-import { answerHurt, strikeOut } from './strike-back.js?v=my86dnuv';
-import { readPrey } from './marks.js?v=my86dnuv';
-import { playActs } from './focus.js?v=my86dnuv';
-import { armsFor, lending, unbind } from './lasting.js?v=my86dnuv';
-import { bolt, letFall } from './orders.js?v=my86dnuv';
-import { turnStamp } from './zone-effects.js?v=my86dnuv';
+import { creatureTargetProblem } from './spellcasting.js?v=mydz9lb8';
+import { beyondHelp, byId, checkConcentration, dropConcentrationEffects, giveTemp, heal, legendaryRescue, living, markDown, say, setDown, shelterFrom } from './shared.js?v=mydz9lb8';
+import { rollD20 } from '../dice.js?v=mydz9lb8';
+import { begun } from './states.js?v=mydz9lb8';
+import { answerHurt, strikeOut } from './strike-back.js?v=mydz9lb8';
+import { readPrey } from './marks.js?v=mydz9lb8';
+import { playActs } from './focus.js?v=mydz9lb8';
+import { armsFor, lending, unbind } from './lasting.js?v=mydz9lb8';
+import { bolt, letFall } from './orders.js?v=mydz9lb8';
+import { turnStamp } from './zone-effects.js?v=mydz9lb8';
 
                                               
 const ABILITY                          = { strength: 'str', dexterity: 'dex', constitution: 'con', intelligence: 'int', wisdom: 'wis', charisma: 'cha' };
@@ -114,7 +115,7 @@ const rollAll = (e           , specs              , critical = false)           
 function harm(e           , c           , t           , spell        , packets                                        )         {
   const { applied, taken } = applyDamage(t, packets, c);
   say(e, c, 'damage', `  ${spell}: ${t.name} takes ${applied}. ${t.name}: ${t.hp}/${t.maxHp}.`, { detail: { target: t.id, damage: applied } });
-  if (applied > 0) checkConcentration(e, t, applied);
+  if (applied > 0) checkConcentration(e, t, applied, c);
   if (t.hp <= 0) markDown(e, t, c);
   answerHurt(e, t, c, taken);
   return applied;
@@ -422,7 +423,7 @@ export function castEffect(e           , c           , s           , castAt     
     } else if (foe && ability && (!fx.strike || fx.saveNow)) {
       const shelter = ability === 'dex' && middle ? shelterFrom(e, middle, t, s.name) : 0;
       const eased = Boolean(fx.bigAdvantage) && ['large', 'huge', 'gargantuan'].includes(t.size);
-      const r = rollSave(e.rng, t, ability, numbers.dc, shelter ? [{ source: 'Cover', value: shelter }] : [], false, fx.condition ? [fx.condition] : [], eased, marks.hindered === t.id);
+      const r = rollSave(e.rng, t, ability, numbers.dc, shelter ? [{ source: 'Cover', value: shelter }] : [], false, fx.condition ? [fx.condition] : [], eased, marks.hindered === t.id || hardPressed(c, t, s.name));
       let applied = 0;
       if (fx.harm) {
         const dice = damageOf(s, castAt, c);
@@ -442,8 +443,13 @@ export function castEffect(e           , c           , s           , castAt     
       continue;
     }
 
+    if (fx.purges) {
+      const was = t.deferred ?? 0;
+      t.deferred = Math.max(0, was - Math.max(1, t.mods.wis));
+      say(e, c, 'note', `  ${t.name} is rid of ${was - t.deferred} of what they put off: ${t.deferred} left.`, { detail: { target: t.id } });
+    }
     for (const name of fx.lifts ?? []) if (C.has(t, name)) C.remove(t, name);
-    if (fx.held) boon.held = { die: fx.held === true ? charmOf(c, s.name)?.die ?? 6 : fx.held };
+    if (fx.held) boon.held = { die: fx.held === true ? charmOf(c, s.name)?.die ?? 6 : fx.held, ...(fx.war ? { war: true          } : {}) };
     // Vines that do not take hold hurt nobody.
     if (fx.escapes) {
       if (!C.apply(t, { name: fx.condition , source: c.id, until: 'permanent', saveAbility: ability, saveDc: numbers.dc, spell: s.name, from: typeOf(c) })) continue;

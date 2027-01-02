@@ -11,14 +11,14 @@
 // (`saveDc`, set by `resolveSaveEffect`) before anything here existed. If a
 // condition carries no DC, there is nothing to roll against and this build
 // does not invent one (D9): it is skipped rather than offered.
-import * as C from '../conditions.js?v=my86dnuv';
+import * as C from '../conditions.js?v=mydz9lb8';
                                                         
-import { spellData } from '../spells.js?v=my86dnuv';
-import { atTable } from '../reacts.js?v=my86dnuv';
+import { spellData } from '../spells.js?v=mydz9lb8';
+import { atTable } from '../reacts.js?v=mydz9lb8';
                                                                      
-import { dropConcentrationEffects, say } from './shared.js?v=my86dnuv';
-import { ruleOf } from '../effects.js?v=my86dnuv';
-import { checkRoll, quickThinking } from './checks.js?v=my86dnuv';
+import { dropConcentrationEffects, say } from './shared.js?v=mydz9lb8';
+import { ruleOf } from '../effects.js?v=mydz9lb8';
+import { checkRoll, quickThinking } from './checks.js?v=mydz9lb8';
                                                  
 
 /** Conditions this build knows how to try to break free of. */

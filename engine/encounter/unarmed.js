@@ -4,17 +4,17 @@
 // damage: the target makes a Strength or Dexterity save, whichever it is better
 // at, against 8 + Strength + proficiency, or is pushed 5 feet or knocked Prone.
 // It cannot be done to anybody more than one size bigger.
-import * as C from '../conditions.js?v=my86dnuv';
-import { rollSave, saveFailChance } from '../saves.js?v=my86dnuv';
-import { CELL_FEET } from '../grid.js?v=my86dnuv';
+import * as C from '../conditions.js?v=mydz9lb8';
+import { rollSave, saveFailChance } from '../saves.js?v=mydz9lb8';
+import { CELL_FEET } from '../grid.js?v=mydz9lb8';
                                                       
                                                          
-import { attacksPerAction, nickBonus } from './attacks.js?v=my86dnuv';
-import { byId, say } from './shared.js?v=my86dnuv';
-import { SIZE_ORDER } from './shove.js?v=my86dnuv';
-import { feed } from './states.js?v=my86dnuv';
-import { canReachInMelee } from './targeting.js?v=my86dnuv';
-import { thrown } from './triggers.js?v=my86dnuv';
+import { attacksPerAction, nickBonus } from './attacks.js?v=mydz9lb8';
+import { byId, say } from './shared.js?v=mydz9lb8';
+import { SIZE_ORDER } from './shove.js?v=mydz9lb8';
+import { feed } from './states.js?v=mydz9lb8';
+import { canReachInMelee } from './targeting.js?v=mydz9lb8';
+import { thrown } from './triggers.js?v=mydz9lb8';
 
                                         
 

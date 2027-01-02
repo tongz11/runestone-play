@@ -4,16 +4,16 @@
 // A bigger body needs room: its squares have to take in the one its owner stands on, as
 // the rules have it appear where they are. Where there is none the change is refused
 // before anything is spent, and `shapeProblem` says why.
-import * as C from '../conditions.js?v=my86dnuv';
-import { monster } from '../content.js?v=my86dnuv';
-import { takeOff, takeOn } from '../forms.js?v=my86dnuv';
-import { flySpeed } from '../effects.js?v=my86dnuv';
-import { canStand, speedOf } from '../grid.js?v=my86dnuv';
-import { FOOTPRINT } from '../types.js?v=my86dnuv';
+import * as C from '../conditions.js?v=mydz9lb8';
+import { monster } from '../content.js?v=mydz9lb8';
+import { takeOff, takeOn } from '../forms.js?v=mydz9lb8';
+import { flySpeed } from '../effects.js?v=mydz9lb8';
+import { canStand, speedOf } from '../grid.js?v=mydz9lb8';
+import { FOOTPRINT } from '../types.js?v=mydz9lb8';
                                                                   
                                                  
-import { giveTemp, say, spiral } from './shared.js?v=my86dnuv';
-import { occupancy } from './targeting.js?v=my86dnuv';
+import { giveTemp, say, spiral } from './shared.js?v=mydz9lb8';
+import { occupancy } from './targeting.js?v=mydz9lb8';
 
 /** Where a body of this many squares can be, taking in where they are now: the top left of it, the nearest first. */
 function roomFor(e           , c           , footprint        , speed                    )               {
